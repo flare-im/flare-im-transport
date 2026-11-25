@@ -53,7 +53,7 @@
 本节覆盖 `flare-core` 传输地基本身：帧序列化/解析、消息管线分发、连接管理器
 注册与活跃时间更新、以及经 `ConnectionManagerTrait` 的内存扇出。它**刻意不含**
 IM 域语义（`seq`、同步游标、离线存储、Social 权限 hook、推送 worker、读模型）——
-那些属于 `flare-im-core`、`flare-server-core`、`flare-social` 的基准。
+那些属于 `flare-im-core`、`flare-server-core`、`flare-im` 的基准。
 
 复现：
 
@@ -190,12 +190,12 @@ cargo run --release --example group_latency_throughput
 - `flare-core`：传输帧、协商、心跳、连接生命周期
 - `flare-server-core`：运行时、上下文传播、服务发现、事件总线、可观测性
 - `flare-im-core`：seq、投递、同步、存储、推送权威
-- `flare-social`：通过 hook 与 bridge 投影行使用户/关系/群权威
+- `flare-im`：通过 hook 与 bridge 投影行使用户/关系/群权威
 
 对齐参照：
 
 - **飞书 / Lark**：传输与业务门禁保持分离；未来的 PreSend 校验属于
-  `flare-social-hook`，不属于 `flare-core`。
+  `flare-im-hook`，不属于 `flare-core`。
 - **微信**：心跳与连接生命周期现已表现为可靠的长连接底座；发送 FSM 与离线重试
   仍属于 SDK/core 层。
 - **Telegram**：编解码与帧路径保持同步游标中立；云同步基准应加在
