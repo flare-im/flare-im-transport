@@ -17,7 +17,7 @@ English · [Simplified Chinese](README.zh-CN.md)
 > - **`HttpHookTokenValidator`** — POSTs the token to your own endpoint. **This
 >   is the entry point for integrating your own user system.**
 >
-> Business rules work the same way: `flare-core-server/crates/flare-im-hooks`
+> Business rules work the same way: `flare-im-core-server/crates/flare-im-hooks`
 > provides 9 extension points (PreSend / PostSend / Delivery / Recall /
 > MessageRead / MessageReaction / ConversationLifecycle / ConversationMember /
 > GetConversationParticipants).
@@ -34,14 +34,14 @@ English · [Simplified Chinese](README.zh-CN.md)
 [![Documentation](https://docs.rs/flare-core/badge.svg)](https://docs.rs/flare-core)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.94%2B-orange.svg)](https://www.rust-lang.org/)
-[![GitHub](https://img.shields.io/github/stars/flare-im/flare-core?style=social&label=GitHub)](https://github.com/flare-im/flare-transport)
+[![GitHub](https://img.shields.io/github/stars/flare-im/flare-core?style=social&label=GitHub)](https://github.com/flare-im/flare-im-transport)
 
-[![WebSocket](https://img.shields.io/badge/WebSocket-ws%2Fwss-4CAF50)](https://github.com/flare-im/flare-transport)
-[![QUIC](https://img.shields.io/badge/QUIC-UDP%2FTLS-2196F3)](https://github.com/flare-im/flare-transport)
-[![TCP](https://img.shields.io/badge/TCP-length--prefixed-607D8B)](https://github.com/flare-im/flare-transport)
+[![WebSocket](https://img.shields.io/badge/WebSocket-ws%2Fwss-4CAF50)](https://github.com/flare-im/flare-im-transport)
+[![QUIC](https://img.shields.io/badge/QUIC-UDP%2FTLS-2196F3)](https://github.com/flare-im/flare-im-transport)
+[![TCP](https://img.shields.io/badge/TCP-length--prefixed-607D8B)](https://github.com/flare-im/flare-im-transport)
 [![Tokio](https://img.shields.io/badge/Tokio-async-000000?logo=rust&logoColor=white)](https://tokio.rs/)
-[![Protobuf](https://img.shields.io/badge/Protobuf-negotiation-9C27B0)](https://github.com/flare-im/flare-transport)
-[![WASM](https://img.shields.io/badge/WASM-web%20client-FF9800)](https://github.com/flare-im/flare-transport)
+[![Protobuf](https://img.shields.io/badge/Protobuf-negotiation-9C27B0)](https://github.com/flare-im/flare-im-transport)
+[![WASM](https://img.shields.io/badge/WASM-web%20client-FF9800)](https://github.com/flare-im/flare-im-transport)
 
 `flare-core` is a production-oriented long-connection toolkit for Rust.
 It provides the transport foundation for realtime systems such as instant
@@ -222,7 +222,7 @@ RUST_LOG=info cargo run --example tcp_client --features tcp
 ```
 
 More examples are documented in the repository:
-[examples/README.md](https://github.com/flare-im/flare-transport/blob/main/examples/README.md).
+[examples/README.md](https://github.com/flare-im/flare-im-transport/blob/main/examples/README.md).
 
 ## Native And WASM Support
 
@@ -237,7 +237,7 @@ More examples are documented in the repository:
 | Negotiated heartbeat | yes | yes |
 
 For browser demos, see
-[examples/wasm_websocket_client](https://github.com/flare-im/flare-transport/tree/main/examples/wasm_websocket_client).
+[examples/wasm_websocket_client](https://github.com/flare-im/flare-im-transport/tree/main/examples/wasm_websocket_client).
 
 ## Verification
 
@@ -291,16 +291,16 @@ Summary:
 | Timeout cleanup, 1,000 connections | ~0.727 ms/op |
 
 Full report:
-[docs/performance-baseline.md](https://github.com/flare-im/flare-transport/blob/main/docs/performance-baseline.md).
+[docs/performance-baseline.md](https://github.com/flare-im/flare-im-transport/blob/main/docs/performance-baseline.md).
 
 ## Documentation
 
 | Resource | Link |
 |----------|------|
 | API reference | [docs.rs/flare-core](https://docs.rs/flare-core) |
-| Examples | [examples/README.md](https://github.com/flare-im/flare-transport/blob/main/examples/README.md) |
-| Performance report | [docs/performance-baseline.md](https://github.com/flare-im/flare-transport/blob/main/docs/performance-baseline.md) |
-| Issues | [GitHub Issues](https://github.com/flare-im/flare-transport/issues) |
+| Examples | [examples/README.md](https://github.com/flare-im/flare-im-transport/blob/main/examples/README.md) |
+| Performance report | [docs/performance-baseline.md](https://github.com/flare-im/flare-im-transport/blob/main/docs/performance-baseline.md) |
+| Issues | [GitHub Issues](https://github.com/flare-im/flare-im-transport/issues) |
 
 ## License
 
@@ -312,16 +312,16 @@ Licensed under the [Apache License 2.0](LICENSE).
 
 | Goal | Start here |
 | --- | --- |
-| Start a Core messaging server | [Core quickstart](https://github.com/flare-im/flare-core-server/blob/main/docs/QUICKSTART.md) |
-| Connect your own identity provider | [Core authentication and token issuance](https://github.com/flare-im/flare-core-server/blob/main/docs/AUTH-TOKEN-ISSUANCE.md) |
-| Add business rules around messaging | [Core hook contract](https://github.com/flare-im/flare-core-server/blob/main/docs/HOOK-PLUGIN-CONTRACT.md) |
+| Start a Core messaging server | [Core quickstart](https://github.com/flare-im/flare-im-core-server/blob/main/docs/QUICKSTART.md) |
+| Connect your own identity provider | [Core authentication and token issuance](https://github.com/flare-im/flare-im-core-server/blob/main/docs/AUTH-TOKEN-ISSUANCE.md) |
+| Add business rules around messaging | [Core hook contract](https://github.com/flare-im/flare-im-core-server/blob/main/docs/HOOK-PLUGIN-CONTRACT.md) |
 | Build an IM interface | [Flare UI](https://github.com/flare-im/flare-im-design) |
 | Report a security issue | [Security policy](.github/SECURITY.md) |
 
 ## Identity and Social Features
 
-The open-source Core provides messaging infrastructure. You can connect your own identity and business logic through the Core authentication and hook contracts. Flare Social is maintained separately and provides accounts, contacts, group management, and moments. See the [Core governance policy](https://github.com/flare-im/flare-core-server/blob/main/.github/GOVERNANCE.md) for the open-source boundary.
+The open-source Core provides messaging infrastructure. You can connect your own identity and business logic through the Core authentication and hook contracts. Flare Social is maintained separately and provides accounts, contacts, group management, and moments. See the [Core governance policy](https://github.com/flare-im/flare-im-core-server/blob/main/.github/GOVERNANCE.md) for the open-source boundary.
 
 ## Repository Scope
 
-Use this repository for transport and discovery. Start from [the wire contracts](https://github.com/flare-im/flare-protocol) for message encoding or [the Core server](https://github.com/flare-im/flare-core-server) for end-to-end messaging.
+Use this repository for transport and discovery. Start from [the wire contracts](https://github.com/flare-im/flare-im-protocol) for message encoding or [the Core server](https://github.com/flare-im/flare-im-core-server) for end-to-end messaging.

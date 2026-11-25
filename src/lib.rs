@@ -86,7 +86,7 @@
 //!
 //! See the repository README for installation, examples, performance baselines,
 //! and release verification guidance:
-//! <https://github.com/flare-im/flare-transport>.
+//! <https://github.com/flare-im/flare-im-transport>.
 
 pub mod common;
 
