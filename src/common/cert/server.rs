@@ -26,8 +26,8 @@ lazy_static! {
 /// PEM like the other injected keys). When both are set they replace the files
 /// under `certs/`: a QUIC listener behind UDP passthrough must present the
 /// installation's certificate, not the auto-generated localhost one.
-pub const SERVER_CERT_ENV: &str = "FLARE_QUIC_TLS_CERT";
-pub const SERVER_KEY_ENV: &str = "FLARE_QUIC_TLS_KEY";
+pub const SERVER_CERT_ENV: &str = "FLARE_CORE_QUIC_TLS_CERT";
+pub const SERVER_KEY_ENV: &str = "FLARE_CORE_QUIC_TLS_KEY";
 
 fn injected_pem(name: &str, value: Option<&str>) -> Result<Option<Vec<u8>>> {
     use base64::Engine;
