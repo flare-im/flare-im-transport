@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
-# Naming gate: no tracked file names the former product. Only the items the rename table keeps
-# (the plugin protocol names, renamed later with the plugin protocol, and third-party names)
-# pass, and this file, which has to spell the word to look for it.
+# Naming gate: no tracked file names the former product. Only the third-party names the rename
+# table keeps pass, and this file, which has to spell the word to look for it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 word='soc''ial'
 self='scripts/check-naming.sh'
-# The rename table's kept items, matched case-sensitively and removed before the check.
+# The kept third-party names, matched case-sensitively and removed before the check.
 kept=(
-  "${word}.group.member.read"
-  'Soc''ialGroupMemberRead'
-  'FLARE_PLUGIN_RESOURCE_SOC''IAL_GROUP_URL'
-  "${word}_group_authority"
   # shields.io badge style.
   'style=soc''ial'
 )
