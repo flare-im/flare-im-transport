@@ -52,7 +52,7 @@
 
 本节覆盖 `flare-core` 传输地基本身：帧序列化/解析、消息管线分发、连接管理器
 注册与活跃时间更新、以及经 `ConnectionManagerTrait` 的内存扇出。它**刻意不含**
-IM 域语义（`seq`、同步游标、离线存储、Social 权限 hook、推送 worker、读模型）——
+IM 域语义（`seq`、同步游标、离线存储、业务层权限 hook、推送 worker、读模型）——
 那些属于 `flare-im-core`、`flare-server-core`、`flare-im` 的基准。
 
 复现：
@@ -184,7 +184,7 @@ cargo run --release --example group_latency_throughput
 
 ## 九、架构解读
 
-`flare-core` 被正确定位为长连接与帧层。被测热点路径不引入 IM 消息排序、Social
+`flare-core` 被正确定位为长连接与帧层。被测热点路径不引入 IM 消息排序、业务层
 规则或同步语义，因此这个地基与预期的分层保持兼容：
 
 - `flare-core`：传输帧、协商、心跳、连接生命周期
@@ -248,7 +248,7 @@ JSON 约慢 7 倍，Protobuf+Gzip 1KiB 约慢 25 倍，单连接生命周期 < 1
    每连接队列、慢消费者驱逐、在线路由分发。
 3. 增加带真实 WebSocket/TCP socket 的端到端传输基准：测连接协商时延、发送/ack
    时延、空闲心跳稳定性、并发客户端重连行为。
-4. 保持 `flare-core` 无 IM 语义：seq 分配、消息去重、离线拉取、Social 访问检查应
+4. 保持 `flare-core` 无 IM 语义：seq 分配、消息去重、离线拉取、业务层访问检查应
    留在此 crate 之外。
 
 ---

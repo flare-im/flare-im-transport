@@ -318,7 +318,7 @@ Licensed under the [Apache License 2.0](LICENSE).
 | Build an IM interface | [Flare UI](https://github.com/flare-im/flare-im-design) |
 | Report a security issue | [Security policy](.github/SECURITY.md) |
 
-## Identity and Social Features
+## Identity and Business Features
 
 The open-source Core provides messaging infrastructure. You can connect your own identity and business logic through the Core authentication and hook contracts. Flare IM is maintained separately and provides accounts, contacts, group management, and moments. See the [Core governance policy](https://github.com/flare-im/flare-im-core-server/blob/main/.github/GOVERNANCE.md) for the open-source boundary.
 

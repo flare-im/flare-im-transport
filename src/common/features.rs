@@ -1,7 +1,7 @@
 //! Compile-time feature capability matrix.
 //!
 //! This module intentionally describes `flare-core` transport capabilities, not
-//! IM/Social product behavior. It gives applications and diagnostics a stable
+//! IM or business product behavior. It gives applications and diagnostics a stable
 //! way to inspect what this crate was built to expose.
 
 /// Capabilities enabled for the current build.

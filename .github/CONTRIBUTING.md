@@ -13,26 +13,10 @@
 - [`docs/roadmap/competitive-roadmap.md`](https://github.com/flare-im/flare-workspace/blob/main/docs/roadmap/competitive-roadmap.md) —— 能力对标与路线
 - [`docs/roadmap/oss-commercial-strategy.md`](https://github.com/flare-im/flare-workspace/blob/main/docs/roadmap/oss-commercial-strategy.md) —— 项目形态与商业边界
 
-## 仓库结构
+## 开发规范与仓库结构
 
-Flare IM 是多仓库项目，改动前先确认该去哪个仓库：
-
-| 仓库 | 内容 |
-|---|---|
-| `flare-proto` / `flare-grpc-proto` | 协议契约（改动影响全链路，需谨慎） |
-| `flare-core` | 传输层（WebSocket / QUIC） |
-| `flare-server-core` | 服务端基座 |
-| `flare-im-core` | 服务端微服务 |
-| `flare-im-core-sdk` | 客户端核心（Rust） |
-| `flare-im-core-client-sdk` | 七端 SDK 与示例应用 |
-| `flare-im-design` | 跨端 UI Kit |
-| `flare-im` | 社交业务层 |
-| `flare-sdk-plugin` | 插件 SDK（能力插件的契约、schema 与模板） |
-| `flare-plugin` | 插件宿主指南 |
-| `official` | 官网与对外文档 |
-
-**分层纪律**：能力应当下沉到最底层的合适位置。同一逻辑不要在多端各写一遍——
-放进 Rust 核心，各端通过 FFI/WASM 消费。
+所有 Flare IM 仓库遵循同一套[开发规范](https://github.com/flare-im/flare-workspace/blob/main/docs/standards/README.md)。改动前先按其中的
+[归属判定](https://github.com/flare-im/flare-workspace/blob/main/docs/standards/layout.md)确认该去哪个仓库；仓库清单见工作区 [`repos.json`](https://github.com/flare-im/flare-workspace/blob/main/repos.json)。
 
 ## 提交改动
 
