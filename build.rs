@@ -8,8 +8,8 @@ fn main() -> Result<()> {
     std::fs::create_dir_all("src/common/protocol")?;
 
     // 检查是否已存在生成的文件
-    let flare_core_path = "src/common/protocol/flare.core.rs";
-    let commands_path = "src/common/protocol/flare.core.commands.rs";
+    let flare_core_path = "src/common/protocol/flare.core.v1.rs";
+    let commands_path = "src/common/protocol/flare.core.commands.v1.rs";
     let files_exist = std::path::Path::new(flare_core_path).exists()
         && std::path::Path::new(commands_path).exists();
     let regenerate_proto = std::env::var_os("FLARE_CORE_REGENERATE_PROTO").is_some();
@@ -70,16 +70,14 @@ fn main() -> Result<()> {
         }
     }
 
-    // 修复生成的 flare.core.rs 文件中的命令引用
+    // 修复生成的 flare.core.v1.rs 文件中的命令引用
     if std::path::Path::new(flare_core_path).exists() {
         let content = std::fs::read_to_string(flare_core_path)?;
-        // 将各种形式的 commands::Command 引用替换为 super::commands::Command
-        let fixed_content = content
-            .replace(
-                "super::super::commands::Command",
-                "super::commands::Command",
-            )
-            .replace("commands::Command", "super::commands::Command");
+        // 把 prost 按包路径生成的 super::commands::v1::Command 改成本模块布局下的 super::commands::Command
+        let fixed_content = content.replace(
+            "super::commands::v1::Command",
+            "super::commands::Command",
+        );
         if fixed_content != content {
             std::fs::write(flare_core_path, fixed_content)?;
         }

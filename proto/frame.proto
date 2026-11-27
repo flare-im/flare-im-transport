@@ -5,7 +5,7 @@
 syntax = "proto3";
 
 // Flare 核心消息系统包定义
-package flare.core;
+package flare.core.v1;
 
 // 引入命令定义
 import "commands.proto";
@@ -14,7 +14,7 @@ import "commands.proto";
 // 包含必要的元数据和实际的命令
 message Frame {
   // 实际命令
-  flare.core.commands.Command command = 1;
+  flare.core.commands.v1.Command command = 1;
 
   // 消息唯一标识（用于消息确认和去重）
   string message_id = 2;

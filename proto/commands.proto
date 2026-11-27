@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-package flare.core.commands;
+package flare.core.commands.v1;
 
 // ============================================================
 // Flare IM 通信命令协议（精简版）
