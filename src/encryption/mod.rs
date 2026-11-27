@@ -7,5 +7,7 @@ pub mod registry;
 pub mod traits;
 
 pub use algorithms::{Aes256GcmEncryptor, EncryptionAlgorithm, NoEncryptor};
-pub use registry::{EncryptionRegistry, EncryptionUtil};
+pub use registry::{
+    EncryptionRegistry, EncryptionUtil, find, is_registered, list_registered, register_custom,
+};
 pub use traits::Encryptor;

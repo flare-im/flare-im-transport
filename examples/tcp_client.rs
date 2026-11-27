@@ -16,7 +16,7 @@ use flare_im_transport::MessageParser;
 use flare_im_transport::client::HybridClient;
 use flare_im_transport::client::{Client, ClientConfig};
 use flare_im_transport::compression::CompressionAlgorithm;
-use flare_im_transport::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
+use flare_im_transport::encryption::{self, Aes256GcmEncryptor, EncryptionAlgorithm};
 use flare_im_transport::protocol::flare::core::commands::command::Type;
 use flare_im_transport::protocol::{
     Reliability, SerializationFormat, frame_with_message_command, generate_message_id, send_message,
@@ -111,7 +111,7 @@ fn register_demo_encryptor() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let encryptor = Aes256GcmEncryptor::new(&encryption_key)?;
-    EncryptionUtil::register_custom(Arc::new(encryptor));
+    encryption::register_custom(Arc::new(encryptor));
     Ok(())
 }
 

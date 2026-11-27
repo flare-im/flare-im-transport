@@ -3,11 +3,11 @@
 //! 负责将原始字节数据解析为 Frame 消息
 //! 使用压缩器、序列化器和加密器模块的标准接口，支持自动检测和扩展
 
-use crate::compression::{CompressionAlgorithm, CompressionUtil};
-use crate::encryption::{EncryptionAlgorithm, EncryptionUtil};
+use crate::compression::{self, CompressionAlgorithm};
+use crate::encryption::{self, EncryptionAlgorithm};
 use crate::error::Result;
 use crate::protocol::{Frame, SerializationFormat};
-use crate::serializer::SerializationUtil;
+use crate::serializer;
 use lazy_static::lazy_static;
 
 /// Historical tuning threshold retained for callers that inspect parser policy.
@@ -174,10 +174,10 @@ impl MessageParser {
         // 3. 使用指定的序列化器（优先使用自定义格式名称）
         let serializer = if let Some(custom_name) = &self.custom_format_name {
             // 如果指定了自定义格式名称，优先使用名称查找
-            SerializationUtil::get_serializer_by_name(custom_name)
+            serializer::get_serializer_by_name(custom_name)
         } else {
             // 否则使用格式枚举查找
-            SerializationUtil::get_serializer(format)
+            serializer::get_serializer(format)
         }
         .ok_or_else(|| {
             let format_info = if let Some(name) = &self.custom_format_name {
@@ -217,10 +217,10 @@ impl MessageParser {
         // 1. 使用指定的序列化器序列化（优先使用自定义格式名称）
         let serializer = if let Some(custom_name) = &self.custom_format_name {
             // 如果指定了自定义格式名称，优先使用名称查找
-            SerializationUtil::get_serializer_by_name(custom_name)
+            serializer::get_serializer_by_name(custom_name)
         } else {
             // 否则使用格式枚举查找
-            SerializationUtil::get_serializer(format)
+            serializer::get_serializer(format)
         }
         .ok_or_else(|| {
             let format_info = if let Some(name) = &self.custom_format_name {
@@ -238,7 +238,7 @@ impl MessageParser {
 
         // 2. 应用压缩。协商压缩后必须所有帧都压缩，否则严格解析端会按协商算法拒绝未压缩小包。
         let compressed = if Self::should_compress_payload(data.len(), &compression) {
-            CompressionUtil::compress(&data, compression)?
+            compression::compress(&data, compression)?
         } else {
             data
         };
@@ -318,9 +318,9 @@ impl MessageParser {
 
         // 从全局注册表中查找加密器
         let encryptor_name = self.default_encryption.as_str();
-        let encryptor = EncryptionUtil::find(&encryptor_name).ok_or_else(|| {
+        let encryptor = encryption::find(&encryptor_name).ok_or_else(|| {
             // 提供更详细的错误信息，包括已注册的加密器列表
-            let registered = EncryptionUtil::list_registered();
+            let registered = encryption::list_registered();
             let error_msg = format!(
                 "Encryptor '{}' not found. Registered: {:?}",
                 encryptor_name, registered
@@ -370,9 +370,9 @@ impl MessageParser {
 
         // 从全局注册表中查找加密器
         let encryptor_name = encryption.as_str();
-        let encryptor = EncryptionUtil::find(&encryptor_name).ok_or_else(|| {
+        let encryptor = encryption::find(&encryptor_name).ok_or_else(|| {
             // 提供更详细的错误信息，包括已注册的加密器列表
-            let registered = EncryptionUtil::list_registered();
+            let registered = encryption::list_registered();
             let error_msg = format!(
                 "Encryptor '{}' not found. Registered: {:?}",
                 encryptor_name, registered
@@ -404,7 +404,7 @@ impl MessageParser {
 
         // 如果配置了压缩，先尝试自动检测并解压缩
         // 这样可以处理即使配置了压缩，但数据可能未压缩的情况（容错）
-        match CompressionUtil::auto_decompress(data) {
+        match compression::auto_decompress(data) {
             Ok((decompressed, detected_algorithm)) => {
                 // 如果检测到压缩算法，说明数据确实是压缩的，返回解压缩后的数据
                 if detected_algorithm != CompressionAlgorithm::None {
@@ -468,7 +468,7 @@ impl MessageParser {
         allow_fallback: bool,
     ) -> Result<Frame> {
         // 尝试自动检测序列化格式
-        let detected_serializers = SerializationUtil::auto_detect(decompressed);
+        let detected_serializers = serializer::auto_detect(decompressed);
 
         // 尝试每个检测到的序列化器
         for serializer in detected_serializers {
@@ -484,10 +484,10 @@ impl MessageParser {
             // 严格模式：只尝试默认格式（优先使用自定义格式名称）
             let serializer = if let Some(custom_name) = &self.custom_format_name {
                 // 如果指定了自定义格式名称，优先使用名称查找
-                SerializationUtil::get_serializer_by_name(custom_name)
+                serializer::get_serializer_by_name(custom_name)
             } else {
                 // 否则使用格式枚举查找
-                SerializationUtil::get_serializer(self.default_format)
+                serializer::get_serializer(self.default_format)
             }
             .ok_or_else(|| {
                 let format_info = if let Some(name) = &self.custom_format_name {
@@ -519,7 +519,7 @@ impl MessageParser {
         [SerializationFormat::Protobuf, SerializationFormat::Json]
             .iter()
             .find_map(|&format| {
-                SerializationUtil::get_serializer(format)
+                serializer::get_serializer(format)
                     .and_then(|serializer| serializer.deserialize(data).ok())
             })
             .ok_or_else(|| {
@@ -578,7 +578,7 @@ mod tests {
             .build();
 
         let data = parser.serialize(&frame).unwrap();
-        let (_, detected) = CompressionUtil::auto_decompress(&data).unwrap();
+        let (_, detected) = compression::auto_decompress(&data).unwrap();
         assert_eq!(detected, CompressionAlgorithm::Gzip);
 
         let parsed = parser.parse_with_fallback(&data, false).unwrap();
@@ -601,7 +601,7 @@ mod tests {
             .build();
 
         let data = parser.serialize(&frame).unwrap();
-        let (_, detected) = CompressionUtil::auto_decompress(&data).unwrap();
+        let (_, detected) = compression::auto_decompress(&data).unwrap();
         assert_eq!(detected, CompressionAlgorithm::Gzip);
 
         let parsed = parser.parse_with_fallback(&data, false).unwrap();

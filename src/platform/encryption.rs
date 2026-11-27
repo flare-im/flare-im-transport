@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::encryption::{Aes256GcmEncryptor, EncryptionUtil};
+use crate::encryption::{self, Aes256GcmEncryptor};
 use crate::error::{Result, TransportError};
 
 use super::env::optional_env;
@@ -95,7 +95,7 @@ pub fn register_aes256_encryption(default_demo_key: Option<&[u8; AES256_KEY_LEN]
         )));
     }
     let encryptor = Aes256GcmEncryptor::new(&key)?;
-    EncryptionUtil::register_custom(Arc::new(encryptor));
+    encryption::register_custom(Arc::new(encryptor));
     Ok(())
 }
 

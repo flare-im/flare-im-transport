@@ -52,7 +52,7 @@ use async_trait::async_trait;
 use flare_im_transport::client::*;
 use flare_im_transport::config_types::{HeartbeatConfig, TransportProtocol};
 use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
-use flare_im_transport::encryption::{Aes256GcmEncryptor, EncryptionUtil};
+use flare_im_transport::encryption::{self, Aes256GcmEncryptor};
 use flare_im_transport::error::Result;
 use flare_im_transport::message::{
     ArcMessageMiddleware, LogLevel, LoggingMiddleware, MetricsMiddleware,
@@ -117,7 +117,7 @@ async fn main() -> Result<()> {
     }
 
     let encryptor = Aes256GcmEncryptor::new(&encryption_key)?;
-    EncryptionUtil::register_custom(Arc::new(encryptor));
+    encryption::register_custom(Arc::new(encryptor));
     info!("🔐 已注册 AES-256-GCM 加密器");
 
     // ============================================================

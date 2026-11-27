@@ -19,18 +19,18 @@ pub enum CompressionAlgorithm {
     /// 自定义压缩算法（通过字符串标识符）
     ///
     /// 使用此变体可以注册和使用自定义压缩算法
-    /// 自定义算法必须通过 `CompressionUtil::register_custom` 注册
+    /// 自定义算法必须通过 `compression::register_custom` 注册
     ///
     /// # 示例
     /// ```rust,ignore
-    /// use flare_im_transport::compression::{CompressionAlgorithm, CompressionUtil, Compressor};
+    /// use flare_im_transport::compression::{self, CompressionAlgorithm, Compressor};
     /// use std::sync::Arc;
     ///
     /// // 注册自定义压缩器
     /// struct MyCustomCompressor;
     /// impl Compressor for MyCustomCompressor { /* ... */ }
     ///
-    /// CompressionUtil::register_custom(Arc::new(MyCustomCompressor));
+    /// compression::register_custom(Arc::new(MyCustomCompressor));
     ///
     /// // 使用自定义算法
     /// let algo = CompressionAlgorithm::Custom("my_custom".to_string());

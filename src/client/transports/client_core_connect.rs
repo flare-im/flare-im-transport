@@ -109,7 +109,7 @@ impl ClientCore {
         ]
         .iter()
         .map(|algorithm| algorithm.as_str())
-        .filter(|name| crate::compression::CompressionUtil::is_registered(name))
+        .filter(|name| crate::compression::is_registered(name))
         .collect()
     }
 

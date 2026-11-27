@@ -12,7 +12,7 @@
 //! 覆盖率引导 fuzz（见 fuzz/README.md），但能挡住最常见的一类：畸形长度前缀、
 //! 截断的帧、越界切片、算术溢出。
 
-use flare_im_transport::compression::{CompressionAlgorithm, CompressionUtil};
+use flare_im_transport::compression::{self, CompressionAlgorithm};
 use flare_im_transport::encryption::EncryptionAlgorithm;
 use flare_im_transport::message::MessageParser;
 use flare_im_transport::protocol::{
@@ -85,7 +85,7 @@ proptest! {
     fn decompress_never_panics_and_respects_limit(
         data in prop::collection::vec(any::<u8>(), 0..8192),
     ) {
-        if let Ok(out) = CompressionUtil::decompress(&data, CompressionAlgorithm::Gzip) {
+        if let Ok(out) = compression::decompress(&data, CompressionAlgorithm::Gzip) {
             prop_assert!(
                 out.len() <= 16 * 1024 * 1024,
                 "解压输出 {} 字节，超过 16MB 上限——解压炸弹防护被绕过",

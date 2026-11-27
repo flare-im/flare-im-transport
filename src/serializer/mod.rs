@@ -7,5 +7,8 @@ pub mod registry;
 pub mod traits;
 
 pub use formats::{JsonSerializer, ProtobufSerializer};
-pub use registry::{SerializationRegistry, SerializationUtil};
+pub use registry::{
+    SerializationRegistry, auto_detect, find, get_serializer, get_serializer_by_name,
+    register_custom,
+};
 pub use traits::Serializer;

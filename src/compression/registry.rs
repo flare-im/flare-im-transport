@@ -126,76 +126,78 @@ impl Default for CompressionRegistry {
     }
 }
 
-/// 压缩工具类
+/// 根据算法类型获取压缩器
+pub fn get_compressor(algorithm: CompressionAlgorithm) -> Arc<dyn Compressor> {
+    CompressionRegistry::global()
+        .find_by_algorithm(algorithm)
+        .unwrap_or_else(|| Arc::new(NoCompressor))
+}
+
+/// 根据名称获取压缩器
+pub fn get_compressor_by_name(name: &str) -> Option<Arc<dyn Compressor>> {
+    CompressionRegistry::global().find(name)
+}
+
+/// 压缩数据（根据算法类型）
+pub fn compress(data: &[u8], algorithm: CompressionAlgorithm) -> Result<Vec<u8>> {
+    let compressor = get_compressor(algorithm);
+    compressor.compress(data)
+}
+
+/// 解压数据（根据算法类型）
+pub fn decompress(data: &[u8], algorithm: CompressionAlgorithm) -> Result<Vec<u8>> {
+    let compressor = get_compressor(algorithm);
+    compressor.decompress(data)
+}
+
+/// 检查压缩器是否已注册
 ///
-/// 提供便捷的压缩/解压方法，使用全局注册表
+/// # 参数
+/// - `name`: 压缩器名称
+///
+/// # 返回
+/// 如果已注册返回 `true`，否则返回 `false`
+pub fn is_registered(name: &str) -> bool {
+    CompressionRegistry::global().is_registered(name)
+}
+
+/// 尝试自动检测压缩算法并解压
+///
+/// 首先尝试自动检测压缩算法，如果检测不到则作为无压缩处理
+pub fn auto_decompress(data: &[u8]) -> Result<(Vec<u8>, CompressionAlgorithm)> {
+    // 尝试自动检测
+    if let Some(compressor) = CompressionRegistry::global().auto_detect(data) {
+        let decompressed = compressor.decompress(data)?;
+        return Ok((decompressed, compressor.algorithm()));
+    }
+
+    // 默认不压缩
+    Ok((data.to_vec(), CompressionAlgorithm::None))
+}
+
+/// 注册自定义压缩器到全局注册表
+///
+/// # 示例
+///
+/// ```rust,ignore
+/// use flare_im_transport::compression::{self, Compressor};
+/// use std::sync::Arc;
+///
+/// struct MyCompressor;
+/// impl Compressor for MyCompressor { /* ... */ }
+///
+/// compression::register_custom(Arc::new(MyCompressor));
+/// ```
+pub fn register_custom(compressor: Arc<dyn Compressor>) {
+    CompressionRegistry::global().register(compressor.name(), compressor);
+}
+
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
 pub struct CompressionUtil;
 
 impl CompressionUtil {
-    /// 根据算法类型获取压缩器
-    pub fn get_compressor(algorithm: CompressionAlgorithm) -> Arc<dyn Compressor> {
-        CompressionRegistry::global()
-            .find_by_algorithm(algorithm)
-            .unwrap_or_else(|| Arc::new(NoCompressor))
-    }
-
-    /// 根据名称获取压缩器
-    pub fn get_compressor_by_name(name: &str) -> Option<Arc<dyn Compressor>> {
-        CompressionRegistry::global().find(name)
-    }
-
-    /// 压缩数据（根据算法类型）
-    pub fn compress(data: &[u8], algorithm: CompressionAlgorithm) -> Result<Vec<u8>> {
-        let compressor = Self::get_compressor(algorithm);
-        compressor.compress(data)
-    }
-
-    /// 解压数据（根据算法类型）
-    pub fn decompress(data: &[u8], algorithm: CompressionAlgorithm) -> Result<Vec<u8>> {
-        let compressor = Self::get_compressor(algorithm);
-        compressor.decompress(data)
-    }
-
-    /// 检查压缩器是否已注册
-    ///
-    /// # 参数
-    /// - `name`: 压缩器名称
-    ///
-    /// # 返回
-    /// 如果已注册返回 `true`，否则返回 `false`
-    pub fn is_registered(name: &str) -> bool {
-        CompressionRegistry::global().is_registered(name)
-    }
-
-    /// 尝试自动检测压缩算法并解压
-    ///
-    /// 首先尝试自动检测压缩算法，如果检测不到则作为无压缩处理
     pub fn auto_decompress(data: &[u8]) -> Result<(Vec<u8>, CompressionAlgorithm)> {
-        // 尝试自动检测
-        if let Some(compressor) = CompressionRegistry::global().auto_detect(data) {
-            let decompressed = compressor.decompress(data)?;
-            return Ok((decompressed, compressor.algorithm()));
-        }
-
-        // 默认不压缩
-        Ok((data.to_vec(), CompressionAlgorithm::None))
-    }
-
-    /// 注册自定义压缩器到全局注册表
-    ///
-    /// # 示例
-    ///
-    /// ```rust,ignore
-    /// use flare_im_transport::compression::{CompressionUtil, Compressor};
-    /// use std::sync::Arc;
-    ///
-    /// struct MyCompressor;
-    /// impl Compressor for MyCompressor { /* ... */ }
-    ///
-    /// CompressionUtil::register_custom(Arc::new(MyCompressor));
-    /// ```
-    pub fn register_custom(compressor: Arc<dyn Compressor>) {
-        CompressionRegistry::global().register(compressor.name(), compressor);
+        auto_decompress(data)
     }
 }
 

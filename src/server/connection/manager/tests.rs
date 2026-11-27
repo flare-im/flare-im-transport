@@ -1,5 +1,5 @@
 use super::*;
-use crate::serializer::{SerializationUtil, Serializer};
+use crate::serializer::{self, Serializer};
 use crate::transport::connection::Connection;
 use crate::transport::events::ArcObserver;
 use async_trait::async_trait;
@@ -364,7 +364,7 @@ async fn broadcast_frame_with_explicit_parser_serializes_once() {
     let send_count = Arc::new(AtomicUsize::new(0));
     let serialize_count = Arc::new(AtomicUsize::new(0));
 
-    SerializationUtil::register_custom(Arc::new(CountingSerializer {
+    serializer::register_custom(Arc::new(CountingSerializer {
         serialize_count: Arc::clone(&serialize_count),
     }));
 

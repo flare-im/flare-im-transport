@@ -173,7 +173,7 @@ pub use protocol::{
     Command, CustomCommand, Frame, NotificationCommand, PayloadCommand, Reliability,
     SerializationFormat, SystemCommand,
 };
-pub use serializer::{SerializationUtil, Serializer};
+pub use serializer::Serializer;
 pub use shutdown::{
     SERVER_SHUTDOWN_REASON, is_server_shutdown_reason, server_shutdown_reconnect_delay,
 };

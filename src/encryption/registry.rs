@@ -120,82 +120,84 @@ impl EncryptionRegistry {
     }
 }
 
-/// 加密工具类
+/// 查找加密器（从全局注册表）
 ///
-/// 提供便捷的全局加密器访问方法
+/// # 参数
+/// - `name`: 加密器名称
+///
+/// # 返回
+/// 找到的加密器，如果不存在则返回 None
+///
+/// # 示例
+///
+/// ```rust,ignore
+/// use flare_im_transport::encryption;
+///
+/// let encryptor = encryption::find("none");
+/// if let Some(enc) = encryptor {
+///     let encrypted = enc.encrypt(b"hello").unwrap();
+///     let decrypted = enc.decrypt(&encrypted).unwrap();
+/// }
+/// ```
+pub fn find(name: &str) -> Option<Arc<dyn Encryptor>> {
+    EncryptionRegistry::global().find(name)
+}
+
+/// 检查加密器是否已注册
+///
+/// # 参数
+/// - `name`: 加密器名称
+///
+/// # 返回
+/// 如果已注册返回 `true`，否则返回 `false`
+pub fn is_registered(name: &str) -> bool {
+    EncryptionRegistry::global().is_registered(name)
+}
+
+/// 注册自定义加密器（到全局注册表）
+///
+/// # 参数
+/// - `encryptor`: 加密器实例
+///
+/// # 示例
+///
+/// ```rust,ignore
+/// use flare_im_transport::encryption::{self, Encryptor};
+/// use std::sync::Arc;
+///
+/// struct MyEncryptor;
+/// impl Encryptor for MyEncryptor { /* ... */ }
+///
+/// encryption::register_custom(Arc::new(MyEncryptor));
+/// ```
+pub fn register_custom(encryptor: Arc<dyn Encryptor>) {
+    let name = encryptor.name();
+    // 如果已注册同名加密器，记录警告但不覆盖（避免密钥不一致问题）
+    if is_registered(name) {
+        tracing::warn!(
+            "Encryptor '{}' is already registered. Skipping registration to avoid key mismatch.",
+            name
+        );
+        return;
+    }
+    EncryptionRegistry::global().register(name, encryptor);
+    tracing::debug!("Registered encryptor: {}", name);
+}
+
+/// 获取所有已注册的加密器名称列表
+///
+/// # 返回
+/// 已注册的加密器名称列表
+pub fn list_registered() -> Vec<String> {
+    EncryptionRegistry::global().list_registered()
+}
+
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
 pub struct EncryptionUtil;
 
 impl EncryptionUtil {
-    /// 查找加密器（从全局注册表）
-    ///
-    /// # 参数
-    /// - `name`: 加密器名称
-    ///
-    /// # 返回
-    /// 找到的加密器，如果不存在则返回 None
-    ///
-    /// # 示例
-    ///
-    /// ```rust,ignore
-    /// use flare_im_transport::encryption::EncryptionUtil;
-    ///
-    /// let encryptor = EncryptionUtil::find("none");
-    /// if let Some(enc) = encryptor {
-    ///     let encrypted = enc.encrypt(b"hello").unwrap();
-    ///     let decrypted = enc.decrypt(&encrypted).unwrap();
-    /// }
-    /// ```
-    pub fn find(name: &str) -> Option<Arc<dyn Encryptor>> {
-        EncryptionRegistry::global().find(name)
-    }
-
-    /// 检查加密器是否已注册
-    ///
-    /// # 参数
-    /// - `name`: 加密器名称
-    ///
-    /// # 返回
-    /// 如果已注册返回 `true`，否则返回 `false`
-    pub fn is_registered(name: &str) -> bool {
-        EncryptionRegistry::global().is_registered(name)
-    }
-
-    /// 注册自定义加密器（到全局注册表）
-    ///
-    /// # 参数
-    /// - `encryptor`: 加密器实例
-    ///
-    /// # 示例
-    ///
-    /// ```rust,ignore
-    /// use flare_im_transport::encryption::{EncryptionUtil, Encryptor};
-    /// use std::sync::Arc;
-    ///
-    /// struct MyEncryptor;
-    /// impl Encryptor for MyEncryptor { /* ... */ }
-    ///
-    /// EncryptionUtil::register_custom(Arc::new(MyEncryptor));
-    /// ```
     pub fn register_custom(encryptor: Arc<dyn Encryptor>) {
-        let name = encryptor.name();
-        // 如果已注册同名加密器，记录警告但不覆盖（避免密钥不一致问题）
-        if EncryptionUtil::is_registered(name) {
-            tracing::warn!(
-                "Encryptor '{}' is already registered. Skipping registration to avoid key mismatch.",
-                name
-            );
-            return;
-        }
-        EncryptionRegistry::global().register(name, encryptor);
-        tracing::debug!("Registered encryptor: {}", name);
-    }
-
-    /// 获取所有已注册的加密器名称列表
-    ///
-    /// # 返回
-    /// 已注册的加密器名称列表
-    pub fn list_registered() -> Vec<String> {
-        EncryptionRegistry::global().list_registered()
+        register_custom(encryptor)
     }
 }
 

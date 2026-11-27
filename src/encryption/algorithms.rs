@@ -17,18 +17,18 @@ pub enum EncryptionAlgorithm {
     /// 自定义加密算法（通过字符串标识符）
     ///
     /// 使用此变体可以注册和使用自定义加密算法
-    /// 自定义算法必须通过 `EncryptionUtil::register_custom` 注册
+    /// 自定义算法必须通过 `encryption::register_custom` 注册
     ///
     /// # 示例
     /// ```rust,ignore
-    /// use flare_im_transport::encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
+    /// use flare_im_transport::encryption::{self, EncryptionAlgorithm, Encryptor};
     /// use std::sync::Arc;
     ///
     /// // 注册自定义加密器
     /// struct MyCustomEncryptor;
     /// impl Encryptor for MyCustomEncryptor { /* ... */ }
     ///
-    /// EncryptionUtil::register_custom(Arc::new(MyCustomEncryptor));
+    /// encryption::register_custom(Arc::new(MyCustomEncryptor));
     ///
     /// // 使用自定义算法
     /// let algo = EncryptionAlgorithm::Custom("my_custom".to_string());

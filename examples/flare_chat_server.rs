@@ -29,7 +29,7 @@ use async_trait::async_trait;
 use flare_im_transport::compression::CompressionAlgorithm;
 use flare_im_transport::config_types::{HeartbeatConfig, TransportProtocol};
 use flare_im_transport::device::DeviceConflictStrategyBuilder;
-use flare_im_transport::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
+use flare_im_transport::encryption::{self, Aes256GcmEncryptor, EncryptionAlgorithm};
 use flare_im_transport::message::{LogLevel, LoggingMiddleware};
 use flare_im_transport::protocol::{
     Frame, PayloadCommand, Reliability, SerializationFormat, frame_with_message_command,
@@ -96,7 +96,7 @@ async fn main() -> Result<()> {
     }
 
     let encryptor = Aes256GcmEncryptor::new(&encryption_key)?;
-    EncryptionUtil::register_custom(Arc::new(encryptor));
+    encryption::register_custom(Arc::new(encryptor));
     info!("🔐 已注册 AES-256-GCM 加密器");
 
     // ============================================================

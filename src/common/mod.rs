@@ -31,7 +31,7 @@ pub use crate::protocol::{
     Command, CustomCommand, Frame, NotificationCommand, PayloadCommand, Reliability,
     SerializationFormat, SystemCommand,
 };
-pub use crate::serializer::{SerializationUtil, Serializer};
+pub use crate::serializer::Serializer;
 pub use crate::shutdown::{
     SERVER_SHUTDOWN_REASON, is_server_shutdown_reason, server_shutdown_reconnect_delay,
 };

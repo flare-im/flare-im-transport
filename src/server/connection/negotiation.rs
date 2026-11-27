@@ -259,7 +259,7 @@ pub fn create_connect_ack(
 ) -> SystemCommand {
     // 验证压缩算法是否已注册
     let mut compression_str = compression.as_str();
-    if !crate::compression::CompressionUtil::is_registered(&compression_str) {
+    if !crate::compression::is_registered(&compression_str) {
         tracing::warn!(
             "[Negotiation] 压缩算法 '{}' 未注册，将使用 'none'",
             compression_str
@@ -271,8 +271,8 @@ pub fn create_connect_ack(
     // 验证加密算法是否已注册
     let mut encryption_str = encryption.as_str();
     if encryption != EncryptionAlgorithm::None {
-        if !crate::encryption::EncryptionUtil::is_registered(&encryption_str) {
-            let registered = crate::encryption::EncryptionUtil::list_registered();
+        if !crate::encryption::is_registered(&encryption_str) {
+            let registered = crate::encryption::list_registered();
             tracing::warn!(
                 "[Negotiation] 加密算法 '{}' 未注册，将使用 'none'。已注册的加密器: {:?}",
                 encryption_str,

@@ -114,50 +114,43 @@ impl SerializationRegistry {
     }
 }
 
-/// 序列化工具类
+/// 根据格式类型获取序列化器
+pub fn get_serializer(format: SerializationFormat) -> Option<Arc<dyn Serializer>> {
+    SerializationRegistry::global().find_by_format(format)
+}
+
+/// 根据名称获取序列化器
+pub fn get_serializer_by_name(name: &str) -> Option<Arc<dyn Serializer>> {
+    SerializationRegistry::global().find(name)
+}
+
+/// 根据名称查找序列化器（便捷方法，别名）
+pub fn find(name: &str) -> Option<Arc<dyn Serializer>> {
+    get_serializer_by_name(name)
+}
+
+/// 尝试自动检测序列化格式
 ///
-/// 提供便捷的序列化/反序列化方法，使用全局注册表
-pub struct SerializationUtil;
+/// 返回所有可能匹配的序列化器（按检测顺序）
+pub fn auto_detect(data: &[u8]) -> Vec<Arc<dyn Serializer>> {
+    SerializationRegistry::global().auto_detect(data)
+}
 
-impl SerializationUtil {
-    /// 根据格式类型获取序列化器
-    pub fn get_serializer(format: SerializationFormat) -> Option<Arc<dyn Serializer>> {
-        SerializationRegistry::global().find_by_format(format)
-    }
-
-    /// 根据名称获取序列化器
-    pub fn get_serializer_by_name(name: &str) -> Option<Arc<dyn Serializer>> {
-        SerializationRegistry::global().find(name)
-    }
-
-    /// 根据名称查找序列化器（便捷方法，别名）
-    pub fn find(name: &str) -> Option<Arc<dyn Serializer>> {
-        Self::get_serializer_by_name(name)
-    }
-
-    /// 尝试自动检测序列化格式
-    ///
-    /// 返回所有可能匹配的序列化器（按检测顺序）
-    pub fn auto_detect(data: &[u8]) -> Vec<Arc<dyn Serializer>> {
-        SerializationRegistry::global().auto_detect(data)
-    }
-
-    /// 注册自定义序列化器到全局注册表
-    ///
-    /// # 示例
-    ///
-    /// ```rust,ignore
-    /// use flare_im_transport::serializer::{SerializationUtil, Serializer};
-    /// use std::sync::Arc;
-    ///
-    /// struct MySerializer;
-    /// impl Serializer for MySerializer { /* ... */ }
-    ///
-    /// SerializationUtil::register_custom(Arc::new(MySerializer));
-    /// ```
-    pub fn register_custom(serializer: Arc<dyn Serializer>) {
-        SerializationRegistry::global().register(serializer.name(), serializer);
-    }
+/// 注册自定义序列化器到全局注册表
+///
+/// # 示例
+///
+/// ```rust,ignore
+/// use flare_im_transport::serializer::{self, Serializer};
+/// use std::sync::Arc;
+///
+/// struct MySerializer;
+/// impl Serializer for MySerializer { /* ... */ }
+///
+/// serializer::register_custom(Arc::new(MySerializer));
+/// ```
+pub fn register_custom(serializer: Arc<dyn Serializer>) {
+    SerializationRegistry::global().register(serializer.name(), serializer);
 }
 
 #[cfg(test)]

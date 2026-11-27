@@ -264,8 +264,8 @@ impl ConnectionHandlerObserverAdapter {
         // 在解析前验证加密器是否已注册（如果协商了加密）
         if encryption != crate::encryption::EncryptionAlgorithm::None {
             let encryptor_name = encryption.as_str();
-            if !crate::encryption::EncryptionUtil::is_registered(&encryptor_name) {
-                let registered = crate::encryption::EncryptionUtil::list_registered();
+            if !crate::encryption::is_registered(&encryptor_name) {
+                let registered = crate::encryption::list_registered();
                 error!(
                     "[ConnectionHandlerObserverAdapter] 加密器未注册: connection_id={}, encryption={:?}, registered={:?}",
                     conn_id, encryption, registered
@@ -284,12 +284,12 @@ impl ConnectionHandlerObserverAdapter {
                 let encryptor_status = if encryption != crate::encryption::EncryptionAlgorithm::None
                 {
                     let encryptor_name = encryption.as_str();
-                    if crate::encryption::EncryptionUtil::is_registered(&encryptor_name) {
+                    if crate::encryption::is_registered(&encryptor_name) {
                         "registered".to_string()
                     } else {
                         format!(
                             "NOT registered (registered: {:?})",
-                            crate::encryption::EncryptionUtil::list_registered()
+                            crate::encryption::list_registered()
                         )
                     }
                 } else {

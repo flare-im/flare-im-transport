@@ -5,13 +5,13 @@
 //! 喂什么字节都绕不过它 —— 绕过就意味着一个几 KB 的恶意包能把服务端打到 OOM。
 #![no_main]
 
-use flare_im_transport::common::compression::{CompressionAlgorithm, CompressionUtil};
+use flare_im_transport::compression::{self, CompressionAlgorithm};
 use libfuzzer_sys::fuzz_target;
 
 const MAX_DECOMPRESSED: usize = 16 * 1024 * 1024;
 
 fuzz_target!(|data: &[u8]| {
-    if let Ok(out) = CompressionUtil::decompress(data, CompressionAlgorithm::Gzip) {
+    if let Ok(out) = compression::decompress(data, CompressionAlgorithm::Gzip) {
         assert!(
             out.len() <= MAX_DECOMPRESSED,
             "解压输出 {} 字节，超过 {MAX_DECOMPRESSED} 上限 —— 解压炸弹防护被绕过",

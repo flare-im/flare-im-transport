@@ -22,11 +22,11 @@
 
 use async_trait::async_trait;
 use flare_im_transport::client::{FlareClientBuilder, MessageListener};
-use flare_im_transport::compression::{CompressionAlgorithm, CompressionUtil, Compressor};
-use flare_im_transport::encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
+use flare_im_transport::compression::{self, CompressionAlgorithm, Compressor};
+use flare_im_transport::encryption::{self, EncryptionAlgorithm, Encryptor};
 use flare_im_transport::error::{Result, TransportError};
 use flare_im_transport::protocol::{Frame, SerializationFormat};
-use flare_im_transport::serializer::{SerializationUtil, Serializer};
+use flare_im_transport::serializer::{self, Serializer};
 use flare_im_transport::server::*;
 use std::sync::Arc;
 use tracing::info;
@@ -157,20 +157,18 @@ impl Serializer for MessagePackSerializer {
         // 注意：这里使用 JSON 作为占位符
         // 实际实现应该使用 rmp-serde 进行 MessagePack 序列化
         // 为了示例完整性，这里使用 JSON
-        let json_serializer =
-            SerializationUtil::get_serializer_by_name("json").ok_or_else(|| {
-                TransportError::encoding_error("JSON serializer not found".to_string())
-            })?;
+        let json_serializer = serializer::get_serializer_by_name("json").ok_or_else(|| {
+            TransportError::encoding_error("JSON serializer not found".to_string())
+        })?;
         json_serializer.serialize(frame)
     }
 
     fn deserialize(&self, data: &[u8]) -> Result<Frame> {
         // 注意：这里使用 JSON 作为占位符
         // 实际实现应该使用 rmp-serde 进行 MessagePack 反序列化
-        let json_serializer =
-            SerializationUtil::get_serializer_by_name("json").ok_or_else(|| {
-                TransportError::deserialization_error("JSON serializer not found".to_string())
-            })?;
+        let json_serializer = serializer::get_serializer_by_name("json").ok_or_else(|| {
+            TransportError::deserialization_error("JSON serializer not found".to_string())
+        })?;
         json_serializer.deserialize(data)
     }
 
@@ -236,17 +234,17 @@ async fn run_server() -> Result<()> {
     // 1. 注册自定义加密器
     let xor_key = b"my_secret_key_1234567890123456"; // 32 bytes
     let xor_encryptor = XorEncryptor::new(xor_key);
-    EncryptionUtil::register_custom(Arc::new(xor_encryptor));
+    encryption::register_custom(Arc::new(xor_encryptor));
     info!("✅ 已注册自定义加密器: XOR");
 
     // 2. 注册自定义压缩器
     let rle_compressor = RleCompressor;
-    CompressionUtil::register_custom(Arc::new(rle_compressor));
+    compression::register_custom(Arc::new(rle_compressor));
     info!("✅ 已注册自定义压缩器: RLE");
 
     // 3. 注册自定义序列化器
     let msgpack_serializer = MessagePackSerializer;
-    SerializationUtil::register_custom(Arc::new(msgpack_serializer));
+    serializer::register_custom(Arc::new(msgpack_serializer));
     info!("✅ 已注册自定义序列化器: MessagePack");
 
     // 4. 创建服务器
@@ -307,17 +305,17 @@ async fn run_client() -> Result<()> {
     // 1. 注册自定义加密器（必须与服务端使用相同的密钥）
     let xor_key = b"my_secret_key_1234567890123456"; // 32 bytes，必须与服务端相同
     let xor_encryptor = XorEncryptor::new(xor_key);
-    EncryptionUtil::register_custom(Arc::new(xor_encryptor));
+    encryption::register_custom(Arc::new(xor_encryptor));
     info!("✅ 已注册自定义加密器: XOR");
 
     // 2. 注册自定义压缩器
     let rle_compressor = RleCompressor;
-    CompressionUtil::register_custom(Arc::new(rle_compressor));
+    compression::register_custom(Arc::new(rle_compressor));
     info!("✅ 已注册自定义压缩器: RLE");
 
     // 3. 注册自定义序列化器
     let msgpack_serializer = MessagePackSerializer;
-    SerializationUtil::register_custom(Arc::new(msgpack_serializer));
+    serializer::register_custom(Arc::new(msgpack_serializer));
     info!("✅ 已注册自定义序列化器: MessagePack");
 
     // 4. 创建客户端
