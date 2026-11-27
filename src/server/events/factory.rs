@@ -3,7 +3,7 @@
 //! 提供观察者创建接口，支持用户自定义观察者实现
 
 use crate::MessageParser;
-use crate::server::connection::ConnectionManager;
+use crate::server::connection::ConnectionRegistry;
 use crate::server::events::{ServerMessageWrapper, observer::ConnectionHandlerObserverAdapter};
 use crate::transport::events::ConnectionObserver;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use tracing::error;
 ///
 /// 用于在工厂中访问 ServerCore 的组件，避免循环引用
 pub struct ServerCoreRef {
-    pub device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+    pub device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
     pub event_handler: Option<Arc<dyn crate::server::events::handler::ServerEventHandler>>,
 }
 
@@ -35,7 +35,7 @@ pub struct ServerCoreRef {
 /// impl ServerMessageObserverFactory for MyCustomObserverFactory {
 ///     fn create_observer(
 ///         &self,
-///         manager: Arc<ConnectionManager>,
+///         manager: Arc<ConnectionRegistry>,
 ///         parser: MessageParser,
 ///         event_handler: Arc<dyn crate::server::events::handler::ServerEventHandler>,
 ///         connection_id: String,
@@ -62,7 +62,7 @@ pub trait ServerMessageObserverFactory: Send + Sync {
     /// 创建的观察者实例
     fn create_observer(
         &self,
-        manager: Arc<ConnectionManager>,
+        manager: Arc<ConnectionRegistry>,
         parser: MessageParser,
         event_handler: Arc<dyn crate::server::events::handler::ServerEventHandler>,
         connection_id: String,
@@ -89,7 +89,7 @@ pub trait ServerMessageObserverFactory: Send + Sync {
 /// ```
 pub struct DefaultServerMessageObserverFactory {
     /// 设备管理器（可选）
-    device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+    device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
     /// 事件处理器（可选）
     event_handler: Option<Arc<dyn crate::server::events::handler::ServerEventHandler>>,
 }
@@ -106,7 +106,7 @@ impl DefaultServerMessageObserverFactory {
     /// 设置设备管理器
     pub fn with_device_manager(
         mut self,
-        device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+        device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
     ) -> Self {
         self.device_manager = device_manager;
         self
@@ -132,7 +132,7 @@ impl Default for DefaultServerMessageObserverFactory {
 impl ServerMessageObserverFactory for DefaultServerMessageObserverFactory {
     fn create_observer(
         &self,
-        manager: Arc<ConnectionManager>,
+        manager: Arc<ConnectionRegistry>,
         parser: MessageParser,
         event_handler: Arc<dyn crate::server::events::handler::ServerEventHandler>,
         connection_id: String,
@@ -222,7 +222,7 @@ impl Default for ChainedObserverFactory {
 impl ServerMessageObserverFactory for ChainedObserverFactory {
     fn create_observer(
         &self,
-        manager: Arc<ConnectionManager>,
+        manager: Arc<ConnectionRegistry>,
         parser: MessageParser,
         event_handler: Arc<dyn crate::server::events::handler::ServerEventHandler>,
         connection_id: String,

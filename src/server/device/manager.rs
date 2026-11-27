@@ -6,7 +6,7 @@
 //! [`DeviceOwner`] 内进行。两个租户里 user_id 相同的用户是两个人，不会互相顶掉设备，
 //! 也不会占用对方的设备名额。
 
-use crate::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
+use crate::device::{DeviceConflictStrategy, DeviceDescriptor, DevicePlatform};
 use crate::error::Result;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -61,7 +61,7 @@ struct UserDevice {
     /// 连接 ID
     connection_id: String,
     /// 设备信息
-    device_info: DeviceInfo,
+    device_info: DeviceDescriptor,
 }
 
 /// 设备表：分桶数据与连接反查索引放在同一把锁下，保证两者一致。
@@ -90,13 +90,13 @@ impl DeviceRegistry {
 /// 设备管理器
 ///
 /// 管理用户设备的在线状态，根据冲突策略处理设备登录
-pub struct DeviceManager {
+pub struct DeviceSessions {
     registry: Arc<RwLock<DeviceRegistry>>,
     /// 冲突策略
     conflict_strategy: DeviceConflictStrategy,
 }
 
-impl DeviceManager {
+impl DeviceSessions {
     /// 创建新的设备管理器
     pub fn new(conflict_strategy: DeviceConflictStrategy) -> Self {
         Self {
@@ -121,7 +121,7 @@ impl DeviceManager {
         &self,
         owner: &DeviceOwner,
         connection_id: String,
-        device_info: DeviceInfo,
+        device_info: DeviceDescriptor,
     ) -> Result<Vec<String>> {
         let mut registry = self.registry.write().await;
 
@@ -143,7 +143,7 @@ impl DeviceManager {
             .collect();
 
         info!(
-            "[DeviceManager] 添加设备: tenant_id={}, user_id={}, connection_id={}, platform={:?}, 现有设备数={}, 现有平台={:?}",
+            "[DeviceSessions] 添加设备: tenant_id={}, user_id={}, connection_id={}, platform={:?}, 现有设备数={}, 现有平台={:?}",
             owner.tenant_id(),
             owner.user_id(),
             connection_id,
@@ -159,12 +159,12 @@ impl DeviceManager {
             .check_conflict(platform.clone(), &existing_platforms)
         {
             Ok(_) => {
-                debug!("[DeviceManager] 无冲突，允许添加设备");
+                debug!("[DeviceSessions] 无冲突，允许添加设备");
                 Vec::new()
             }
             Err(conflict_platforms) => {
                 info!(
-                    "[DeviceManager] 检测到冲突: 新平台={:?}, 冲突平台={:?}",
+                    "[DeviceSessions] 检测到冲突: 新平台={:?}, 冲突平台={:?}",
                     platform, conflict_platforms
                 );
                 // 找到需要踢掉的连接（确保不包含新连接本身）
@@ -176,7 +176,7 @@ impl DeviceManager {
                     }
                     if conflict_platforms.contains(&device.device_info.platform) {
                         info!(
-                            "[DeviceManager] 发现冲突连接: connection_id={}, platform={:?} (新连接ID: {})",
+                            "[DeviceSessions] 发现冲突连接: connection_id={}, platform={:?} (新连接ID: {})",
                             conn_id, device.device_info.platform, connection_id
                         );
                         conflict_connections.push(conn_id.clone());
@@ -184,7 +184,7 @@ impl DeviceManager {
                 }
                 if conflict_connections.is_empty() {
                     warn!(
-                        "[DeviceManager] 警告：检测到冲突但未找到冲突连接，现有设备: {:?}",
+                        "[DeviceSessions] 警告：检测到冲突但未找到冲突连接，现有设备: {:?}",
                         user_device_map.keys().collect::<Vec<_>>()
                     );
                 }
@@ -196,7 +196,7 @@ impl DeviceManager {
         for conn_id in &conflicts {
             user_device_map.remove(conn_id);
             registry.owners.remove(conn_id);
-            info!("[DeviceManager] 已移除冲突设备: connection_id={}", conn_id);
+            info!("[DeviceSessions] 已移除冲突设备: connection_id={}", conn_id);
         }
 
         // 添加新设备
@@ -210,7 +210,7 @@ impl DeviceManager {
         let device_count = user_device_map.len();
         registry.owners.insert(connection_id.clone(), owner.clone());
         info!(
-            "[DeviceManager] 新设备已添加: tenant_id={}, user_id={}, connection_id={}, 当前设备数={}",
+            "[DeviceSessions] 新设备已添加: tenant_id={}, user_id={}, connection_id={}, 当前设备数={}",
             owner.tenant_id(),
             owner.user_id(),
             connection_id,
@@ -249,7 +249,7 @@ impl DeviceManager {
     }
 
     /// 获取用户的所有设备（仅限该租户）
-    pub async fn get_user_devices(&self, owner: &DeviceOwner) -> Vec<DeviceInfo> {
+    pub async fn get_user_devices(&self, owner: &DeviceOwner) -> Vec<DeviceDescriptor> {
         let registry = self.registry.read().await;
 
         registry
@@ -300,8 +300,8 @@ mod tests {
     const TENANT_B: &str = "1200000000000000349";
     const SHARED_USER: &str = "shared-user";
 
-    fn device(id: &str, platform: DevicePlatform) -> DeviceInfo {
-        DeviceInfo::new(id.to_string(), platform)
+    fn device(id: &str, platform: DevicePlatform) -> DeviceDescriptor {
+        DeviceDescriptor::new(id.to_string(), platform)
     }
 
     fn owner(tenant: &str) -> DeviceOwner {
@@ -317,7 +317,7 @@ mod tests {
     /// B 的三台必须原样保留，A 也不应看到 B 的设备。
     #[tokio::test]
     async fn same_user_in_other_tenant_is_never_kicked_by_platform_conflict() {
-        let manager = DeviceManager::new(DeviceConflictStrategy::PlatformExclusive);
+        let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         let platforms = [
             ("d1", DevicePlatform::Android),
             ("d2", DevicePlatform::IOS),
@@ -375,7 +375,7 @@ mod tests {
     /// 同一租户内仍按策略冲突：同平台的新连接顶掉旧连接，只顶掉同租户的那一条。
     #[tokio::test]
     async fn same_tenant_same_platform_still_conflicts() {
-        let manager = DeviceManager::new(DeviceConflictStrategy::PlatformExclusive);
+        let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         manager
             .add_device(
                 &owner(TENANT_B),
@@ -421,7 +421,7 @@ mod tests {
             DeviceConflictStrategy::FullyExclusive,
             DeviceConflictStrategy::MobileExclusive,
         ] {
-            let manager = DeviceManager::new(strategy.clone());
+            let manager = DeviceSessions::new(strategy.clone());
             let kicked = manager
                 .add_device(
                     &owner(TENANT_A),
@@ -496,7 +496,7 @@ mod tests {
             DeviceOwner::new(Some(TENANT_A), "u")
         );
 
-        let manager = DeviceManager::new(DeviceConflictStrategy::PlatformExclusive);
+        let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         manager
             .add_device(
                 &owner(TENANT_A),
@@ -533,7 +533,7 @@ mod tests {
     /// 移除只作用于登记所在的归属；按连接移除走反查索引。
     #[tokio::test]
     async fn removal_is_scoped_to_the_owner_that_registered_the_connection() {
-        let manager = DeviceManager::new(DeviceConflictStrategy::PlatformExclusive);
+        let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         manager
             .add_device(
                 &owner(TENANT_A),
@@ -579,7 +579,7 @@ mod tests {
     /// 同一连接重复 CONNECT 换了归属时，旧桶里的登记被摘掉。
     #[tokio::test]
     async fn re_registering_a_connection_moves_it_to_the_new_owner() {
-        let manager = DeviceManager::new(DeviceConflictStrategy::PlatformExclusive);
+        let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         manager
             .add_device(
                 &owner(TENANT_A),

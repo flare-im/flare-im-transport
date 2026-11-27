@@ -1,5 +1,5 @@
 use crate::Frame;
-use crate::server::{ConnectionHandler, ConnectionManagerTrait, ServerEventHandler};
+use crate::server::{ConnectionHandler, ConnectionRegistryPort, ServerEventHandler};
 use async_trait::async_trait;
 use std::sync::Arc;
 use tracing::info;
@@ -12,9 +12,9 @@ pub struct ServerMessageWrapper {
     /// 事件处理器，用于处理所有事件和消息
     pub(crate) event_handler: Arc<dyn ServerEventHandler>,
     /// 连接管理器（用于发送响应和更新连接状态）
-    connection_manager: Option<Arc<crate::server::connection::ConnectionManager>>,
+    connection_manager: Option<Arc<crate::server::connection::ConnectionRegistry>>,
     /// 设备管理器（用于连接断开时清理设备）
-    device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+    device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
     /// 消息解析器（用于序列化响应）
     parser: crate::MessageParser,
 }
@@ -30,8 +30,8 @@ impl ServerMessageWrapper {
     /// - `parser`: 消息解析器（用于序列化响应）
     pub fn new(
         event_handler: Arc<dyn ServerEventHandler>,
-        connection_manager: Option<Arc<crate::server::connection::ConnectionManager>>,
-        device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+        connection_manager: Option<Arc<crate::server::connection::ConnectionRegistry>>,
+        device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
         parser: crate::MessageParser,
     ) -> Self {
         Self {
@@ -116,9 +116,9 @@ impl ServerMessageWrapper {
         frame_to_send: Frame,
         connection_id: &str,
         log_context: &str,
-        manager: &Arc<crate::server::connection::ConnectionManager>,
+        manager: &Arc<crate::server::connection::ConnectionRegistry>,
     ) {
-        let manager_trait = Arc::clone(manager) as Arc<dyn ConnectionManagerTrait>;
+        let manager_trait = Arc::clone(manager) as Arc<dyn ConnectionRegistryPort>;
         let conn_id: Arc<str> = Arc::from(connection_id);
         let message_id = frame_to_send.message_id.clone();
         let log_ctx: Arc<str> = Arc::from(log_context);
@@ -150,7 +150,7 @@ impl ServerMessageWrapper {
     /// 异步更新连接活跃时间
     fn update_connection_active_async(&self, connection_id: &str) {
         if let Some(manager) = &self.connection_manager {
-            let manager_trait = Arc::clone(manager) as Arc<dyn ConnectionManagerTrait>;
+            let manager_trait = Arc::clone(manager) as Arc<dyn ConnectionRegistryPort>;
             // 使用 Arc<str> 避免 String clone，减少内存分配
             let conn_id: Arc<str> = Arc::from(connection_id);
             tokio::spawn(async move {
@@ -552,7 +552,7 @@ impl ConnectionHandler for ServerMessageWrapper {
             tokio::spawn(async move {
                 if let Some(owner) = device_mgr_clone.remove_connection(&conn_id).await {
                     tracing::info!(
-                        "[ServerMessageWrapper] Successfully removed device from DeviceManager: tenant_id={}, user_id={}, connection_id={}",
+                        "[ServerMessageWrapper] Successfully removed device from DeviceSessions: tenant_id={}, user_id={}, connection_id={}",
                         owner.tenant_id(),
                         owner.user_id(),
                         conn_id
@@ -571,7 +571,7 @@ impl ConnectionHandler for ServerMessageWrapper {
 /// 连接已不在连接管理器里时记 debug。连接还在却确认失败，说明客户端在协商完成前发了
 /// NEGOTIATION_READY，是客户端时序问题，记 warn。两种都不是服务端故障，不记 ERROR。
 fn negotiation_confirm_failure_level(
-    manager: &crate::server::connection::ConnectionManager,
+    manager: &crate::server::connection::ConnectionRegistry,
     connection_id: &str,
 ) -> tracing::Level {
     if manager.get_connection(connection_id).is_none() {
@@ -617,7 +617,7 @@ impl ServerMessageWrapper {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::connection::ConnectionManager;
+    use crate::server::connection::ConnectionRegistry;
     use crate::transport::connection::Connection;
     use crate::transport::events::ArcObserver;
 
@@ -643,7 +643,7 @@ mod tests {
     /// 连接还在但协商未完成是客户端时序问题，记 warn。
     #[test]
     fn negotiation_confirm_failures_are_not_server_errors() {
-        let manager = ConnectionManager::new();
+        let manager = ConnectionRegistry::new();
         assert!(manager.mark_negotiation_confirmed("gone").is_err());
         assert_eq!(
             negotiation_confirm_failure_level(&manager, "gone"),

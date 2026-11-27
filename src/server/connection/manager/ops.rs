@@ -1,6 +1,6 @@
 use super::*;
 
-impl ConnectionManager {
+impl ConnectionRegistry {
     /// 获取（租户，用户）的所有连接
     ///
     /// 只返回该租户下的连接：其他租户里 user_id 相同的用户是另一个人，不会出现在结果里。
@@ -20,7 +20,7 @@ impl ConnectionManager {
 
     /// 更新连接的用户 ID（用于认证后绑定用户）
     ///
-    /// 用户绑定在连接当前的租户下（见 [`ConnectionInfo::owner`]）。
+    /// 用户绑定在连接当前的租户下（见 [`ConnectionRecord::owner`]）。
     ///
     /// # 参数
     /// - `connection_id`: 连接 ID
@@ -323,7 +323,7 @@ impl ConnectionManager {
     pub fn update_connection_negotiation(
         &self,
         connection_id: &str,
-        device_info: Option<crate::device::DeviceInfo>,
+        device_info: Option<crate::device::DeviceDescriptor>,
         serialization_format: crate::protocol::SerializationFormat,
         compression: crate::compression::CompressionAlgorithm,
         encryption: crate::encryption::EncryptionAlgorithm,
@@ -348,7 +348,7 @@ impl ConnectionManager {
         info.serialization_format = serialization_format;
         info.compression = compression;
         info.encryption = encryption;
-        // 若有传入 metadata，将其所有键值合并到 ConnectionInfo.metadata（同 key 覆盖）
+        // 若有传入 metadata，将其所有键值合并到 ConnectionRecord.metadata（同 key 覆盖）
         if let Some(meta) = metadata {
             for (k, v) in meta {
                 info.metadata.insert(k, v);
@@ -373,7 +373,7 @@ impl ConnectionManager {
     pub fn update_connection_negotiation_with_pipeline(
         &self,
         connection_id: &str,
-        device_info: Option<crate::device::DeviceInfo>,
+        device_info: Option<crate::device::DeviceDescriptor>,
         serialization_format: crate::protocol::SerializationFormat,
         compression: crate::compression::CompressionAlgorithm,
         encryption: crate::encryption::EncryptionAlgorithm,
@@ -438,7 +438,7 @@ impl ConnectionManager {
 
         info.negotiation_confirmed = true;
         tracing::trace!(
-            "[ConnectionManager] 协商已确认: connection_id={}",
+            "[ConnectionRegistry] 协商已确认: connection_id={}",
             connection_id
         );
 
@@ -531,7 +531,7 @@ impl ConnectionManager {
 
     pub(super) fn serialize_frame_for_connection(
         connection_id: &str,
-        info: &ConnectionInfo,
+        info: &ConnectionRecord,
         frame: &crate::protocol::Frame,
         parser: Option<&crate::MessageParser>,
     ) -> Result<Vec<u8>> {
@@ -562,7 +562,7 @@ impl ConnectionManager {
 
     pub(super) fn ensure_frame_allowed_for_connection(
         connection_id: &str,
-        info: &ConnectionInfo,
+        info: &ConnectionRecord,
         frame: &crate::protocol::Frame,
     ) -> Result<()> {
         if info.authenticated || Self::frame_allowed_before_auth(frame) {
@@ -585,7 +585,7 @@ impl ConnectionManager {
             Ok(()) => Ok(()),
             Err(err) => {
                 connection.close_underlying_in_background();
-                let _ = ConnectionManager::remove_connection(self, connection_id);
+                let _ = ConnectionRegistry::remove_connection(self, connection_id);
                 Err(err)
             }
         }
@@ -600,7 +600,7 @@ impl ConnectionManager {
         let connection_id = self
             .send_frame_to_snapshot_without_active(snapshot, frame, parser)
             .await?;
-        ConnectionManager::update_connection_active(self, &connection_id)?;
+        ConnectionRegistry::update_connection_active(self, &connection_id)?;
         Ok(())
     }
 

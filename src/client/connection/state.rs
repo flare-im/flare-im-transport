@@ -47,13 +47,13 @@ impl ConnectionState {
 }
 
 /// 连接状态管理器
-pub struct ConnectionStateManager {
+pub struct ConnectionStateTracker {
     state: Arc<Mutex<ConnectionState>>,
     state_changed_at: Arc<Mutex<MonotonicInstant>>,
     connect_started_at: Arc<Mutex<Option<MonotonicInstant>>>,
 }
 
-impl Clone for ConnectionStateManager {
+impl Clone for ConnectionStateTracker {
     fn clone(&self) -> Self {
         Self {
             state: Arc::clone(&self.state),
@@ -63,7 +63,7 @@ impl Clone for ConnectionStateManager {
     }
 }
 
-impl ConnectionStateManager {
+impl ConnectionStateTracker {
     pub fn new() -> Self {
         Self {
             state: Arc::new(Mutex::new(ConnectionState::Disconnected)),
@@ -138,7 +138,7 @@ impl ConnectionStateManager {
     }
 }
 
-impl Default for ConnectionStateManager {
+impl Default for ConnectionStateTracker {
     fn default() -> Self {
         Self::new()
     }

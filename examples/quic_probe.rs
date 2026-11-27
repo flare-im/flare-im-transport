@@ -7,7 +7,7 @@
 use flare_im_transport::client::HybridClient;
 use flare_im_transport::client::{Client, ClientConfig};
 use flare_im_transport::config_types::TlsConfig;
-use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
 use std::path::PathBuf;
 
 #[tokio::main]
@@ -28,7 +28,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         config = config
             .with_token(token)
-            .with_device_info(DeviceInfo::new(device, DevicePlatform::PC));
+            .with_device_info(DeviceDescriptor::new(device, DevicePlatform::PC));
     }
     if let Some(ca) = ca {
         config.tls = TlsConfig::none().with_ca_cert(PathBuf::from(ca));

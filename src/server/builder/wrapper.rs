@@ -10,7 +10,7 @@
 
 use crate::error::Result;
 use crate::protocol::Frame;
-use crate::server::connection::ConnectionManagerTrait;
+use crate::server::connection::ConnectionRegistryPort;
 use crate::server::handle::{DefaultServerHandle, ServerHandle};
 use crate::server::{HybridServer, Server};
 use std::sync::Arc;
@@ -45,8 +45,8 @@ impl ServerWrapper {
     /// 获取 ServerHandle 组件（用于创建 DefaultServerHandle）
     ///
     /// # 返回
-    /// 返回 ConnectionManagerTrait，如果 ServerCore 未初始化则返回 None
-    pub fn get_server_handle_components(&self) -> Option<Arc<dyn ConnectionManagerTrait>> {
+    /// 返回 ConnectionRegistryPort，如果 ServerCore 未初始化则返回 None
+    pub fn get_server_handle_components(&self) -> Option<Arc<dyn ConnectionRegistryPort>> {
         tokio::task::block_in_place(|| {
             let s = self.server.blocking_lock();
             s.core().map(|core| core.connection_manager_trait())

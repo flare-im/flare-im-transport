@@ -3,7 +3,7 @@
 //! 处理连接建立时的序列化格式、压缩算法和设备信息协商
 
 use crate::compression::CompressionAlgorithm;
-use crate::device::{DeviceInfo, DevicePlatform};
+use crate::device::{DeviceDescriptor, DevicePlatform};
 use crate::encryption::EncryptionAlgorithm;
 use crate::error::Result;
 use crate::protocol::flare::core::commands::command::Type as CommandType;
@@ -60,7 +60,7 @@ pub struct NegotiationResult {
     /// 是否强制指定格式（客户端强制模式，服务端必须使用客户端指定的格式）
     pub is_forced: bool,
     /// 设备信息（如果客户端提供）
-    pub device_info: Option<DeviceInfo>,
+    pub device_info: Option<DeviceDescriptor>,
     /// 用户 ID（如果客户端在 CONNECT 中提供）
     pub user_id: Option<String>,
     /// 租户 ID（如果客户端在 CONNECT 中提供）
@@ -187,13 +187,13 @@ fn parse_encryption(metadata: &HashMap<String, Vec<u8>>) -> EncryptionAlgorithm 
         .unwrap_or(EncryptionAlgorithm::None)
 }
 
-fn parse_device_info(metadata: &HashMap<String, Vec<u8>>) -> Option<DeviceInfo> {
+fn parse_device_info(metadata: &HashMap<String, Vec<u8>>) -> Option<DeviceDescriptor> {
     let device_id = metadata_string(metadata, METADATA_DEVICE_ID)?;
     let platform = metadata_string(metadata, METADATA_PLATFORM)
         .map(|value| DevicePlatform::from_str(&value))
         .unwrap_or_else(|| DevicePlatform::Other("unknown".to_string()));
 
-    let mut device_info = DeviceInfo::new(device_id, platform);
+    let mut device_info = DeviceDescriptor::new(device_id, platform);
     if let Some(model) = metadata_string(metadata, METADATA_MODEL) {
         device_info = device_info.with_model(model);
     }

@@ -28,7 +28,7 @@ use flare_im_transport::client::builder::flare::{
 };
 use flare_im_transport::client::link::{AttemptFailure, DisconnectReason};
 use flare_im_transport::config_types::{TlsConfig, TransportProtocol};
-use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
 use flare_im_transport::error::Result;
 use flare_im_transport::protocol::flare::core::commands::command::Type as CommandType;
 use flare_im_transport::protocol::flare::core::commands::system_command::Type as SystemType;
@@ -154,7 +154,10 @@ fn race_builder(ws_url: String, quic_url: String, recorder: Arc<Recorder>) -> Fl
         .with_protocol_race(vec![TransportProtocol::QUIC, TransportProtocol::WebSocket])
         .with_user_id("bob".to_string())
         .with_listener(recorder)
-        .with_device_info(DeviceInfo::new("bob-pc".to_string(), DevicePlatform::PC))
+        .with_device_info(DeviceDescriptor::new(
+            "bob-pc".to_string(),
+            DevicePlatform::PC,
+        ))
         .with_tls(TlsConfig {
             ca_cert_data: Some(server_identity().clone()),
             ..TlsConfig::none()

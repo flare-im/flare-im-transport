@@ -4,7 +4,7 @@
 
 use crate::generate_id;
 use crate::server::config::ServerConfig;
-use crate::server::connection::ConnectionManager;
+use crate::server::connection::ConnectionRegistry;
 use crate::server::handle::ServerHandle;
 use crate::server::transports::server_core::ServerCore;
 use crate::shutdown::{SERVER_SHUTDOWN_REASON, server_shutdown_close_frame};
@@ -17,15 +17,15 @@ use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
 
 /// 服务端连接辅助函数
-pub struct ServerConnectionHelper;
+pub struct ServerConnectionLifecycle;
 
-impl ServerConnectionHelper {
+impl ServerConnectionLifecycle {
     /// 设置新连接（统一处理逻辑）
     ///
     /// 统一处理连接添加、观察者创建和注册等逻辑
     pub async fn setup_new_connection(
         connection: Box<dyn Connection>,
-        manager: Arc<ConnectionManager>,
+        manager: Arc<ConnectionRegistry>,
         config: &ServerConfig,
         core: Arc<ServerCore>,
     ) -> Result<String, crate::error::TransportError> {
@@ -350,7 +350,7 @@ mod overload_tests {
         use crate::message::parser::PRE_NEGOTIATION_PARSER;
         use crate::protocol::flare::core::commands::command;
 
-        let manager = Arc::new(ConnectionManager::new());
+        let manager = Arc::new(ConnectionRegistry::new());
         let config = ServerConfig::default()
             .with_max_connections(0)
             .with_overload_retry_after(Duration::from_millis(2_000));
@@ -363,7 +363,7 @@ mod overload_tests {
             last_active: monotonic_now(),
         });
 
-        let error = ServerConnectionHelper::setup_new_connection(
+        let error = ServerConnectionLifecycle::setup_new_connection(
             connection,
             manager.clone(),
             &config,
@@ -427,7 +427,7 @@ mod shutdown_tests {
     /// 逐批关闭要约 4 s；有总时限时到点即把余下连接移出连接表。
     #[tokio::test]
     async fn force_close_phase_is_bounded_by_its_budget() {
-        let manager = Arc::new(ConnectionManager::new());
+        let manager = Arc::new(ConnectionRegistry::new());
         let core = ServerCore::new(&ServerConfig::default(), Some(Arc::clone(&manager)));
         for idx in 0..200 {
             manager
@@ -444,7 +444,7 @@ mod shutdown_tests {
 
         let budget = Duration::from_millis(300);
         let started = std::time::Instant::now();
-        ServerConnectionHelper::shutdown_connections_within(&core, Duration::ZERO, budget).await;
+        ServerConnectionLifecycle::shutdown_connections_within(&core, Duration::ZERO, budget).await;
         let elapsed = started.elapsed();
 
         println!("200 never-closing connections shut down in {elapsed:?} (budget {budget:?})");

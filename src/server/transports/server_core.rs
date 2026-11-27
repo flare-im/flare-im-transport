@@ -11,9 +11,9 @@ use crate::protocol::{Frame, Reliability, SerializationFormat, frame_with_system
 use crate::server::auth::{Authenticator, TENANT_ID_METADATA_KEY};
 use crate::server::config::ServerConfig;
 use crate::server::connection::{
-    ConnectionManager, ConnectionManagerTrait, device_handler, negotiation,
+    ConnectionRegistry, ConnectionRegistryPort, device_handler, negotiation,
 };
-use crate::server::device::{DeviceManager, DeviceOwner};
+use crate::server::device::{DeviceOwner, DeviceSessions};
 use crate::server::events::factory::ServerMessageObserverFactory;
 use crate::server::events::handler::ServerEventHandler;
 use crate::server::handle::ServerHandle;
@@ -29,13 +29,13 @@ use tracing::{debug, error, info, warn};
 /// 统一管理连接和心跳检测，简化服务器实现
 pub struct ServerCore {
     /// 连接管理器
-    pub connection_manager: Arc<ConnectionManager>,
+    pub connection_manager: Arc<ConnectionRegistry>,
     /// 消息解析器
     pub parser: MessageParser,
     /// 心跳检测器（可选，使用 Mutex 包装以支持内部可变性）
     heartbeat_detector: Arc<tokio::sync::Mutex<Option<HeartbeatDetector>>>,
     /// 设备管理器（可选，用于设备冲突管理）
-    device_manager: Option<Arc<DeviceManager>>,
+    device_manager: Option<Arc<DeviceSessions>>,
     /// 事件处理器（可选，用于细化的命令处理）
     event_handler: Option<Arc<dyn ServerEventHandler>>,
     /// 认证器（可选，如果提供则启用认证）
@@ -163,7 +163,7 @@ impl ServerCore {
     }
 
     /// 创建新的服务器核心
-    pub fn new(config: &ServerConfig, connection_manager: Option<Arc<ConnectionManager>>) -> Self {
+    pub fn new(config: &ServerConfig, connection_manager: Option<Arc<ConnectionRegistry>>) -> Self {
         Self::with_observer_factory(
             config,
             connection_manager,
@@ -188,11 +188,11 @@ impl ServerCore {
     /// ```
     pub fn with_observer_factory(
         config: &ServerConfig,
-        connection_manager: Option<Arc<ConnectionManager>>,
+        connection_manager: Option<Arc<ConnectionRegistry>>,
         observer_factory: Arc<dyn ServerMessageObserverFactory>,
     ) -> Self {
         let connection_manager = connection_manager.unwrap_or_else(|| {
-            Arc::new(ConnectionManager::with_limits(
+            Arc::new(ConnectionRegistry::with_limits(
                 config.write_timeout,
                 config.fanout_concurrency,
             ))
@@ -228,13 +228,13 @@ impl ServerCore {
 
     /// 设置设备管理器
     #[must_use]
-    pub fn with_device_manager(mut self, device_manager: Option<Arc<DeviceManager>>) -> Self {
+    pub fn with_device_manager(mut self, device_manager: Option<Arc<DeviceSessions>>) -> Self {
         self.device_manager = device_manager;
         self
     }
 
     /// 获取设备管理器
-    pub fn device_manager(&self) -> Option<Arc<DeviceManager>> {
+    pub fn device_manager(&self) -> Option<Arc<DeviceSessions>> {
         self.device_manager.clone()
     }
 
@@ -310,7 +310,7 @@ impl ServerCore {
     }
 
     /// 设置设备管理器（可变引用版本，用于已经创建的实例）
-    pub fn set_device_manager(&mut self, device_manager: Option<Arc<DeviceManager>>) {
+    pub fn set_device_manager(&mut self, device_manager: Option<Arc<DeviceSessions>>) {
         self.device_manager = device_manager;
     }
 
@@ -348,8 +348,8 @@ impl ServerCore {
 
     /// 本次握手要放进 CONNECT_ACK 的接入信息：服务端当前时间、接入清单 serial（按连接所属应用，
     /// 由认证器给出）、心跳建议、网关与接入点 ID。
-    fn connect_ack_info(&self, access_serial: u64) -> crate::link::ConnectAckInfo {
-        crate::link::ConnectAckInfo {
+    fn connect_ack_info(&self, access_serial: u64) -> crate::link::ConnectAckMetadata {
+        crate::link::ConnectAckMetadata {
             server_time_ms: Some(crate::platform::wall_clock_ms()),
             access_serial: Some(access_serial),
             heartbeat_interval_hint_sec: self.connect_ack_static.heartbeat_interval_hint_sec,
@@ -384,7 +384,7 @@ impl ServerCore {
 
     /// 启动心跳检测
     pub fn start_heartbeat(&self, config: &ServerConfig) {
-        let manager_trait = Arc::clone(&self.connection_manager) as Arc<dyn ConnectionManagerTrait>;
+        let manager_trait = Arc::clone(&self.connection_manager) as Arc<dyn ConnectionRegistryPort>;
         let timeout = config.connection_timeout;
         let check_interval =
             Duration::from_secs(timeout.as_secs() / 3).max(Duration::from_secs(10));
@@ -412,8 +412,8 @@ impl ServerCore {
     }
 
     /// 获取连接管理器 trait
-    pub fn connection_manager_trait(&self) -> Arc<dyn ConnectionManagerTrait> {
-        Arc::clone(&self.connection_manager) as Arc<dyn ConnectionManagerTrait>
+    pub fn connection_manager_trait(&self) -> Arc<dyn ConnectionRegistryPort> {
+        Arc::clone(&self.connection_manager) as Arc<dyn ConnectionRegistryPort>
     }
 
     /// 向指定连接发送消息
@@ -1325,7 +1325,7 @@ impl ServerCore {
         auth_user_id: &Option<String>,
     ) {
         let manager = Arc::clone(&self.connection_manager);
-        let manager_trait = manager as Arc<dyn ConnectionManagerTrait>;
+        let manager_trait = manager as Arc<dyn ConnectionRegistryPort>;
         let auth_enabled = self.auth_enabled();
 
         if let Err(e) = manager_trait

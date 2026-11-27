@@ -33,7 +33,7 @@ use crate::message::{ArcMessageMiddleware, ArcMessageProcessor};
 use crate::protocol::Frame;
 use crate::server::HybridServer;
 use crate::server::builder::{BaseServerBuilderConfig, ServerWrapper};
-use crate::server::connection::ConnectionManager;
+use crate::server::connection::ConnectionRegistry;
 use crate::server::events::handler::ServerEventHandler;
 use crate::server::handle::ServerHandle;
 use std::sync::Arc;
@@ -60,8 +60,8 @@ use tracing::{error, info};
 pub struct FlareServerBuilder {
     base: BaseServerBuilderConfig,
     event_handler: Arc<dyn ServerEventHandler>,
-    connection_manager: Option<Arc<ConnectionManager>>,
-    device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+    connection_manager: Option<Arc<ConnectionRegistry>>,
+    device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
     middlewares: Vec<ArcMessageMiddleware>,
     processors: Vec<ArcMessageProcessor>,
 }
@@ -114,7 +114,7 @@ impl FlareServerBuilder {
     }
 
     /// 设置连接管理器（可选）
-    pub fn with_connection_manager(mut self, manager: Arc<ConnectionManager>) -> Self {
+    pub fn with_connection_manager(mut self, manager: Arc<ConnectionRegistry>) -> Self {
         self.connection_manager = Some(manager);
         self
     }
@@ -122,7 +122,7 @@ impl FlareServerBuilder {
     /// 设置设备管理器（可选）
     pub fn with_device_manager(
         mut self,
-        device_manager: Arc<crate::server::device::DeviceManager>,
+        device_manager: Arc<crate::server::device::DeviceSessions>,
     ) -> Self {
         self.device_manager = Some(device_manager);
         self
@@ -453,10 +453,10 @@ impl FlareServer {
     /// 获取 ServerHandle 组件（用于创建 DefaultServerHandle）
     ///
     /// # 返回
-    /// 返回 ConnectionManagerTrait
+    /// 返回 ConnectionRegistryPort
     pub fn get_server_handle_components(
         &self,
-    ) -> Option<Arc<dyn crate::server::connection::ConnectionManagerTrait>> {
+    ) -> Option<Arc<dyn crate::server::connection::ConnectionRegistryPort>> {
         self.wrapper.get_server_handle_components()
     }
 

@@ -4,10 +4,10 @@
 
 use crate::error::Result;
 use crate::server::config::ServerConfig;
-use crate::server::connection::ConnectionManager;
+use crate::server::connection::ConnectionRegistry;
 use crate::server::transports::Server;
 use crate::server::transports::lifecycle::{
-    AcceptGate, ServerConnectionHelper, overload_reply_limiter, reject_overloaded,
+    AcceptGate, ServerConnectionLifecycle, overload_reply_limiter, reject_overloaded,
 };
 use crate::server::transports::server_core::ServerCore;
 use crate::transport::connection::Connection;
@@ -33,7 +33,7 @@ impl TCPServer {
 
     pub fn with_connection_manager(
         config: ServerConfig,
-        connection_manager: Option<Arc<ConnectionManager>>,
+        connection_manager: Option<Arc<ConnectionRegistry>>,
     ) -> Self {
         let core = Arc::new(ServerCore::new(&config, connection_manager));
         Self {
@@ -143,7 +143,7 @@ impl Server for TCPServer {
 
     async fn stop(&mut self) -> Result<()> {
         self.accept_gate.close();
-        ServerConnectionHelper::stop_server(&self.core, &self.is_running)
+        ServerConnectionLifecycle::stop_server(&self.core, &self.is_running)
             .await
             .map_err(|e| {
                 crate::error::TransportError::connection_failed(format!(
@@ -159,7 +159,7 @@ impl Server for TCPServer {
 
 async fn handle_tcp_connection(
     stream: TcpStream,
-    manager: Arc<ConnectionManager>,
+    manager: Arc<ConnectionRegistry>,
     config: &ServerConfig,
     core: Arc<ServerCore>,
 ) {
@@ -167,7 +167,7 @@ async fn handle_tcp_connection(
     let connection: Box<dyn Connection> = Box::new(transport);
 
     if let Err(e) =
-        ServerConnectionHelper::setup_new_connection(connection, manager, config, core).await
+        ServerConnectionLifecycle::setup_new_connection(connection, manager, config, core).await
     {
         debug!("[TCPServer] setup connection failed: {e}");
     }

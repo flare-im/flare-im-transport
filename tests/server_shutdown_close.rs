@@ -18,7 +18,7 @@ use flare_im_transport::client::builder::flare::{
 };
 use flare_im_transport::client::link::{CloseKind, DisconnectReason};
 use flare_im_transport::config_types::TransportProtocol;
-use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
 use flare_im_transport::error::Result;
 use flare_im_transport::protocol::flare::core::commands::command::Type as CommandType;
 use flare_im_transport::protocol::flare::core::commands::system_command::Type as SystemType;
@@ -128,7 +128,10 @@ async fn connect(port: u16, recorder: Arc<Recorder>) -> FlareClient {
         .with_protocol_race(vec![TransportProtocol::WebSocket])
         .with_user_id("bob".to_string())
         .with_listener(recorder.clone())
-        .with_device_info(DeviceInfo::new("bob-pc".to_string(), DevicePlatform::PC))
+        .with_device_info(DeviceDescriptor::new(
+            "bob-pc".to_string(),
+            DevicePlatform::PC,
+        ))
         .with_connect_timeout(Duration::from_secs(5))
         .build_with_race()
         .await

@@ -5,5 +5,8 @@
 pub mod manager;
 pub mod strategy;
 
-pub use manager::{DEFAULT_TENANT_ID, DeviceManager, DeviceOwner};
+pub use manager::{DEFAULT_TENANT_ID, DeviceOwner, DeviceSessions};
 pub use strategy::{DeviceConflictStrategy, DeviceConflictStrategyBuilder};
+
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
+pub use manager::DeviceSessions as DeviceManager;

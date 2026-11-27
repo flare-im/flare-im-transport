@@ -4,7 +4,7 @@
 
 use crate::error::Result;
 use crate::protocol::Frame;
-use crate::server::connection::ConnectionManagerTrait;
+use crate::server::connection::ConnectionRegistryPort;
 use crate::server::device::DeviceOwner;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -121,18 +121,18 @@ pub trait ServerHandle: Send + Sync {
 ///
 /// ```rust
 /// use flare_im_transport::server::DefaultServerHandle;
-/// use flare_im_transport::server::connection::ConnectionManager;
-/// use flare_im_transport::server::ConnectionManagerTrait;
+/// use flare_im_transport::server::connection::ConnectionRegistry;
+/// use flare_im_transport::server::ConnectionRegistryPort;
 /// use std::sync::Arc;
 ///
-/// let connection_manager = Arc::new(ConnectionManager::new());
+/// let connection_manager = Arc::new(ConnectionRegistry::new());
 /// let handle = Arc::new(DefaultServerHandle::new(
-///     connection_manager as Arc<dyn ConnectionManagerTrait>,
+///     connection_manager as Arc<dyn ConnectionRegistryPort>,
 /// ));
 /// ```
 pub struct DefaultServerHandle {
     /// 连接管理器
-    connection_manager: Arc<dyn ConnectionManagerTrait>,
+    connection_manager: Arc<dyn ConnectionRegistryPort>,
 }
 
 impl DefaultServerHandle {
@@ -143,7 +143,7 @@ impl DefaultServerHandle {
     ///
     /// # 返回
     /// 返回新的 `DefaultServerHandle` 实例
-    pub fn new(connection_manager: Arc<dyn ConnectionManagerTrait>) -> Self {
+    pub fn new(connection_manager: Arc<dyn ConnectionRegistryPort>) -> Self {
         Self { connection_manager }
     }
 }
@@ -151,7 +151,7 @@ impl DefaultServerHandle {
 #[async_trait]
 impl ServerHandle for DefaultServerHandle {
     async fn send_to(&self, connection_id: &str, frame: &Frame) -> Result<()> {
-        // 传入 None，让 ConnectionManager 根据连接的协商信息创建 parser
+        // 传入 None，让 ConnectionRegistry 根据连接的协商信息创建 parser
         self.connection_manager
             .send_frame_to(connection_id, frame, None)
             .await
@@ -164,19 +164,19 @@ impl ServerHandle for DefaultServerHandle {
     }
 
     async fn send_to_user(&self, owner: &DeviceOwner, frame: &Frame) -> Result<()> {
-        // 传入 None，让 ConnectionManager 为每个连接使用其协商的格式
+        // 传入 None，让 ConnectionRegistry 为每个连接使用其协商的格式
         self.connection_manager
             .send_frame_to_user(owner, frame, None)
             .await
     }
 
     async fn broadcast(&self, frame: &Frame) -> Result<()> {
-        // 传入 None，让 ConnectionManager 为每个连接使用其协商的格式
+        // 传入 None，让 ConnectionRegistry 为每个连接使用其协商的格式
         self.connection_manager.broadcast_frame(frame, None).await
     }
 
     async fn broadcast_except(&self, frame: &Frame, exclude_connection_id: &str) -> Result<()> {
-        // 传入 None，让 ConnectionManager 为每个连接使用其协商的格式
+        // 传入 None，让 ConnectionRegistry 为每个连接使用其协商的格式
         self.connection_manager
             .broadcast_frame_except(frame, exclude_connection_id, None)
             .await
@@ -189,7 +189,7 @@ impl ServerHandle for DefaultServerHandle {
     }
 
     fn connection_count(&self) -> usize {
-        // 同步快照：廉价原子读，禁止阻塞/网络（见 ConnectionManagerTrait::connection_count_snapshot）。
+        // 同步快照：廉价原子读，禁止阻塞/网络（见 ConnectionRegistryPort::connection_count_snapshot）。
         self.connection_manager.connection_count_snapshot()
     }
 

@@ -5,7 +5,7 @@ use super::client_core::{BindingRevoke, ClientCore, LinkBinding};
 use crate::client::link::AttemptFailure;
 use crate::client::race::RaceAttempt;
 use crate::error::ErrorCode;
-use crate::link::ConnectAckInfo;
+use crate::link::ConnectAckMetadata;
 use crate::platform::monotonic_now;
 use std::time::Duration;
 
@@ -44,7 +44,7 @@ impl<C: Client + 'static> RaceAttempt for TransportAttempt<C> {
             .map_err(|error| AttemptFailure::from_establish_error(&error))
     }
 
-    async fn handshake(&mut self, budget: Duration) -> Result<ConnectAckInfo, AttemptFailure> {
+    async fn handshake(&mut self, budget: Duration) -> Result<ConnectAckMetadata, AttemptFailure> {
         // 先交出上层绑定再发 CONNECT：CONNECT_ACK 一到，上层观察者就挂上，竞速返回时它们已经在了
         self.core.set_link_binding(self.binding.clone());
         let started = monotonic_now();

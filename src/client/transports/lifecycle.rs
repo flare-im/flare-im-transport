@@ -110,9 +110,9 @@ impl ConnectionObserver for ClientMessageObserver {
 }
 
 /// 客户端连接辅助函数
-pub struct ClientConnectionHelper;
+pub struct ClientConnectionLifecycle;
 
-impl ClientConnectionHelper {
+impl ClientConnectionLifecycle {
     /// 发送 Frame（内部实现）
     ///
     /// 统一处理消息序列化和发送逻辑
@@ -132,7 +132,7 @@ impl ClientConnectionHelper {
 
         let parser = core.parser.lock().await;
         tracing::trace!(
-            "[ClientConnectionHelper] 发送消息: message_id={}, format={:?}",
+            "[ClientConnectionLifecycle] 发送消息: message_id={}, format={:?}",
             frame.message_id,
             parser.default_format()
         );
@@ -140,7 +140,7 @@ impl ClientConnectionHelper {
         // 如果协商未完成，记录警告（但允许发送，因为可能是系统消息）
         if !negotiation_completed {
             tracing::warn!(
-                "[ClientConnectionHelper] 协商未完成但尝试发送消息: message_id={}, format={:?}, compression={:?}, encryption={:?}",
+                "[ClientConnectionLifecycle] 协商未完成但尝试发送消息: message_id={}, format={:?}, compression={:?}, encryption={:?}",
                 frame.message_id,
                 parser.default_format(),
                 parser.default_compression(),

@@ -4,7 +4,7 @@
 //! 统一管理连接和心跳检测，简化服务器实现
 
 use super::Server;
-use super::lifecycle::ServerConnectionHelper;
+use super::lifecycle::ServerConnectionLifecycle;
 use super::server_core::ServerCore;
 use crate::config_types::TransportProtocol;
 use crate::error::Result;
@@ -66,8 +66,8 @@ impl HybridServer {
     /// 混合服务端实例
     pub fn with_connection_manager(
         config: ServerConfig,
-        connection_manager: Option<Arc<crate::server::connection::ConnectionManager>>,
-        device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+        connection_manager: Option<Arc<crate::server::connection::ConnectionRegistry>>,
+        device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
         event_handler: Option<Arc<dyn crate::server::events::handler::ServerEventHandler>>,
         authenticator: Option<Arc<dyn crate::server::auth::Authenticator>>,
     ) -> Result<Self> {
@@ -97,8 +97,8 @@ impl HybridServer {
     /// 混合服务端实例
     pub fn with_connection_manager_and_pipeline(
         config: ServerConfig,
-        connection_manager: Option<Arc<crate::server::connection::ConnectionManager>>,
-        device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+        connection_manager: Option<Arc<crate::server::connection::ConnectionRegistry>>,
+        device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
         event_handler: Option<Arc<dyn crate::server::events::handler::ServerEventHandler>>,
         authenticator: Option<Arc<dyn crate::server::auth::Authenticator>>,
         middlewares: Vec<crate::message::pipeline::ArcMessageMiddleware>,
@@ -112,7 +112,7 @@ impl HybridServer {
             Some(dm)
         } else if config.device_conflict_strategy != crate::device::DeviceConflictStrategy::AllowAll
         {
-            Some(Arc::new(crate::server::device::DeviceManager::new(
+            Some(Arc::new(crate::server::device::DeviceSessions::new(
                 config.device_conflict_strategy.clone(),
             )))
         } else {
@@ -316,7 +316,8 @@ impl Server for HybridServer {
             server.lock().await.stop_accepting().await;
         }
         if let Some(core) = &self.core {
-            ServerConnectionHelper::shutdown_connections(core, core.shutdown_close_grace()).await;
+            ServerConnectionLifecycle::shutdown_connections(core, core.shutdown_close_grace())
+                .await;
         }
 
         // 停止所有服务器

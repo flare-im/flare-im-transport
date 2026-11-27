@@ -1,7 +1,7 @@
 //! 服务端连接管理器抽象
 //!
 //! 定义服务端连接管理的标准接口，支持用户自定义实现
-//! 默认实现使用 ConnectionManager
+//! 默认实现使用 ConnectionRegistry
 
 use crate::MessageParser;
 use crate::error::Result;
@@ -15,7 +15,7 @@ use tokio::sync::Mutex;
 
 /// 连接信息（Trait 版本，用于跨异步边界传递）
 #[derive(Clone)]
-pub struct ConnectionInfo {
+pub struct ConnectionEntry {
     /// 连接 ID（唯一标识符）
     pub connection_id: String,
     /// 用户 ID（如果已认证）
@@ -27,7 +27,7 @@ pub struct ConnectionInfo {
     /// 连接元数据
     pub metadata: std::collections::HashMap<String, String>,
     /// 设备信息（如果已提供）
-    pub device_info: Option<crate::device::DeviceInfo>,
+    pub device_info: Option<crate::device::DeviceDescriptor>,
     /// 序列化格式（由客户端协商决定）
     pub serialization_format: crate::protocol::SerializationFormat,
     /// 压缩算法（由客户端协商决定）
@@ -55,7 +55,7 @@ pub struct ConnectionInfo {
 /// 实现此 trait 以提供自定义的连接管理逻辑
 /// 例如：基于 Redis 的分布式连接管理、基于数据库的持久化等
 #[async_trait]
-pub trait ConnectionManagerTrait: Send + Sync + std::any::Any {
+pub trait ConnectionRegistryPort: Send + Sync + std::any::Any {
     /// 获取 Any 引用，用于类型向下转换
     fn as_any(&self) -> &dyn std::any::Any;
     /// 添加连接
@@ -73,7 +73,7 @@ pub trait ConnectionManagerTrait: Send + Sync + std::any::Any {
     async fn get_connection(
         &self,
         connection_id: &str,
-    ) -> Option<(Arc<Mutex<Box<dyn Connection>>>, ConnectionInfo)>;
+    ) -> Option<(Arc<Mutex<Box<dyn Connection>>>, ConnectionEntry)>;
 
     /// 获取（租户，用户）的所有连接 ID
     ///
@@ -141,7 +141,7 @@ pub trait ConnectionManagerTrait: Send + Sync + std::any::Any {
     /// 发送成功返回 `Ok(())`，失败返回错误
     ///
     /// # 注意
-    /// 如果 parser 为 None，将从连接的 ConnectionInfo 中获取协商后的序列化格式和压缩算法创建 parser
+    /// 如果 parser 为 None，将从连接的 ConnectionEntry 中获取协商后的序列化格式和压缩算法创建 parser
     async fn send_frame_to(
         &self,
         connection_id: &str,

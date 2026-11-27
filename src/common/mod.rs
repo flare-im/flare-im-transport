@@ -7,13 +7,13 @@ pub use crate::config_types::{HeartbeatAppState, HeartbeatConfig, TlsConfig, Tra
 pub use crate::constants::*;
 pub use crate::conversation::*;
 pub use crate::device::{
-    DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceInfo, DevicePlatform,
+    DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceDescriptor, DevicePlatform,
 };
 pub use crate::encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
 pub use crate::error::{ErrorBuilder, ErrorCode, Result, TransportError};
 pub use crate::features::FeatureSet;
 pub use crate::kick::{DEVICE_CONFLICT_REASON, TENANT_UNAVAILABLE_REASON};
-pub use crate::link::{CloseKind, ConnectAckInfo, ServerClose, ServerRejection};
+pub use crate::link::{CloseKind, ConnectAckMetadata, ServerClose, ServerRejection};
 pub use crate::message::{
     ArcMessageMiddleware, ArcMessageProcessor, DelegateProcessor, FunctionProcessor, LogLevel,
     LoggingMiddleware, MessageContext, MessageEvent, MessageHandler, MessageMiddleware,
@@ -39,3 +39,7 @@ pub use crate::{
     compression, config_types, constants, conversation, device, encryption, error, features, kick,
     link, message, message_observer, platform, protobuf_decoder, protocol, serializer, shutdown,
 };
+
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
+pub use crate::device::DeviceInfo;
+pub use crate::link::ConnectAckInfo;

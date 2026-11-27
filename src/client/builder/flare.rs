@@ -32,7 +32,7 @@ use crate::client::HybridClient;
 use crate::client::WebSocketClient;
 use crate::client::builder::{BaseClientBuilderConfig, ClientWrapper};
 use crate::client::link::{
-    ConnectAckInfo, ConnectFailure, ConnectReport, DisconnectReason, DisconnectReasonCell,
+    ConnectAckMetadata, ConnectFailure, ConnectReport, DisconnectReason, DisconnectReasonCell,
 };
 use crate::client::transports::client_core::LinkBinding;
 use crate::config_types::{HeartbeatAppState, HeartbeatConfig};
@@ -236,7 +236,7 @@ impl FlareClientBuilder {
     }
 
     /// 设置设备信息
-    pub fn with_device_info(mut self, device_info: crate::device::DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: crate::device::DeviceDescriptor) -> Self {
         self.base = self.base.with_device_info(device_info);
         self
     }
@@ -437,7 +437,7 @@ impl FlareClient {
     }
 
     /// CONNECT_ACK 带回的接入信息（服务端时间、清单 serial、心跳建议、网关与接入点）。
-    pub fn connect_ack_info(&self) -> &ConnectAckInfo {
+    pub fn connect_ack_info(&self) -> &ConnectAckMetadata {
         &self.report.ack
     }
 

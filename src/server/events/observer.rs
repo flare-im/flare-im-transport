@@ -4,7 +4,7 @@
 
 use crate::MessageParser;
 use crate::message::parser::PRE_NEGOTIATION_PARSER;
-use crate::server::connection::ConnectionManager;
+use crate::server::connection::ConnectionRegistry;
 use crate::server::events::ServerMessageWrapper;
 use crate::transport::events::{ConnectionEvent, ConnectionObserver};
 use std::sync::Arc;
@@ -12,7 +12,7 @@ use tracing::{debug, error, warn};
 
 /// 连接状态信息（用于消息处理）
 struct ConnectionState {
-    info: crate::server::connection::ConnectionInfo,
+    info: crate::server::connection::ConnectionRecord,
     negotiation_completed: bool,
     negotiation_confirmed: bool,
     cached_parser: Option<Arc<MessageParser>>,
@@ -60,7 +60,7 @@ impl ConnectionHandlerObserverAdapter {
     pub fn new(
         handler: Arc<ServerMessageWrapper>,
         connection_id: String,
-        connection_manager: Arc<ConnectionManager>,
+        connection_manager: Arc<ConnectionRegistry>,
         server_core: Option<Arc<crate::server::transports::server_core::ServerCore>>,
     ) -> Self {
         let (tx, mut rx) = tokio::sync::mpsc::channel::<InboundFrame>(INBOUND_QUEUE_CAPACITY);
@@ -107,7 +107,7 @@ impl ConnectionHandlerObserverAdapter {
         data: Vec<u8>,
         queue_wait: Option<std::time::Duration>,
         conn_id: Arc<str>,
-        manager: Arc<ConnectionManager>,
+        manager: Arc<ConnectionRegistry>,
         server_core: Option<Arc<crate::server::transports::server_core::ServerCore>>,
     ) {
         // 连接已移出连接表（踢线、客户端断开、CONNECT 被拒、停机）：队列里剩下的帧直接丢弃。
@@ -125,7 +125,7 @@ impl ConnectionHandlerObserverAdapter {
         // **关键修复**：在处理消息时立即更新连接活跃时间，防止连接被心跳检测器清理
         // 这必须在处理消息之前更新，因为消息处理可能耗时较长
         let manager_trait =
-            Arc::clone(&manager) as Arc<dyn crate::server::connection::ConnectionManagerTrait>;
+            Arc::clone(&manager) as Arc<dyn crate::server::connection::ConnectionRegistryPort>;
         let conn_id_clone = Arc::clone(&conn_id);
         if let Err(e) = manager_trait.update_connection_active(&conn_id_clone).await {
             // 不阻塞处理。连接已不在连接表里是良性竞争，见 active_update_failure_level
@@ -167,7 +167,7 @@ impl ConnectionHandlerObserverAdapter {
     }
 
     /// 获取连接状态信息
-    fn get_connection_state(manager: &Arc<ConnectionManager>, conn_id: &str) -> ConnectionState {
+    fn get_connection_state(manager: &Arc<ConnectionRegistry>, conn_id: &str) -> ConnectionState {
         manager
             .get_connection(conn_id)
             .map(|(_, info)| ConnectionState {
@@ -180,7 +180,7 @@ impl ConnectionHandlerObserverAdapter {
             .unwrap_or_else(|| {
                 // 如果连接不存在，使用默认值
                 let default_info =
-                    crate::server::connection::ConnectionInfo::new(conn_id.to_string(), true);
+                    crate::server::connection::ConnectionRecord::new(conn_id.to_string(), true);
                 ConnectionState {
                     info: default_info,
                     negotiation_completed: false,
@@ -209,8 +209,8 @@ impl ConnectionHandlerObserverAdapter {
         data: Vec<u8>,
         queue_wait: Option<std::time::Duration>,
         conn_id: Arc<str>,
-        manager: Arc<ConnectionManager>,
-        connection_info: crate::server::connection::ConnectionInfo,
+        manager: Arc<ConnectionRegistry>,
+        connection_info: crate::server::connection::ConnectionRecord,
         negotiation_confirmed: bool,
         cached_parser: Option<Arc<MessageParser>>,
         cached_pipeline: Option<Arc<crate::message::pipeline::MessagePipeline>>,
@@ -360,7 +360,7 @@ impl ConnectionHandlerObserverAdapter {
         handler: &Arc<ServerMessageWrapper>,
         data: Vec<u8>,
         conn_id: Arc<str>,
-        manager: Arc<ConnectionManager>,
+        manager: Arc<ConnectionRegistry>,
         server_core: Option<Arc<crate::server::transports::server_core::ServerCore>>,
     ) {
         // 使用全局共享的协商前 parser（避免每次创建）
@@ -423,7 +423,7 @@ impl ConnectionHandlerObserverAdapter {
         _handler: &Arc<ServerMessageWrapper>,
         frame: &crate::protocol::Frame,
         conn_id: &Arc<str>,
-        manager: Arc<ConnectionManager>,
+        manager: Arc<ConnectionRegistry>,
         server_core: Option<Arc<crate::server::transports::server_core::ServerCore>>,
     ) {
         // 获取连接实例
@@ -622,7 +622,10 @@ impl ConnectionObserver for ConnectionHandlerObserverAdapter {
 /// 现在立即移除连接）、CONNECT 被拒。队列里剩下的帧照常出队，此时找不到连接是良性竞争，
 /// 记 debug（W5-S2 每轮 20–38 条 WARN 都是这一类）。连接还在却更新失败（如分片锁中毒）
 /// 才是异常，记 warn。
-fn active_update_failure_level(manager: &ConnectionManager, connection_id: &str) -> tracing::Level {
+fn active_update_failure_level(
+    manager: &ConnectionRegistry,
+    connection_id: &str,
+) -> tracing::Level {
     if manager.get_connection(connection_id).is_none() {
         tracing::Level::DEBUG
     } else {
@@ -699,9 +702,9 @@ mod ordering_tests {
 #[cfg(test)]
 mod terminal_error_tests {
     use super::*;
-    use crate::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
+    use crate::device::{DeviceConflictStrategy, DeviceDescriptor, DevicePlatform};
     use crate::error::{Result, TransportError};
-    use crate::server::device::{DeviceManager, DeviceOwner};
+    use crate::server::device::{DeviceOwner, DeviceSessions};
     use crate::server::events::handler::ServerEventHandler;
     use crate::transport::connection::Connection;
     use crate::transport::events::ArcObserver;
@@ -773,12 +776,12 @@ mod terminal_error_tests {
 
     /// 一条已认证、已登记设备的连接，以及挂在它上面的观察者。
     async fn registered_connection() -> (
-        Arc<ConnectionManager>,
-        Arc<DeviceManager>,
+        Arc<ConnectionRegistry>,
+        Arc<DeviceSessions>,
         Arc<Recorder>,
         ConnectionHandlerObserverAdapter,
     ) {
-        let manager = Arc::new(ConnectionManager::new());
+        let manager = Arc::new(ConnectionRegistry::new());
         manager
             .add_connection(
                 "c1".to_string(),
@@ -787,14 +790,14 @@ mod terminal_error_tests {
                 true,
             )
             .unwrap();
-        let devices = Arc::new(DeviceManager::new(
+        let devices = Arc::new(DeviceSessions::new(
             DeviceConflictStrategy::PlatformExclusive,
         ));
         devices
             .add_device(
                 &owner(),
                 "c1".to_string(),
-                DeviceInfo::new("d1".to_string(), DevicePlatform::PC),
+                DeviceDescriptor::new("d1".to_string(), DevicePlatform::PC),
             )
             .await
             .unwrap();
@@ -814,7 +817,7 @@ mod terminal_error_tests {
         (manager, devices, recorder, adapter)
     }
 
-    async fn cleaned_up(manager: &ConnectionManager, devices: &DeviceManager) -> bool {
+    async fn cleaned_up(manager: &ConnectionRegistry, devices: &DeviceSessions) -> bool {
         manager.get_connection("c1").is_none()
             && manager.get_user_connections(&owner()).is_empty()
             && devices.get_user_connections(&owner()).await.is_empty()
@@ -906,7 +909,7 @@ mod terminal_error_tests {
     /// 帧排队期间连接已被移出连接表是良性竞争，记 debug；连接还在却更新失败才记 warn。
     #[test]
     fn a_removed_connection_is_not_worth_a_warning() {
-        let manager = ConnectionManager::new();
+        let manager = ConnectionRegistry::new();
         assert!(manager.update_connection_active("gone").is_err());
         assert_eq!(
             active_update_failure_level(&manager, "gone"),

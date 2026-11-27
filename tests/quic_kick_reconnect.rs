@@ -22,7 +22,7 @@ use flare_im_transport::client::builder::flare::{
 use flare_im_transport::client::link::DisconnectReason;
 use flare_im_transport::compression::CompressionAlgorithm;
 use flare_im_transport::config_types::{TlsConfig, TransportProtocol};
-use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
 use flare_im_transport::error::{ErrorCode, Result};
 use flare_im_transport::protocol::flare::core::commands::command::Type as CommandType;
 use flare_im_transport::protocol::flare::core::commands::system_command::Type as SystemType;
@@ -30,7 +30,7 @@ use flare_im_transport::protocol::{
     Frame, Reliability, SerializationFormat, frame_with_system_command, kicked, ping,
 };
 use flare_im_transport::server::{
-    AuthResult, Authenticator, DeviceConflictStrategyBuilder, DeviceManager, FlareServer,
+    AuthResult, Authenticator, DeviceConflictStrategyBuilder, DeviceSessions, FlareServer,
     FlareServerBuilder, ServerEventHandler,
 };
 use std::collections::HashMap;
@@ -75,7 +75,7 @@ impl Authenticator for RejectAll {
         &self,
         _token: &str,
         _connection_id: &str,
-        _device_info: Option<&DeviceInfo>,
+        _device_info: Option<&DeviceDescriptor>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<AuthResult> {
         Ok(self.0.clone())
@@ -95,7 +95,7 @@ async fn start_server(authenticator: Option<Arc<dyn Authenticator>>) -> (FlareSe
     server_identity();
     let port = free_udp_port();
     let address = format!("127.0.0.1:{port}");
-    let device_manager = Arc::new(DeviceManager::new(
+    let device_manager = Arc::new(DeviceSessions::new(
         DeviceConflictStrategyBuilder::new()
             .platform_exclusive()
             .build(),
@@ -151,7 +151,10 @@ fn client_builder(port: u16, device_id: &str, listener: Arc<AckCounter>) -> Flar
         .with_user_id("bob".to_string())
         .with_token("test-token".to_string())
         .with_listener(listener)
-        .with_device_info(DeviceInfo::new(device_id.to_string(), DevicePlatform::PC))
+        .with_device_info(DeviceDescriptor::new(
+            device_id.to_string(),
+            DevicePlatform::PC,
+        ))
         .with_format(SerializationFormat::Protobuf)
         .with_tls(tls)
         .with_connect_timeout(Duration::from_secs(5))
@@ -174,7 +177,10 @@ fn recorder_client_builder(
         .with_user_id("bob".to_string())
         .with_token("test-token".to_string())
         .with_listener(listener)
-        .with_device_info(DeviceInfo::new(device_id.to_string(), DevicePlatform::PC))
+        .with_device_info(DeviceDescriptor::new(
+            device_id.to_string(),
+            DevicePlatform::PC,
+        ))
         .with_format(SerializationFormat::Protobuf)
         .with_tls(tls)
         .with_connect_timeout(Duration::from_secs(5))
@@ -462,7 +468,7 @@ async fn server_stop_tells_quic_clients_why() {
         .with_user_id("bob".to_string())
         .with_token("test-token".to_string())
         .with_listener(recorder.clone())
-        .with_device_info(DeviceInfo::new(
+        .with_device_info(DeviceDescriptor::new(
             "owner-device".to_string(),
             DevicePlatform::PC,
         ))

@@ -107,7 +107,7 @@ async fn wait_for_send_count(send_count: &AtomicUsize, expected: usize) {
 
 #[test]
 fn test_add_and_get_connection() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let connection = Box::new(MockConnection::new());
 
     manager
@@ -120,7 +120,7 @@ fn test_add_and_get_connection() {
 
 #[test]
 fn test_remove_connection() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let connection = Box::new(MockConnection::new());
 
     manager
@@ -134,7 +134,7 @@ fn test_remove_connection() {
 
 #[test]
 fn test_user_binding() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let connection = Box::new(MockConnection::new());
 
     manager
@@ -152,7 +152,7 @@ fn test_user_binding() {
 
 #[test]
 fn test_same_user_multiple_connections_count_as_one_user() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
 
     manager
         .add_connection(
@@ -182,7 +182,7 @@ fn test_same_user_multiple_connections_count_as_one_user() {
 
 #[test]
 fn test_add_connection_with_limit_rejects_when_capacity_full() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
 
     manager
         .add_connection_with_limit(
@@ -209,7 +209,7 @@ fn test_add_connection_with_limit_rejects_when_capacity_full() {
 
 #[test]
 fn test_cleanup_timeout() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let connection = Box::new(MockConnection::new());
 
     manager
@@ -226,7 +226,7 @@ fn test_cleanup_timeout() {
 
 #[test]
 fn timeout_connection_snapshots_keep_handles_after_connection_shards_are_locked() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
 
     for idx in 0..2 {
         manager
@@ -265,7 +265,7 @@ fn timeout_connection_snapshots_keep_handles_after_connection_shards_are_locked(
 
 #[tokio::test]
 async fn trait_cleanup_timeout_connections_closes_underlying_connection() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let closed = Arc::new(AtomicBool::new(false));
 
     manager
@@ -280,7 +280,7 @@ async fn trait_cleanup_timeout_connections_closes_underlying_connection() {
     std::thread::sleep(Duration::from_millis(10));
 
     let cleaned =
-        ConnectionManagerTrait::cleanup_timeout_connections(&manager, Duration::from_millis(5))
+        ConnectionRegistryPort::cleanup_timeout_connections(&manager, Duration::from_millis(5))
             .await;
 
     assert_eq!(cleaned, vec!["conn1".to_string()]);
@@ -289,7 +289,7 @@ async fn trait_cleanup_timeout_connections_closes_underlying_connection() {
 
 #[tokio::test]
 async fn trait_broadcast_sends_to_connections_concurrently() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let send_count = Arc::new(AtomicUsize::new(0));
 
     for idx in 0..3 {
@@ -307,7 +307,7 @@ async fn trait_broadcast_sends_to_connections_concurrently() {
     }
 
     let started = Instant::now();
-    ConnectionManagerTrait::broadcast(&manager, b"payload")
+    ConnectionRegistryPort::broadcast(&manager, b"payload")
         .await
         .unwrap();
     let elapsed = started.elapsed();
@@ -322,7 +322,7 @@ async fn trait_broadcast_sends_to_connections_concurrently() {
 
 #[tokio::test]
 async fn trait_broadcast_frame_sends_to_connections_concurrently() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let send_count = Arc::new(AtomicUsize::new(0));
 
     for idx in 0..3 {
@@ -345,7 +345,7 @@ async fn trait_broadcast_frame_sends_to_connections_concurrently() {
     );
 
     let started = Instant::now();
-    ConnectionManagerTrait::broadcast_frame(&manager, &frame, None)
+    ConnectionRegistryPort::broadcast_frame(&manager, &frame, None)
         .await
         .unwrap();
     let elapsed = started.elapsed();
@@ -360,7 +360,7 @@ async fn trait_broadcast_frame_sends_to_connections_concurrently() {
 
 #[tokio::test]
 async fn broadcast_frame_with_explicit_parser_serializes_once() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let send_count = Arc::new(AtomicUsize::new(0));
     let serialize_count = Arc::new(AtomicUsize::new(0));
 
@@ -392,7 +392,7 @@ async fn broadcast_frame_with_explicit_parser_serializes_once() {
         crate::protocol::Reliability::AtLeastOnce,
     );
 
-    ConnectionManagerTrait::broadcast_frame(&manager, &frame, Some(&parser))
+    ConnectionRegistryPort::broadcast_frame(&manager, &frame, Some(&parser))
         .await
         .unwrap();
 
@@ -407,7 +407,7 @@ async fn broadcast_frame_with_explicit_parser_serializes_once() {
 
 #[tokio::test]
 async fn write_worker_times_out_and_removes_slow_connection() {
-    let manager = ConnectionManager::with_send_timeout(Duration::from_millis(50));
+    let manager = ConnectionRegistry::with_send_timeout(Duration::from_millis(50));
     let send_count = Arc::new(AtomicUsize::new(0));
 
     manager
@@ -423,7 +423,7 @@ async fn write_worker_times_out_and_removes_slow_connection() {
         .unwrap();
 
     let started = Instant::now();
-    let result = ConnectionManagerTrait::send_to_connection(&manager, "slow", b"payload").await;
+    let result = ConnectionRegistryPort::send_to_connection(&manager, "slow", b"payload").await;
     let elapsed = started.elapsed();
 
     assert!(result.is_ok());
@@ -445,7 +445,7 @@ async fn write_worker_times_out_and_removes_slow_connection() {
 
 #[tokio::test]
 async fn bounded_write_queue_isolates_slow_consumer_without_waiting_for_socket_write() {
-    let manager = Arc::new(ConnectionManager::with_write_queue_limits(
+    let manager = Arc::new(ConnectionRegistry::with_write_queue_limits(
         Duration::from_secs(5),
         256,
         1,
@@ -466,7 +466,7 @@ async fn bounded_write_queue_isolates_slow_consumer_without_waiting_for_socket_w
 
     let first_manager = Arc::clone(&manager);
     let first_send = tokio::spawn(async move {
-        ConnectionManagerTrait::send_to_connection(&*first_manager, "slow", b"first").await
+        ConnectionRegistryPort::send_to_connection(&*first_manager, "slow", b"first").await
     });
 
     let wait_started = tokio::time::timeout(Duration::from_millis(100), async {
@@ -481,11 +481,11 @@ async fn bounded_write_queue_isolates_slow_consumer_without_waiting_for_socket_w
     );
 
     let second_started = Instant::now();
-    let second = ConnectionManagerTrait::send_to_connection(&*manager, "slow", b"second").await;
+    let second = ConnectionRegistryPort::send_to_connection(&*manager, "slow", b"second").await;
     let second_elapsed = second_started.elapsed();
 
     let third_started = Instant::now();
-    let third = ConnectionManagerTrait::send_to_connection(&*manager, "slow", b"third").await;
+    let third = ConnectionRegistryPort::send_to_connection(&*manager, "slow", b"third").await;
     let third_elapsed = third_started.elapsed();
 
     assert!(
@@ -512,7 +512,7 @@ async fn bounded_write_queue_isolates_slow_consumer_without_waiting_for_socket_w
 
 #[test]
 fn connection_snapshots_can_be_used_after_connection_shards_are_locked() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
 
     for idx in 0..2 {
         manager
@@ -548,7 +548,7 @@ fn connection_snapshots_can_be_used_after_connection_shards_are_locked() {
 
 #[test]
 fn update_connections_active_batches_successful_connection_ids() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let old_active = Instant::now() - Duration::from_secs(60);
 
     for idx in 0..3 {
@@ -584,7 +584,7 @@ fn update_connections_active_batches_successful_connection_ids() {
 
 #[tokio::test]
 async fn configured_fanout_concurrency_limits_broadcast_parallelism() {
-    let manager = ConnectionManager::with_limits(Duration::from_secs(10), 1);
+    let manager = ConnectionRegistry::with_limits(Duration::from_secs(10), 1);
     let send_count = Arc::new(AtomicUsize::new(0));
 
     for idx in 0..3 {
@@ -602,7 +602,7 @@ async fn configured_fanout_concurrency_limits_broadcast_parallelism() {
     }
 
     let started = Instant::now();
-    ConnectionManagerTrait::broadcast(&manager, b"payload")
+    ConnectionRegistryPort::broadcast(&manager, b"payload")
         .await
         .unwrap();
     let elapsed = started.elapsed();
@@ -617,7 +617,7 @@ async fn configured_fanout_concurrency_limits_broadcast_parallelism() {
 
 #[test]
 fn connection_count_does_not_depend_on_connections_map_lock() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
 
     manager
         .add_connection(
@@ -640,7 +640,7 @@ fn connection_count_does_not_depend_on_connections_map_lock() {
 
 #[test]
 fn stats_total_users_does_not_depend_on_user_connections_map_lock() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
 
     manager
         .add_connection(
@@ -665,7 +665,7 @@ fn stats_total_users_does_not_depend_on_user_connections_map_lock() {
 
 #[test]
 fn add_connection_releases_reserved_slot_when_shard_lock_fails() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let connection_id = "conn1";
 
     let poison_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -687,7 +687,7 @@ fn add_connection_releases_reserved_slot_when_shard_lock_fails() {
 
 #[test]
 fn add_connection_rolls_back_insert_when_user_index_lock_fails() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
 
     let poison_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let _guard = manager
@@ -713,7 +713,7 @@ fn add_connection_rolls_back_insert_when_user_index_lock_fails() {
 
 #[test]
 fn locked_connection_shard_does_not_block_other_shard_registration() {
-    let manager = Arc::new(ConnectionManager::new());
+    let manager = Arc::new(ConnectionRegistry::new());
     let locked_id = "locked-shard-connection";
     let locked_shard = manager.connection_shard_index(locked_id);
     let other_id = (0..10_000)
@@ -736,7 +736,7 @@ fn locked_connection_shard_does_not_block_other_shard_registration() {
 
 #[test]
 fn locked_user_connection_shard_does_not_block_other_user_binding() {
-    let manager = Arc::new(ConnectionManager::new());
+    let manager = Arc::new(ConnectionRegistry::new());
     let locked_user = DeviceOwner::new(None, "locked-user");
     let locked_shard = manager.user_connection_shard_index(&locked_user);
     let other_user_id = (0..10_000)
@@ -769,7 +769,7 @@ fn locked_user_connection_shard_does_not_block_other_user_binding() {
 }
 
 /// 认证后协商把租户写进连接元数据，与 ServerCore 的 CONNECT 流程一致。
-fn negotiate_tenant(manager: &ConnectionManager, connection_id: &str, tenant: &str, user: &str) {
+fn negotiate_tenant(manager: &ConnectionRegistry, connection_id: &str, tenant: &str, user: &str) {
     manager
         .update_connection_negotiation(
             connection_id,
@@ -789,7 +789,7 @@ fn negotiate_tenant(manager: &ConnectionManager, connection_id: &str, tenant: &s
         .unwrap();
 }
 
-fn add_probed_connection(manager: &ConnectionManager, connection_id: &str) -> Arc<AtomicUsize> {
+fn add_probed_connection(manager: &ConnectionRegistry, connection_id: &str) -> Arc<AtomicUsize> {
     let send_count = Arc::new(AtomicUsize::new(0));
     manager
         .add_connection(
@@ -808,7 +808,7 @@ fn add_probed_connection(manager: &ConnectionManager, connection_id: &str) -> Ar
 /// 用户索引按（租户，用户）建立：两个租户里 user_id 相同的用户互不可见，各算一个用户。
 #[test]
 fn user_index_is_scoped_to_the_tenant() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     add_probed_connection(&manager, "a-1");
     add_probed_connection(&manager, "b-1");
     negotiate_tenant(&manager, "a-1", "tenant-a", "shared");
@@ -846,12 +846,12 @@ fn user_index_is_scoped_to_the_tenant() {
 /// 按用户投递只落在目标租户：同名用户在其他租户的连接一帧也收不到。
 #[tokio::test]
 async fn send_to_user_reaches_only_the_target_tenant() {
-    let manager = Arc::new(ConnectionManager::new());
+    let manager = Arc::new(ConnectionRegistry::new());
     let tenant_a = add_probed_connection(&manager, "a-1");
     let tenant_b = add_probed_connection(&manager, "b-1");
     negotiate_tenant(&manager, "a-1", "tenant-a", "shared");
     negotiate_tenant(&manager, "b-1", "tenant-b", "shared");
-    let manager_trait = Arc::clone(&manager) as Arc<dyn ConnectionManagerTrait>;
+    let manager_trait = Arc::clone(&manager) as Arc<dyn ConnectionRegistryPort>;
     let owner_a = DeviceOwner::new(Some("tenant-a"), "shared");
     let frame = crate::protocol::frame_with_system_command(
         crate::protocol::ping(),
@@ -890,7 +890,7 @@ async fn send_to_user_reaches_only_the_target_tenant() {
 /// 移除时也能按新键清干净。
 #[test]
 fn user_index_follows_a_tenant_written_after_the_user() {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     manager
         .add_connection(
             "c1".to_string(),
@@ -1001,7 +1001,7 @@ async fn frames_to_a_connection_still_negotiating_use_the_pre_negotiation_encodi
         data.starts_with(&[0x1f, 0x8b])
     }
 
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let sent = Arc::new(Mutex::new(Vec::new()));
     manager
         .add_connection(
@@ -1028,10 +1028,10 @@ async fn frames_to_a_connection_still_negotiating_use_the_pre_negotiation_encodi
         .unwrap();
 
     let frame = server_shutdown_close_frame();
-    ConnectionManagerTrait::broadcast_frame(&manager, &frame, None)
+    ConnectionRegistryPort::broadcast_frame(&manager, &frame, None)
         .await
         .unwrap();
-    ConnectionManagerTrait::send_frame_to_connections(
+    ConnectionRegistryPort::send_frame_to_connections(
         &manager,
         &["negotiating".to_string()],
         &frame,
@@ -1067,10 +1067,10 @@ async fn frames_to_a_connection_still_negotiating_use_the_pre_negotiation_encodi
             None,
         )
         .unwrap();
-    ConnectionManagerTrait::broadcast_frame(&manager, &frame, None)
+    ConnectionRegistryPort::broadcast_frame(&manager, &frame, None)
         .await
         .unwrap();
-    ConnectionManagerTrait::send_frame_to_connections(
+    ConnectionRegistryPort::send_frame_to_connections(
         &manager,
         &["negotiating".to_string()],
         &frame,

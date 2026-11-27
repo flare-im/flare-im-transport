@@ -149,13 +149,13 @@ pub use config_types::{HeartbeatAppState, HeartbeatConfig, TlsConfig, TransportP
 pub use constants::*;
 pub use conversation::*;
 pub use device::{
-    DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceInfo, DevicePlatform,
+    DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceDescriptor, DevicePlatform,
 };
 pub use encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
 pub use error::{ErrorBuilder, ErrorCode, Result, TransportError};
 pub use features::FeatureSet;
 pub use kick::{DEVICE_CONFLICT_REASON, TENANT_UNAVAILABLE_REASON};
-pub use link::{CloseKind, ConnectAckInfo, ServerClose, ServerRejection};
+pub use link::{CloseKind, ConnectAckMetadata, ServerClose, ServerRejection};
 pub use message::{
     ArcMessageMiddleware, ArcMessageProcessor, DelegateProcessor, FunctionProcessor, LogLevel,
     LoggingMiddleware, MessageEvent, MessageHandler, MessageMiddleware, MessageParser,

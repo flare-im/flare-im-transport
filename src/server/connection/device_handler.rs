@@ -3,12 +3,12 @@
 //! 处理用户多设备在线时的冲突策略
 
 use crate::MessageParser;
-use crate::device::{DeviceInfo, DevicePlatform};
+use crate::device::{DeviceDescriptor, DevicePlatform};
 use crate::error::Result;
 use crate::kick::{DEVICE_CONFLICT_REASON, device_conflict_kicked};
 use crate::protocol::{Reliability, frame_with_system_command};
-use crate::server::connection::ConnectionManagerTrait;
-use crate::server::device::{DeviceManager, DeviceOwner};
+use crate::server::connection::ConnectionRegistryPort;
+use crate::server::device::{DeviceOwner, DeviceSessions};
 use std::sync::Arc;
 use tracing::{debug, error, info, warn};
 
@@ -21,7 +21,7 @@ pub struct DeviceConflictResult {
 
 /// 处理设备冲突
 ///
-/// 通过设备归属（租户，用户）和 DevicePlatform 来确定冲突规则，不再依赖完整的 DeviceInfo。
+/// 通过设备归属（租户，用户）和 DevicePlatform 来确定冲突规则，不再依赖完整的 DeviceDescriptor。
 /// 冲突只在同一归属内判定，其他租户里 user_id 相同的用户不受影响。
 ///
 /// # 参数
@@ -35,12 +35,12 @@ pub struct DeviceConflictResult {
 /// # 返回
 /// 设备冲突处理结果，包含需要被踢掉的连接 ID 列表
 pub async fn handle_device_conflict(
-    device_manager: Option<Arc<DeviceManager>>,
+    device_manager: Option<Arc<DeviceSessions>>,
     owner: &DeviceOwner,
     connection_id: &str,
     platform: &DevicePlatform,
-    device_info: &DeviceInfo,
-    manager: Arc<dyn ConnectionManagerTrait>,
+    device_info: &DeviceDescriptor,
+    manager: Arc<dyn ConnectionRegistryPort>,
 ) -> Result<DeviceConflictResult> {
     let mut conflict_connections = Vec::new();
     let user_id = owner.user_id();
@@ -251,8 +251,8 @@ pub async fn handle_device_conflict(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
-    use crate::server::connection::ConnectionManager;
+    use crate::device::{DeviceConflictStrategy, DeviceDescriptor, DevicePlatform};
+    use crate::server::connection::ConnectionRegistry;
     use crate::transport::connection::Connection;
     use crate::transport::events::ArcObserver;
     use async_trait::async_trait;
@@ -295,8 +295,8 @@ mod tests {
     /// （signaling-gateway 日志 "Sending after closing"）。
     #[tokio::test]
     async fn device_conflict_evicts_old_connection_from_connection_manager() {
-        let manager = Arc::new(ConnectionManager::new());
-        let device_mgr = Arc::new(DeviceManager::new(
+        let manager = Arc::new(ConnectionRegistry::new());
+        let device_mgr = Arc::new(DeviceSessions::new(
             DeviceConflictStrategy::PlatformExclusive,
         ));
 
@@ -314,7 +314,7 @@ mod tests {
             .add_device(
                 &owner,
                 "old-conn".to_string(),
-                DeviceInfo::new("dev-a".to_string(), DevicePlatform::Web),
+                DeviceDescriptor::new("dev-a".to_string(), DevicePlatform::Web),
             )
             .await
             .unwrap();
@@ -329,13 +329,13 @@ mod tests {
             )
             .unwrap();
 
-        let mgr_dyn: Arc<dyn ConnectionManagerTrait> = manager.clone();
+        let mgr_dyn: Arc<dyn ConnectionRegistryPort> = manager.clone();
         let result = handle_device_conflict(
             Some(device_mgr.clone()),
             &owner,
             "new-conn",
             &DevicePlatform::Web,
-            &DeviceInfo::new("dev-b".to_string(), DevicePlatform::Web),
+            &DeviceDescriptor::new("dev-b".to_string(), DevicePlatform::Web),
             mgr_dyn,
         )
         .await
@@ -387,8 +387,8 @@ mod tests {
     /// 也不能被从连接管理器里摘掉；同租户的旧连接照常被顶掉。
     #[tokio::test]
     async fn device_conflict_never_kicks_the_same_user_id_in_another_tenant() {
-        let manager = Arc::new(ConnectionManager::new());
-        let device_mgr = Arc::new(DeviceManager::new(
+        let manager = Arc::new(ConnectionRegistry::new());
+        let device_mgr = Arc::new(DeviceSessions::new(
             DeviceConflictStrategy::PlatformExclusive,
         ));
         let tenant_a = DeviceOwner::new(Some("tenant-a"), "shared-user");
@@ -410,7 +410,7 @@ mod tests {
             .add_device(
                 &tenant_b,
                 "b-android".to_string(),
-                DeviceInfo::new("b-d1".to_string(), DevicePlatform::Android),
+                DeviceDescriptor::new("b-d1".to_string(), DevicePlatform::Android),
             )
             .await
             .unwrap();
@@ -426,13 +426,13 @@ mod tests {
                 .unwrap();
         }
 
-        let mgr_dyn: Arc<dyn ConnectionManagerTrait> = manager.clone();
+        let mgr_dyn: Arc<dyn ConnectionRegistryPort> = manager.clone();
         let first = handle_device_conflict(
             Some(device_mgr.clone()),
             &tenant_a,
             "a-android-1",
             &DevicePlatform::Android,
-            &DeviceInfo::new("a-d1".to_string(), DevicePlatform::Android),
+            &DeviceDescriptor::new("a-d1".to_string(), DevicePlatform::Android),
             mgr_dyn.clone(),
         )
         .await
@@ -448,7 +448,7 @@ mod tests {
             &tenant_a,
             "a-android-2",
             &DevicePlatform::Android,
-            &DeviceInfo::new("a-d2".to_string(), DevicePlatform::Android),
+            &DeviceDescriptor::new("a-d2".to_string(), DevicePlatform::Android),
             mgr_dyn,
         )
         .await
@@ -479,8 +479,8 @@ mod tests {
         use crate::kick::{DEVICE_CONFLICT_REASON, is_device_conflict_kick, kick_reason};
         use crate::protocol::flare::core::commands::command::Type as CommandType;
 
-        let manager = Arc::new(ConnectionManager::new());
-        let device_mgr = Arc::new(DeviceManager::new(
+        let manager = Arc::new(ConnectionRegistry::new());
+        let device_mgr = Arc::new(DeviceSessions::new(
             DeviceConflictStrategy::PlatformExclusive,
         ));
         let owner = DeviceOwner::new(Some("tenant-a"), "user-secret-id");
@@ -500,7 +500,7 @@ mod tests {
             .add_device(
                 &owner,
                 "old-conn".to_string(),
-                DeviceInfo::new("dev-a".to_string(), DevicePlatform::PC),
+                DeviceDescriptor::new("dev-a".to_string(), DevicePlatform::PC),
             )
             .await
             .unwrap();
@@ -513,13 +513,13 @@ mod tests {
             )
             .unwrap();
 
-        let mgr_dyn: Arc<dyn ConnectionManagerTrait> = manager.clone();
+        let mgr_dyn: Arc<dyn ConnectionRegistryPort> = manager.clone();
         handle_device_conflict(
             Some(device_mgr),
             &owner,
             "new-conn",
             &DevicePlatform::PC,
-            &DeviceInfo::new("dev-b".to_string(), DevicePlatform::PC),
+            &DeviceDescriptor::new("dev-b".to_string(), DevicePlatform::PC),
             mgr_dyn,
         )
         .await

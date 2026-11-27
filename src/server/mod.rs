@@ -9,7 +9,7 @@
 //! - [`ServerBuilder`] for closure-based demos and compact prototypes.
 //! - [`ObserverServerBuilder`] for integrations that need explicit connection
 //!   observation.
-//! - [`ConnectionManager`] and [`ServerHandle`] for sending frames, broadcasting,
+//! - [`ConnectionRegistry`] and [`ServerHandle`] for sending frames, broadcasting,
 //!   disconnecting clients, and inspecting connection snapshots.
 //!
 //! The server stack owns transport admission, negotiation, heartbeat detection,
@@ -37,9 +37,11 @@ pub use builder::{
     ServerBuilder, SimpleServer,
 };
 pub use config::ServerConfig;
-pub use connection::{ConnectionInfo, ConnectionManager, ConnectionManagerTrait, ConnectionStats};
+pub use connection::{
+    ConnectionRecord, ConnectionRegistry, ConnectionRegistryPort, ConnectionStats,
+};
 pub use device::{
-    DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceManager, DeviceOwner,
+    DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceOwner, DeviceSessions,
 };
 pub use events::ServerEventHandler;
 pub use handle::{DefaultServerHandle, ServerHandle};
@@ -56,3 +58,6 @@ pub use transports::{ConnectionHandler, HybridServer, Server};
 pub use crate::error::Result;
 
 pub use crate::config_types::TransportProtocol;
+
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
+pub use connection::{ConnectionInfo, ConnectionManager, ConnectionManagerTrait};

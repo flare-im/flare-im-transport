@@ -2,7 +2,7 @@
 
 use crate::compression::CompressionAlgorithm;
 use crate::config_types::{HeartbeatConfig, TlsConfig, TransportProtocol};
-use crate::device::DeviceInfo;
+use crate::device::DeviceDescriptor;
 use crate::protocol::SerializationFormat;
 use std::time::Duration;
 
@@ -65,7 +65,7 @@ pub struct ClientConfig {
     /// 是否启用消息路由（默认 false）
     pub enable_router: bool,
     /// 设备信息（用于协商和设备管理）
-    pub device_info: Option<DeviceInfo>,
+    pub device_info: Option<DeviceDescriptor>,
     /// Token（用于认证，如果服务端启用认证，必须提供）
     pub token: Option<String>,
 }
@@ -255,7 +255,7 @@ impl ClientConfig {
     }
 
     /// 设置设备信息（用于协商和设备管理）
-    pub fn with_device_info(mut self, device_info: DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: DeviceDescriptor) -> Self {
         self.device_info = Some(device_info);
         self
     }

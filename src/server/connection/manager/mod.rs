@@ -11,7 +11,7 @@
 use crate::error::{Result, TransportError};
 use crate::server::auth::TENANT_ID_METADATA_KEY;
 use crate::server::connection::r#trait::{
-    ConnectionManagerTrait, ConnectionStats as TraitConnectionStats,
+    ConnectionRegistryPort, ConnectionStats as TraitConnectionStats,
 };
 use crate::server::device::DeviceOwner;
 use crate::transport::connection::Connection;
@@ -34,10 +34,10 @@ const USER_CONNECTION_SHARD_COUNT: usize = 64;
 
 type ConnectionHandle = Arc<Mutex<Box<dyn Connection>>>;
 type ConnectionWriteHandle = Arc<ConnectionWriteQueue>;
-type ConnectionEntry = (ConnectionHandle, ConnectionWriteHandle, ConnectionInfo);
+type ConnectionEntry = (ConnectionHandle, ConnectionWriteHandle, ConnectionRecord);
 type ConnectionHandleSnapshot = (String, ConnectionWriteHandle);
 type ConnectionAuthSnapshot = (String, ConnectionWriteHandle, bool);
-type ConnectionSnapshot = (String, ConnectionWriteHandle, ConnectionInfo);
+type ConnectionSnapshot = (String, ConnectionWriteHandle, ConnectionRecord);
 type TimeoutConnectionSnapshot = (String, ConnectionHandle, Option<String>);
 type ConnectionShard = RwLock<HashMap<String, ConnectionEntry>>;
 type UserConnectionShard = RwLock<HashMap<DeviceOwner, Vec<String>>>;
@@ -59,7 +59,7 @@ impl ConnectionRemovalRegistry {
         let Some(connection_shards) = self.connection_shards.upgrade() else {
             return false;
         };
-        let shard_index = ConnectionManager::shard_index(connection_id, connection_shards.len());
+        let shard_index = ConnectionRegistry::shard_index(connection_id, connection_shards.len());
 
         let Ok(mut shard) = connection_shards[shard_index].write() else {
             return false;
@@ -83,13 +83,13 @@ impl ConnectionRemovalRegistry {
         let Some(user_connection_shards) = self.user_connection_shards.upgrade() else {
             return;
         };
-        let shard_index = ConnectionManager::shard_index(owner, user_connection_shards.len());
+        let shard_index = ConnectionRegistry::shard_index(owner, user_connection_shards.len());
 
         let Ok(mut shard) = user_connection_shards[shard_index].write() else {
             return;
         };
 
-        if ConnectionManager::remove_user_connection_index(&mut shard, owner, connection_id) {
+        if ConnectionRegistry::remove_user_connection_index(&mut shard, owner, connection_id) {
             self.user_count.fetch_sub(1, Ordering::Relaxed);
         }
     }
@@ -262,7 +262,7 @@ impl ConnectionWriteQueue {
 
 /// 连接信息
 #[derive(Clone)]
-pub struct ConnectionInfo {
+pub struct ConnectionRecord {
     /// 连接 ID（唯一标识符）
     pub connection_id: String,
     /// 用户 ID（如果已认证）
@@ -274,7 +274,7 @@ pub struct ConnectionInfo {
     /// 连接元数据
     pub metadata: HashMap<String, String>,
     /// 设备信息（如果已提供）
-    pub device_info: Option<crate::device::DeviceInfo>,
+    pub device_info: Option<crate::device::DeviceDescriptor>,
     /// 序列化格式（由客户端协商决定，默认 JSON）
     pub serialization_format: crate::protocol::SerializationFormat,
     /// 压缩算法（由客户端协商决定，默认不压缩）
@@ -296,7 +296,7 @@ pub struct ConnectionInfo {
     pub cached_pipeline: Option<std::sync::Arc<crate::message::pipeline::MessagePipeline>>,
 }
 
-impl ConnectionInfo {
+impl ConnectionRecord {
     /// 创建新的连接信息
     ///
     /// # 参数
@@ -365,7 +365,7 @@ impl ConnectionInfo {
     }
 
     /// 设置设备信息
-    pub fn with_device_info(mut self, device_info: crate::device::DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: crate::device::DeviceDescriptor) -> Self {
         self.device_info = Some(device_info);
         self
     }
@@ -402,8 +402,8 @@ impl ConnectionInfo {
 /// 连接管理器
 ///
 /// 管理所有活跃连接，支持按 ID 查询、按（租户，用户）查询等功能
-pub struct ConnectionManager {
-    /// 分片连接存储：connection_id -> (Connection, ConnectionInfo)
+pub struct ConnectionRegistry {
+    /// 分片连接存储：connection_id -> (Connection, ConnectionRecord)
     connection_shards: Arc<Vec<ConnectionShard>>,
     /// 分片用户连接索引：（租户，用户）-> connection_ids
     user_connection_shards: Arc<Vec<UserConnectionShard>>,
@@ -419,7 +419,7 @@ pub struct ConnectionManager {
     write_queue_capacity: usize,
 }
 
-impl Default for ConnectionManager {
+impl Default for ConnectionRegistry {
     fn default() -> Self {
         Self::new()
     }

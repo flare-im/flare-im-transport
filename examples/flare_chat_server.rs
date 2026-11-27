@@ -35,11 +35,10 @@ use flare_im_transport::protocol::{
     Frame, PayloadCommand, Reliability, SerializationFormat, frame_with_message_command,
     generate_message_id,
 };
-use flare_im_transport::server::connection::{ConnectionManager, ConnectionManagerTrait};
+use flare_im_transport::server::connection::{ConnectionRegistry, ConnectionRegistryPort};
 use flare_im_transport::server::events::handler::ServerEventHandler;
 use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
 use flare_im_transport::server::*;
-use flare_im_transport::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -103,7 +102,7 @@ async fn main() -> Result<()> {
     // ============================================================
     // 2. 创建连接管理器（可选，用于共享连接状态）
     // ============================================================
-    let connection_manager = Arc::new(ConnectionManager::new());
+    let connection_manager = Arc::new(ConnectionRegistry::new());
 
     // ============================================================
     // 3. 创建聊天室事件处理器（实现 ServerEventHandler）
@@ -120,7 +119,7 @@ async fn main() -> Result<()> {
     // ============================================================
     // 6. 创建设备管理器（用于设备冲突管理）
     // ============================================================
-    let device_manager = Arc::new(DeviceManager::new(
+    let device_manager = Arc::new(DeviceSessions::new(
         DeviceConflictStrategyBuilder::new()
             .platform_exclusive() // 平台互斥：同一用户同一平台只能有一个设备在线
             // 其他策略选项：
@@ -248,7 +247,7 @@ async fn main() -> Result<()> {
     let server = builder.build()?;
 
     // ============================================================
-    // 8. 获取 ServerHandle 和 ConnectionManager 并设置到监听器
+    // 8. 获取 ServerHandle 和 ConnectionRegistry 并设置到监听器
     // ============================================================
     let (server_handle, manager_trait) =
         if let Some(manager_trait) = server.get_server_handle_components() {
@@ -347,7 +346,7 @@ fn configure_default_transports(
 struct ChatRoomHandler {
     usernames: Arc<Mutex<HashMap<String, String>>>, // connection_id -> username
     server_handle: Arc<Mutex<Option<Arc<dyn ServerHandle>>>>,
-    connection_manager: Arc<Mutex<Option<Arc<dyn ConnectionManagerTrait>>>>, // 用于获取连接信息
+    connection_manager: Arc<Mutex<Option<Arc<dyn ConnectionRegistryPort>>>>, // 用于获取连接信息
 }
 
 impl ChatRoomHandler {
@@ -355,7 +354,7 @@ impl ChatRoomHandler {
         *self.server_handle.lock().await = Some(handle);
     }
 
-    async fn set_connection_manager(&self, manager: Arc<dyn ConnectionManagerTrait>) {
+    async fn set_connection_manager(&self, manager: Arc<dyn ConnectionRegistryPort>) {
         *self.connection_manager.lock().await = Some(manager);
     }
 }

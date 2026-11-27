@@ -4,10 +4,10 @@
 
 use crate::error::Result;
 use crate::server::config::ServerConfig;
-use crate::server::connection::ConnectionManager;
+use crate::server::connection::ConnectionRegistry;
 use crate::server::transports::Server;
 use crate::server::transports::lifecycle::{
-    AcceptGate, ServerConnectionHelper, overload_reply_limiter, reject_overloaded,
+    AcceptGate, ServerConnectionLifecycle, overload_reply_limiter, reject_overloaded,
 };
 use crate::server::transports::server_core::ServerCore;
 use crate::shutdown::SERVER_SHUTDOWN_REASON;
@@ -44,7 +44,7 @@ impl QUICServer {
     /// 使用指定的连接管理器创建 QUIC 服务端
     pub fn with_connection_manager(
         config: ServerConfig,
-        connection_manager: Option<Arc<ConnectionManager>>,
+        connection_manager: Option<Arc<ConnectionRegistry>>,
     ) -> Result<Self> {
         Self::init_rustls();
 
@@ -241,7 +241,7 @@ impl Server for QUICServer {
 
     async fn stop(&mut self) -> Result<()> {
         self.stop_accepting().await;
-        let result = ServerConnectionHelper::stop_server(&self.core, &self.is_running)
+        let result = ServerConnectionLifecycle::stop_server(&self.core, &self.is_running)
             .await
             .map_err(|e| {
                 crate::error::TransportError::connection_failed(format!("停止服务器失败: {}", e))
@@ -276,11 +276,11 @@ async fn reject_overloaded_quic(incoming: quinn::Incoming, config: &ServerConfig
 
 /// 处理 QUIC 连接（内部函数）
 ///
-/// 连接数上限在 [`ServerConnectionHelper::setup_new_connection`] 里检查：超限时要在双向流上回一帧
+/// 连接数上限在 [`ServerConnectionLifecycle::setup_new_connection`] 里检查：超限时要在双向流上回一帧
 /// OVERLOADED，所以先接受双向流。
 async fn handle_quic_connection(
     connection: quinn::Connection,
-    manager: Arc<ConnectionManager>,
+    manager: Arc<ConnectionRegistry>,
     config: ServerConfig,
     core: Arc<ServerCore>,
 ) {
@@ -311,7 +311,7 @@ async fn handle_quic_connection(
     let connection: Box<dyn Connection> = Box::new(transport);
 
     // 使用公共模块设置连接
-    let connection_id = match ServerConnectionHelper::setup_new_connection(
+    let connection_id = match ServerConnectionLifecycle::setup_new_connection(
         connection,
         manager.clone(),
         &config,

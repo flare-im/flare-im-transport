@@ -5,7 +5,7 @@
 use crate::client::config::ClientConfig;
 use crate::client::dial;
 use crate::client::link::AttemptFailure;
-use crate::client::transports::lifecycle::{ClientConnectionHelper, ClientMessageObserver};
+use crate::client::transports::lifecycle::{ClientConnectionLifecycle, ClientMessageObserver};
 use crate::client::transports::{Client, ClientCore};
 use crate::config_types::TlsConfig;
 use crate::error::{Result, TransportError};
@@ -314,7 +314,7 @@ impl QUICClient {
         let message_observer = Arc::new(ClientMessageObserver::new(core_clone));
 
         // 设置连接并发送 CONNECT 消息
-        ClientConnectionHelper::setup_connection_and_send_connect(
+        ClientConnectionLifecycle::setup_connection_and_send_connect(
             Arc::clone(&connection),
             &mut self.core,
             message_observer,
@@ -327,7 +327,7 @@ impl QUICClient {
 
     /// 发送 Frame（内部实现）
     async fn send_frame_internal(&self, frame: &Frame) -> Result<()> {
-        ClientConnectionHelper::send_frame_internal(&self.core, self.connection.as_ref(), frame)
+        ClientConnectionLifecycle::send_frame_internal(&self.core, self.connection.as_ref(), frame)
             .await
     }
 
@@ -368,7 +368,7 @@ impl Client for QUICClient {
 
     async fn disconnect(&mut self) -> Result<()> {
         self.connection_prepared = false;
-        ClientConnectionHelper::disconnect_internal(self.connection.take(), &mut self.core).await
+        ClientConnectionLifecycle::disconnect_internal(self.connection.take(), &mut self.core).await
     }
 
     async fn send_frame(&mut self, frame: &Frame) -> Result<()> {

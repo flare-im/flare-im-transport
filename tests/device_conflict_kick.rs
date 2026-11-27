@@ -21,14 +21,14 @@ use flare_im_transport::client::builder::flare::{
 };
 use flare_im_transport::client::link::DisconnectReason;
 use flare_im_transport::config_types::TransportProtocol;
-use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
 use flare_im_transport::error::{ErrorCode, Result};
 use flare_im_transport::kick::DEVICE_CONFLICT_REASON;
 use flare_im_transport::protocol::flare::core::commands::command::Type as CommandType;
 use flare_im_transport::protocol::flare::core::commands::system_command::Type as SystemType;
 use flare_im_transport::protocol::{Frame, Reliability, frame_with_system_command, ping};
 use flare_im_transport::server::{
-    DeviceConflictStrategyBuilder, DeviceManager, FlareServer, FlareServerBuilder,
+    DeviceConflictStrategyBuilder, DeviceSessions, FlareServer, FlareServerBuilder,
     ServerEventHandler,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -67,7 +67,7 @@ async fn start_server() -> (FlareServer, u16, Arc<ServerDisconnects>) {
     init_tracing();
     let port = free_tcp_port();
     let address = format!("127.0.0.1:{port}");
-    let device_manager = Arc::new(DeviceManager::new(
+    let device_manager = Arc::new(DeviceSessions::new(
         DeviceConflictStrategyBuilder::new()
             .platform_exclusive()
             .build(),
@@ -126,7 +126,10 @@ async fn connect(port: u16, user_id: &str, device_id: &str) -> (FlareClient, Arc
         .with_protocol_race(vec![TransportProtocol::WebSocket])
         .with_user_id(user_id.to_string())
         .with_listener(recorder.clone())
-        .with_device_info(DeviceInfo::new(device_id.to_string(), DevicePlatform::PC))
+        .with_device_info(DeviceDescriptor::new(
+            device_id.to_string(),
+            DevicePlatform::PC,
+        ))
         .with_connect_timeout(Duration::from_secs(5))
         .build_with_race()
         .await

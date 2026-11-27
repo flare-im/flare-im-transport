@@ -9,7 +9,7 @@
 use flare_im_transport::HybridClient;
 use flare_im_transport::client::ClientConfig;
 use flare_im_transport::config_types::HeartbeatConfig;
-use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -111,7 +111,7 @@ async fn main() {
                 let cfg = ClientConfig::new(conn_url.clone())
                     .websocket()
                     .with_token(tok.clone())
-                    .with_device_info(DeviceInfo::new(
+                    .with_device_info(DeviceDescriptor::new(
                         format!("load-{}", uid),
                         DevicePlatform::Web,
                     ))

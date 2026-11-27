@@ -1,7 +1,7 @@
 use super::*;
 
 #[async_trait]
-impl ConnectionManagerTrait for ConnectionManager {
+impl ConnectionRegistryPort for ConnectionRegistry {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
@@ -14,14 +14,14 @@ impl ConnectionManagerTrait for ConnectionManager {
     ) -> Result<()> {
         // 注意：trait 方法不能直接传递 requires_auth，我们需要从 ServerCore 获取
         // 但这里我们暂时使用 true（需要认证），实际值应该在调用时通过 ServerCore 的 auth_enabled() 获取
-        // 由于 ConnectionManager 不知道 ServerCore，我们暂时使用 true
+        // 由于 ConnectionRegistry 不知道 ServerCore，我们暂时使用 true
         // 实际应用中，连接会在 CONNECT 消息处理时被标记为已验证
         let requires_auth = true; // 默认需要认证，如果不需要认证，连接会在 CONNECT 消息处理时被标记为已验证
 
         // 将 Arc<Mutex<Box<dyn Connection>>> 转换为 Box<dyn Connection>
         // 注意：这需要从 Arc 中取出，但 Arc 可能被多个地方引用
         // 对于默认实现，我们需要一个不同的方式
-        // 由于 ConnectionManager 内部使用 Arc<Mutex<Box<dyn Connection>>>，
+        // 由于 ConnectionRegistry 内部使用 Arc<Mutex<Box<dyn Connection>>>，
         // 我们需要保持一致性
         self.reserve_connection_slot(usize::MAX)?;
 
@@ -43,7 +43,7 @@ impl ConnectionManagerTrait for ConnectionManager {
             )));
         }
 
-        let mut info = ConnectionInfo::new(connection_id.clone(), requires_auth);
+        let mut info = ConnectionRecord::new(connection_id.clone(), requires_auth);
         info.user_id = user_id;
         let owner = info.owner();
 
@@ -63,7 +63,7 @@ impl ConnectionManagerTrait for ConnectionManager {
     }
 
     async fn remove_connection(&self, connection_id: &str) -> Result<()> {
-        ConnectionManager::remove_connection(self, connection_id)
+        ConnectionRegistry::remove_connection(self, connection_id)
     }
 
     async fn get_connection(
@@ -71,10 +71,10 @@ impl ConnectionManagerTrait for ConnectionManager {
         connection_id: &str,
     ) -> Option<(
         Arc<Mutex<Box<dyn Connection>>>,
-        crate::server::connection::r#trait::ConnectionInfo,
+        crate::server::connection::r#trait::ConnectionEntry,
     )> {
-        ConnectionManager::get_connection(self, connection_id).map(|(conn, info)| {
-            // 转换 ConnectionInfo 格式（从 Instant 转换为 Unix 时间戳）
+        ConnectionRegistry::get_connection(self, connection_id).map(|(conn, info)| {
+            // 转换 ConnectionRecord 格式（从 Instant 转换为 Unix 时间戳）
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
@@ -82,7 +82,7 @@ impl ConnectionManagerTrait for ConnectionManager {
             let created_at_secs = now.saturating_sub(info.created_at.elapsed().as_secs());
             let last_active_secs = now.saturating_sub(info.last_active.elapsed().as_secs());
 
-            let trait_info = crate::server::connection::r#trait::ConnectionInfo {
+            let trait_info = crate::server::connection::r#trait::ConnectionEntry {
                 connection_id: info.connection_id,
                 user_id: info.user_id,
                 created_at: created_at_secs,
@@ -104,15 +104,15 @@ impl ConnectionManagerTrait for ConnectionManager {
     }
 
     async fn get_user_connections(&self, owner: &DeviceOwner) -> Vec<String> {
-        ConnectionManager::get_user_connections(self, owner)
+        ConnectionRegistry::get_user_connections(self, owner)
     }
 
     async fn bind_user(&self, connection_id: &str, user_id: String) -> Result<()> {
-        ConnectionManager::bind_user(self, connection_id, user_id)
+        ConnectionRegistry::bind_user(self, connection_id, user_id)
     }
 
     async fn update_connection_active(&self, connection_id: &str) -> Result<()> {
-        ConnectionManager::update_connection_active(self, connection_id)
+        ConnectionRegistry::update_connection_active(self, connection_id)
     }
 
     async fn set_connection_authenticated(
@@ -120,24 +120,24 @@ impl ConnectionManagerTrait for ConnectionManager {
         connection_id: &str,
         user_id: Option<String>,
     ) -> Result<()> {
-        // ConnectionManager::set_connection_authenticated 是同步方法，直接调用
-        ConnectionManager::set_connection_authenticated(self, connection_id, user_id)
+        // ConnectionRegistry::set_connection_authenticated 是同步方法，直接调用
+        ConnectionRegistry::set_connection_authenticated(self, connection_id, user_id)
     }
 
     async fn list_connections(&self) -> Vec<String> {
-        ConnectionManager::list_connections(self)
+        ConnectionRegistry::list_connections(self)
     }
 
     async fn connection_count(&self) -> usize {
-        ConnectionManager::connection_count(self)
+        ConnectionRegistry::connection_count(self)
     }
 
     fn connection_count_snapshot(&self) -> usize {
-        ConnectionManager::connection_count(self)
+        ConnectionRegistry::connection_count(self)
     }
 
     fn user_count_snapshot(&self) -> usize {
-        ConnectionManager::user_count(self)
+        ConnectionRegistry::user_count(self)
     }
 
     async fn cleanup_timeout_connections(&self, timeout: Duration) -> Vec<String> {
@@ -166,7 +166,7 @@ impl ConnectionManagerTrait for ConnectionManager {
 
     async fn send_to_user(&self, owner: &DeviceOwner, data: &[u8]) -> Result<()> {
         let connections =
-            self.connection_handles_for_ids(ConnectionManager::get_user_connections(self, owner));
+            self.connection_handles_for_ids(ConnectionRegistry::get_user_connections(self, owner));
 
         stream::iter(connections)
             .for_each_concurrent(
@@ -261,7 +261,7 @@ impl ConnectionManagerTrait for ConnectionManager {
         frame: &crate::protocol::Frame,
         parser: Option<&crate::MessageParser>,
     ) -> Result<()> {
-        let connection_ids = ConnectionManager::get_user_connections(self, owner);
+        let connection_ids = ConnectionRegistry::get_user_connections(self, owner);
 
         if let Some(parser) = parser {
             let connections = self.connection_auth_snapshots_for_ids(connection_ids);

@@ -11,7 +11,7 @@
 use crate::client::config::ClientConfig;
 use crate::compression::CompressionAlgorithm;
 use crate::config_types::{HeartbeatConfig, TlsConfig, TransportProtocol};
-use crate::device::DeviceInfo;
+use crate::device::DeviceDescriptor;
 use crate::protocol::SerializationFormat;
 use std::time::Duration;
 
@@ -96,7 +96,7 @@ impl BaseClientBuilderConfig {
 
     /// 设置设备信息
     #[must_use]
-    pub fn with_device_info(mut self, device_info: DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: DeviceDescriptor) -> Self {
         self.config = self.config.with_device_info(device_info);
         self
     }

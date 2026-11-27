@@ -151,7 +151,7 @@ impl ObserverClientBuilder {
     }
 
     /// 设置设备信息（用于协商和设备管理）
-    pub fn with_device_info(mut self, device_info: crate::device::DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: crate::device::DeviceDescriptor) -> Self {
         self.base = self.base.with_device_info(device_info);
         self
     }

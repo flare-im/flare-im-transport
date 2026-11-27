@@ -22,7 +22,7 @@ use flare_im_transport::protocol::{
     Reliability, SerializationFormat, connect, frame_with_system_command,
 };
 use flare_im_transport::server::{
-    DeviceConflictStrategyBuilder, DeviceManager, DeviceOwner, FlareServer, FlareServerBuilder,
+    DeviceConflictStrategyBuilder, DeviceOwner, DeviceSessions, FlareServer, FlareServerBuilder,
     ServerEventHandler,
 };
 use std::collections::HashMap;
@@ -108,7 +108,7 @@ async fn quic_connection_lost_mid_stream_is_cleaned_up_at_once() {
     let cert_der = server_identity();
     let port = free_udp_port();
     let address = format!("127.0.0.1:{port}");
-    let devices = Arc::new(DeviceManager::new(
+    let devices = Arc::new(DeviceSessions::new(
         DeviceConflictStrategyBuilder::new()
             .platform_exclusive()
             .build(),

@@ -3,7 +3,7 @@
 //! 定期检查连接的最后活跃时间，清理超时连接
 //! 服务端不需要主动发送心跳，只需要检测客户端的心跳和消息
 
-use crate::server::connection::ConnectionManagerTrait;
+use crate::server::connection::ConnectionRegistryPort;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::interval;
@@ -13,7 +13,7 @@ use tracing::info;
 ///
 /// 定期检查连接的最后活跃时间，清理超时连接
 pub struct HeartbeatDetector {
-    connection_manager: Arc<dyn ConnectionManagerTrait>,
+    connection_manager: Arc<dyn ConnectionRegistryPort>,
     timeout: Duration,
     check_interval: Duration,
     stop_tx: Option<tokio::sync::mpsc::Sender<()>>,
@@ -27,7 +27,7 @@ impl HeartbeatDetector {
     /// - `timeout`: 连接超时时间（没有心跳或消息的时间）
     /// - `check_interval`: 检查间隔（建议为 timeout 的 1/3 到 1/2）
     pub fn new(
-        connection_manager: Arc<dyn ConnectionManagerTrait>,
+        connection_manager: Arc<dyn ConnectionRegistryPort>,
         timeout: Duration,
         check_interval: Duration,
     ) -> Self {
@@ -98,7 +98,7 @@ mod tests {
     use super::*;
     use crate::error::Result;
     use crate::platform::{MonotonicInstant, monotonic_now};
-    use crate::server::connection::ConnectionManager;
+    use crate::server::connection::ConnectionRegistry;
     use crate::transport::connection::Connection;
     use crate::transport::events::ArcObserver;
     use async_trait::async_trait;
@@ -133,7 +133,7 @@ mod tests {
 
     #[tokio::test]
     async fn stop_prevents_future_timeout_cleanup_checks() {
-        let manager = Arc::new(ConnectionManager::new());
+        let manager = Arc::new(ConnectionRegistry::new());
         manager
             .add_connection(
                 "stays-connected".to_string(),
@@ -145,7 +145,7 @@ mod tests {
             )
             .expect("test connection should be added");
 
-        let manager_trait: Arc<dyn ConnectionManagerTrait> = manager.clone();
+        let manager_trait: Arc<dyn ConnectionRegistryPort> = manager.clone();
         let mut detector = HeartbeatDetector::new(
             manager_trait,
             Duration::from_millis(20),

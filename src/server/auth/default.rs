@@ -2,7 +2,7 @@
 //!
 //! 提供一个简单的默认实现，允许所有连接（不验证）
 
-use crate::device::DeviceInfo;
+use crate::device::DeviceDescriptor;
 use crate::error::Result;
 use crate::server::auth::authenticator::{AuthResult, Authenticator};
 use async_trait::async_trait;
@@ -24,7 +24,7 @@ impl Authenticator for DefaultAuthenticator {
         &self,
         _token: &str,
         _connection_id: &str,
-        _device_info: Option<&DeviceInfo>,
+        _device_info: Option<&DeviceDescriptor>,
         metadata: Option<&std::collections::HashMap<String, Vec<u8>>>,
     ) -> Result<AuthResult> {
         let declared_user_id = metadata

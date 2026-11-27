@@ -18,7 +18,7 @@ use crate::client::link::{
     AttemptFailure, AttemptReport, CancelledAttempt, ConnectFailure, ConnectReport,
 };
 use crate::config_types::TransportProtocol;
-use crate::link::ConnectAckInfo;
+use crate::link::ConnectAckMetadata;
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
 use std::collections::VecDeque;
@@ -59,7 +59,7 @@ pub(crate) trait RaceAttempt: Send + 'static {
     async fn establish(&mut self) -> Result<(), AttemptFailure>;
 
     /// 在已建立的传输上发 CONNECT，等 CONNECT_ACK，最多等 `budget`。
-    async fn handshake(&mut self, budget: Duration) -> Result<ConnectAckInfo, AttemptFailure>;
+    async fn handshake(&mut self, budget: Duration) -> Result<ConnectAckMetadata, AttemptFailure>;
 
     /// 放弃这次尝试：已建立的传输正常关闭。
     async fn abandon(&mut self);
@@ -82,7 +82,7 @@ enum Step<A> {
     Handshaken {
         index: usize,
         attempt: A,
-        ack: ConnectAckInfo,
+        ack: ConnectAckMetadata,
         took: Duration,
     },
     HandshakeFailed {
@@ -475,7 +475,7 @@ mod tests {
         establish_after: Duration,
         establish: Result<(), AttemptFailure>,
         handshake_after: Duration,
-        handshake: Result<ConnectAckInfo, AttemptFailure>,
+        handshake: Result<ConnectAckMetadata, AttemptFailure>,
     }
 
     impl Script {
@@ -484,9 +484,9 @@ mod tests {
                 establish_after: Duration::from_millis(establish_ms),
                 establish: Ok(()),
                 handshake_after: Duration::from_millis(handshake_ms),
-                handshake: Ok(ConnectAckInfo {
+                handshake: Ok(ConnectAckMetadata {
                     gateway_id: Some("gw-1".to_string()),
-                    ..ConnectAckInfo::default()
+                    ..ConnectAckMetadata::default()
                 }),
             }
         }
@@ -538,7 +538,10 @@ mod tests {
             self.script.establish.clone()
         }
 
-        async fn handshake(&mut self, budget: Duration) -> Result<ConnectAckInfo, AttemptFailure> {
+        async fn handshake(
+            &mut self,
+            budget: Duration,
+        ) -> Result<ConnectAckMetadata, AttemptFailure> {
             self.record("connect");
             if self.script.handshake_after > budget {
                 tokio::time::sleep(budget).await;

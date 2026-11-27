@@ -26,7 +26,7 @@ use crate::error::Result;
 use crate::protocol::Frame;
 use crate::server::HybridServer;
 use crate::server::builder::{BaseServerBuilderConfig, ServerWrapper};
-use crate::server::connection::ConnectionManager;
+use crate::server::connection::ConnectionRegistry;
 use crate::server::handle::ServerHandle;
 use std::sync::Arc;
 use tracing::{error, info};
@@ -47,8 +47,8 @@ use tracing::{error, info};
 /// 用户只需要实现 `ServerEventHandler` trait，框架会自动处理消息路由和 ACK。
 pub struct ObserverServerBuilder {
     base: BaseServerBuilderConfig,
-    connection_manager: Option<Arc<ConnectionManager>>,
-    device_manager: Option<Arc<crate::server::device::DeviceManager>>,
+    connection_manager: Option<Arc<ConnectionRegistry>>,
+    device_manager: Option<Arc<crate::server::device::DeviceSessions>>,
     event_handler: Arc<dyn crate::server::events::handler::ServerEventHandler>,
 }
 
@@ -106,14 +106,14 @@ impl ObserverServerBuilder {
     /// 设置设备管理器（用于设备冲突管理）
     pub fn with_device_manager(
         mut self,
-        device_manager: Arc<crate::server::device::DeviceManager>,
+        device_manager: Arc<crate::server::device::DeviceSessions>,
     ) -> Self {
         self.device_manager = Some(device_manager);
         self
     }
 
     /// 设置连接管理器（可选，用于共享连接状态）
-    pub fn with_connection_manager(mut self, manager: Arc<ConnectionManager>) -> Self {
+    pub fn with_connection_manager(mut self, manager: Arc<ConnectionRegistry>) -> Self {
         self.connection_manager = Some(manager);
         self
     }
@@ -314,10 +314,10 @@ impl ObserverServer {
     /// 获取连接管理器（用于创建 DefaultServerHandle）
     ///
     /// # 返回
-    /// 返回 ConnectionManagerTrait
+    /// 返回 ConnectionRegistryPort
     pub fn get_server_handle_components(
         &self,
-    ) -> Option<Arc<dyn crate::server::connection::ConnectionManagerTrait>> {
+    ) -> Option<Arc<dyn crate::server::connection::ConnectionRegistryPort>> {
         self.wrapper.get_server_handle_components()
     }
 

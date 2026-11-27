@@ -80,7 +80,7 @@ impl DevicePlatform {
 
 /// 设备信息
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DeviceInfo {
+pub struct DeviceDescriptor {
     /// 设备唯一标识符（由客户端生成）
     pub device_id: String,
     /// 设备平台类型
@@ -95,7 +95,7 @@ pub struct DeviceInfo {
     pub metadata: std::collections::HashMap<String, String>,
 }
 
-impl DeviceInfo {
+impl DeviceDescriptor {
     /// 创建新的设备信息
     pub fn new(device_id: String, platform: DevicePlatform) -> Self {
         Self {
@@ -335,6 +335,9 @@ impl Default for DeviceConflictStrategyBuilder {
         Self::new()
     }
 }
+
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
+pub use self::DeviceDescriptor as DeviceInfo;
 
 #[cfg(test)]
 mod tests {

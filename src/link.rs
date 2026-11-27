@@ -1,6 +1,6 @@
 //! 客户端链路与服务端之间的连接级约定。
 //!
-//! - [`ConnectAckInfo`]：CONNECT_ACK 带回的接入信息（服务端时间、清单 serial、心跳建议、网关与接入点）；
+//! - [`ConnectAckMetadata`]：CONNECT_ACK 带回的接入信息（服务端时间、清单 serial、心跳建议、网关与接入点）；
 //! - [`ServerClose`]：服务端计划性关闭连接（`DRAIN` / `SERVER_SHUTDOWN` / `REBALANCE`）时的原因、
 //!   重连窗口与优先接入点；
 //! - [`ServerRejection`]：服务端拒绝 CONNECT 的类型化原因，含过载（`OVERLOADED`）与需要升级
@@ -22,7 +22,7 @@ use std::time::Duration;
 ///
 /// 每个字段都可能缺省：旧服务端不发，服务端没配置时也不发。客户端按「有就用」处理。
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct ConnectAckInfo {
+pub struct ConnectAckMetadata {
     /// 服务端当前时间（Unix 毫秒）。客户端据此修正本机时钟偏差，用于令牌提前续期与清单过期判断。
     pub server_time_ms: Option<u64>,
     /// 服务端已知的最新接入清单 serial；比客户端的新时，客户端应刷新清单。`0` 表示服务端还没有清单。
@@ -35,7 +35,7 @@ pub struct ConnectAckInfo {
     pub ap_id: Option<String>,
 }
 
-impl ConnectAckInfo {
+impl ConnectAckMetadata {
     /// 从 CONNECT_ACK 的 metadata 读取。格式不对的字段按缺省处理，不让一个坏字段拖垮建连。
     pub fn from_metadata(metadata: &HashMap<String, Vec<u8>>) -> Self {
         Self {
@@ -445,6 +445,9 @@ fn put_text(metadata: &mut HashMap<String, Vec<u8>>, key: &str, value: Option<&s
     }
 }
 
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
+pub use self::ConnectAckMetadata as ConnectAckInfo;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -454,7 +457,7 @@ mod tests {
     /// CONNECT_ACK 的接入信息经 metadata 往返不丢字段；没给的字段不写也读不出来。
     #[test]
     fn connect_ack_info_round_trips_through_the_ack_frame() {
-        let info = ConnectAckInfo {
+        let info = ConnectAckMetadata {
             server_time_ms: Some(1_762_000_000_123),
             access_serial: Some(42),
             heartbeat_interval_hint_sec: Some(30),
@@ -474,14 +477,14 @@ mod tests {
         else {
             panic!("system command expected");
         };
-        assert_eq!(ConnectAckInfo::from_metadata(&command.metadata), info);
+        assert_eq!(ConnectAckMetadata::from_metadata(&command.metadata), info);
 
         let mut empty = HashMap::new();
-        ConnectAckInfo::default().write_metadata(&mut empty);
+        ConnectAckMetadata::default().write_metadata(&mut empty);
         assert!(empty.is_empty());
         assert_eq!(
-            ConnectAckInfo::from_metadata(&empty),
-            ConnectAckInfo::default()
+            ConnectAckMetadata::from_metadata(&empty),
+            ConnectAckMetadata::default()
         );
     }
 
@@ -500,7 +503,7 @@ mod tests {
             (metadata_keys::GATEWAY_ID.to_string(), b"  ".to_vec()),
             (metadata_keys::ACCESS_SERIAL.to_string(), b" 7 ".to_vec()),
         ]);
-        let info = ConnectAckInfo::from_metadata(&metadata);
+        let info = ConnectAckMetadata::from_metadata(&metadata);
         assert_eq!(info.server_time_ms, None);
         assert_eq!(info.heartbeat_interval_hint_sec, None);
         assert_eq!(info.gateway_id, None);

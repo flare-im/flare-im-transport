@@ -181,7 +181,7 @@ impl Authenticator for Reject {
         &self,
         _token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceDescriptor>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         Ok(self.0.clone())
@@ -351,7 +351,7 @@ impl Authenticator for CountingAuthenticator {
         &self,
         _token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceDescriptor>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -441,7 +441,7 @@ async fn an_unsupported_protocol_version_is_rejected_before_authentication() {
 /// 没配置的不带。
 #[tokio::test]
 async fn the_connect_ack_carries_the_access_info() {
-    use crate::link::ConnectAckInfo;
+    use crate::link::ConnectAckMetadata;
     use crate::protocol::flare::core::commands::command;
 
     let config = ServerConfig::default()
@@ -456,7 +456,7 @@ async fn the_connect_ack_carries_the_access_info() {
         let Some(command::Type::System(system)) = frame.command.and_then(|c| c.r#type) else {
             panic!("system command expected");
         };
-        ConnectAckInfo::from_metadata(&system.metadata)
+        ConnectAckMetadata::from_metadata(&system.metadata)
     };
 
     let before = crate::platform::wall_clock_ms();
@@ -496,7 +496,7 @@ impl Authenticator for AppSerials {
         &self,
         token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceDescriptor>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         let serial = if token == "app-a" { 42 } else { 7 };
@@ -510,7 +510,7 @@ impl Authenticator for AppSerials {
 
 #[tokio::test]
 async fn the_connect_ack_reports_the_serial_of_the_connection_app() {
-    use crate::link::ConnectAckInfo;
+    use crate::link::ConnectAckMetadata;
     use crate::protocol::flare::core::commands::command;
 
     let config = ServerConfig {
@@ -534,7 +534,7 @@ async fn the_connect_ack_reports_the_serial_of_the_connection_app() {
             panic!("system command expected");
         };
         assert_eq!(
-            ConnectAckInfo::from_metadata(&system.metadata).access_serial,
+            ConnectAckMetadata::from_metadata(&system.metadata).access_serial,
             Some(serial),
             "{token}"
         );
@@ -550,7 +550,7 @@ impl Authenticator for BrokenAuthenticator {
         &self,
         _token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceDescriptor>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         Err(crate::error::TransportError::System(
@@ -617,7 +617,7 @@ async fn authenticated_result_without_a_user_is_rejected() {
         AuthResult::success(Some("  ".to_string())),
         AuthResult::success_with_metadata(None, HashMap::new()).with_tenant_id("tenant-a"),
     ] {
-        let devices = Arc::new(DeviceManager::new(
+        let devices = Arc::new(DeviceSessions::new(
             crate::device::DeviceConflictStrategy::PlatformExclusive,
         ));
         let core = ServerCore::new(&ServerConfig::default().enable_auth(), None)
@@ -818,7 +818,7 @@ impl Authenticator for TenantTokens {
         &self,
         token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceDescriptor>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         let (user_id, tenant_id) = token.split_once('@').expect("user@tenant token");
@@ -829,8 +829,8 @@ impl Authenticator for TenantTokens {
     }
 }
 
-fn device_core(config: &ServerConfig) -> (ServerCore, Arc<DeviceManager>) {
-    let devices = Arc::new(DeviceManager::new(
+fn device_core(config: &ServerConfig) -> (ServerCore, Arc<DeviceSessions>) {
+    let devices = Arc::new(DeviceSessions::new(
         crate::device::DeviceConflictStrategy::PlatformExclusive,
     ));
     let core = ServerCore::new(config, None)

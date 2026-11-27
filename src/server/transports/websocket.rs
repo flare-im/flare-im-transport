@@ -4,10 +4,10 @@
 
 use crate::error::Result;
 use crate::server::config::ServerConfig;
-use crate::server::connection::ConnectionManager;
+use crate::server::connection::ConnectionRegistry;
 use crate::server::transports::Server;
 use crate::server::transports::lifecycle::{
-    AcceptGate, ServerConnectionHelper, overload_reply_limiter, reject_overloaded,
+    AcceptGate, ServerConnectionLifecycle, overload_reply_limiter, reject_overloaded,
 };
 use crate::server::transports::server_core::ServerCore;
 use crate::transport::connection::Connection;
@@ -40,7 +40,7 @@ impl WebSocketServer {
     /// 使用指定的连接管理器创建 WebSocket 服务端
     pub fn with_connection_manager(
         config: ServerConfig,
-        connection_manager: Option<Arc<ConnectionManager>>,
+        connection_manager: Option<Arc<ConnectionRegistry>>,
     ) -> Self {
         let core = Arc::new(ServerCore::new(&config, connection_manager));
 
@@ -165,7 +165,7 @@ impl Server for WebSocketServer {
 
     async fn stop(&mut self) -> Result<()> {
         self.accept_gate.close();
-        ServerConnectionHelper::stop_server(&self.core, &self.is_running)
+        ServerConnectionLifecycle::stop_server(&self.core, &self.is_running)
             .await
             .map_err(|e| {
                 crate::error::TransportError::connection_failed(format!("停止服务器失败: {}", e))
@@ -180,7 +180,7 @@ impl Server for WebSocketServer {
 /// 处理 WebSocket 连接（内部函数）
 async fn handle_websocket_connection(
     stream: TcpStream,
-    manager: Arc<ConnectionManager>,
+    manager: Arc<ConnectionRegistry>,
     config: ServerConfig,
     core: Arc<ServerCore>,
 ) {
@@ -205,7 +205,7 @@ async fn handle_websocket_connection(
     let connection: Box<dyn Connection> = Box::new(transport);
 
     // 使用公共模块设置连接
-    if let Err(e) = ServerConnectionHelper::setup_new_connection(
+    if let Err(e) = ServerConnectionLifecycle::setup_new_connection(
         connection,
         manager.clone(),
         &config,

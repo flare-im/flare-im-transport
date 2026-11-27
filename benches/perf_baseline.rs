@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use flare_im_transport::platform::{MonotonicInstant, monotonic_now};
 use flare_im_transport::protocol::{frame_with_payload_command, send_message};
-use flare_im_transport::server::{ConnectionManager, ConnectionManagerTrait};
+use flare_im_transport::server::{ConnectionRegistry, ConnectionRegistryPort};
 use flare_im_transport::transport::connection::Connection;
 use flare_im_transport::transport::events::ArcObserver;
 use flare_im_transport::{
@@ -220,7 +220,7 @@ fn bench_pipeline(rt: &tokio::runtime::Runtime, results: &mut Vec<BenchResult>) 
 }
 
 fn bench_connection_manager(rt: &tokio::runtime::Runtime, results: &mut Vec<BenchResult>) {
-    let manager = ConnectionManager::new();
+    let manager = ConnectionRegistry::new();
     let sends = Arc::new(AtomicU64::new(0));
     let bytes = Arc::new(AtomicU64::new(0));
     results.push(run_sync(
@@ -246,7 +246,7 @@ fn bench_connection_manager(rt: &tokio::runtime::Runtime, results: &mut Vec<Benc
         },
     ));
 
-    let manager = ConnectionManager::with_limits(Duration::from_secs(1), 256);
+    let manager = ConnectionRegistry::with_limits(Duration::from_secs(1), 256);
     let sends = Arc::new(AtomicU64::new(0));
     let bytes = Arc::new(AtomicU64::new(0));
     for i in 0..FANOUT_CONNECTIONS {
@@ -303,7 +303,7 @@ fn bench_connection_manager(rt: &tokio::runtime::Runtime, results: &mut Vec<Benc
     black_box(sends.load(Ordering::Relaxed));
     black_box(bytes.load(Ordering::Relaxed));
 
-    let cleanup_manager = ConnectionManager::with_limits(Duration::from_secs(1), 256);
+    let cleanup_manager = ConnectionRegistry::with_limits(Duration::from_secs(1), 256);
     let sends = Arc::new(AtomicU64::new(0));
     let bytes = Arc::new(AtomicU64::new(0));
     for i in 0..FANOUT_CONNECTIONS {
@@ -328,7 +328,7 @@ fn bench_connection_manager(rt: &tokio::runtime::Runtime, results: &mut Vec<Benc
         |_| {
             let manager_ref = &cleanup_manager;
             async move {
-                let removed = ConnectionManagerTrait::cleanup_timeout_connections(
+                let removed = ConnectionRegistryPort::cleanup_timeout_connections(
                     manager_ref,
                     Duration::ZERO,
                 )

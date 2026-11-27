@@ -18,7 +18,7 @@ use flare_im_transport::client::dial::{DohAnswer, DohCache, DohLookup};
 use flare_im_transport::client::link::AttemptFailure;
 use flare_im_transport::client::{Client, ClientConfig, QUICClient, WebSocketClient};
 use flare_im_transport::config_types::{TlsConfig, TransportProtocol};
-use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
 use flare_im_transport::error::TransportError;
 use flare_im_transport::server::{FlareServerBuilder, ServerEventHandler};
 use quinn::crypto::rustls::{HandshakeData, QuicServerConfig};
@@ -584,7 +584,10 @@ async fn the_race_reaches_the_gateway_through_a_hint() {
         .with_protocol_race(vec![TransportProtocol::WebSocket])
         .with_user_id("bob".to_string())
         .with_listener(Arc::new(Silent))
-        .with_device_info(DeviceInfo::new("bob-pc".to_string(), DevicePlatform::PC))
+        .with_device_info(DeviceDescriptor::new(
+            "bob-pc".to_string(),
+            DevicePlatform::PC,
+        ))
         .with_ip_hints(vec![LOOPBACK])
         .build_with_race()
         .await

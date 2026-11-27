@@ -2,7 +2,7 @@
 //!
 //! 提供通用的客户端消息和事件处理逻辑
 
-use crate::client::connection::ConnectionStateManager;
+use crate::client::connection::ConnectionStateTracker;
 use crate::client::events::handler::ClientEventHandler;
 use crate::client::transports::ClientCore;
 use crate::transport::events::{ConnectionEvent, ConnectionObserver};
@@ -20,7 +20,7 @@ pub struct DefaultClientMessageObserver {
     /// 客户端核心
     core: Arc<ClientCore>,
     /// 状态管理器
-    state_manager: Arc<ConnectionStateManager>,
+    state_manager: Arc<ConnectionStateTracker>,
     /// 事件处理器（可选，用于自定义业务逻辑）
     event_handler: Option<Arc<dyn ClientEventHandler>>,
 }
@@ -39,7 +39,7 @@ impl DefaultClientMessageObserver {
     /// 创建新的默认客户端消息观察者
     pub fn new(
         core: Arc<ClientCore>,
-        state_manager: Arc<ConnectionStateManager>,
+        state_manager: Arc<ConnectionStateTracker>,
         event_handler: Option<Arc<dyn ClientEventHandler>>,
     ) -> Self {
         Self {
@@ -60,7 +60,7 @@ impl DefaultClientMessageObserver {
 
     /// 处理连接建立事件
     async fn handle_connected_event(
-        state_manager: &Arc<ConnectionStateManager>,
+        state_manager: &Arc<ConnectionStateTracker>,
         event_handler: Option<Arc<dyn ClientEventHandler>>,
     ) {
         debug!("[DefaultClientObserver] Connection established");
@@ -77,7 +77,7 @@ impl DefaultClientMessageObserver {
 
     /// 处理连接断开事件
     async fn handle_disconnected_event(
-        state_manager: &Arc<ConnectionStateManager>,
+        state_manager: &Arc<ConnectionStateTracker>,
         event_handler: Option<Arc<dyn ClientEventHandler>>,
         reason: String,
     ) {
@@ -98,7 +98,7 @@ impl DefaultClientMessageObserver {
 
     /// 处理错误事件
     async fn handle_error_event(
-        state_manager: &Arc<ConnectionStateManager>,
+        state_manager: &Arc<ConnectionStateTracker>,
         event_handler: Option<Arc<dyn ClientEventHandler>>,
         error: crate::error::TransportError,
     ) {

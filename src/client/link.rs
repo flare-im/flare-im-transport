@@ -2,7 +2,7 @@
 //!
 //! 上层（引擎的链路监督者）据此记熔断、判断「UDP 被封」、决定退避与是否换入口，不必再解析错误文本：
 //!
-//! - 建连成功：[`ConnectReport`]（胜出协议、握手耗时、CONNECT_ACK 带回的 [`ConnectAckInfo`]、
+//! - 建连成功：[`ConnectReport`]（胜出协议、握手耗时、CONNECT_ACK 带回的 [`ConnectAckMetadata`]、
 //!   胜出前失败的协议）；
 //! - 建连失败：[`ConnectFailure`]，每个尝试过的协议一条 [`AttemptReport`]，失败类别见
 //!   [`AttemptFailure`]；
@@ -13,7 +13,9 @@ use crate::error::{ErrorCode, TransportError};
 use std::fmt;
 use std::time::Duration;
 
-pub use crate::link::{CloseKind, ConnectAckInfo, ServerClose, ServerRejection};
+pub use crate::link::{
+    CloseKind, ConnectAckInfo, ConnectAckMetadata, ServerClose, ServerRejection,
+};
 
 /// 一个协议的一次尝试为什么失败。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -166,7 +168,7 @@ pub struct ConnectReport {
     /// 整个竞速从开始到胜出的耗时
     pub elapsed: Duration,
     /// CONNECT_ACK 带回的接入信息
-    pub ack: ConnectAckInfo,
+    pub ack: ConnectAckMetadata,
     /// 胜出前已经失败的协议，按失败先后排列
     pub failed: Vec<AttemptReport>,
     /// 胜出时还没有结果、被取消的协议（不算失败，不该记熔断）

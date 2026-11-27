@@ -3,7 +3,7 @@
 //! 使用 length-prefixed 原始 TCP 传输 Flare Frame（与 QUIC bi-stream 同帧格式）。
 
 use crate::client::config::ClientConfig;
-use crate::client::transports::lifecycle::{ClientConnectionHelper, ClientMessageObserver};
+use crate::client::transports::lifecycle::{ClientConnectionLifecycle, ClientMessageObserver};
 use crate::client::transports::{Client, ClientCore};
 use crate::error::{Result, TransportError};
 use crate::generate_id;
@@ -125,7 +125,7 @@ impl TCPClient {
     ) -> Result<()> {
         let core_arc = Arc::new(self.core.clone());
         let message_observer = Arc::new(ClientMessageObserver::new(core_arc));
-        ClientConnectionHelper::setup_connection_and_send_connect(
+        ClientConnectionLifecycle::setup_connection_and_send_connect(
             Arc::clone(&connection),
             &mut self.core,
             message_observer,
@@ -136,7 +136,7 @@ impl TCPClient {
     }
 
     async fn send_frame_internal(&self, frame: &Frame) -> Result<()> {
-        ClientConnectionHelper::send_frame_internal(&self.core, self.connection.as_ref(), frame)
+        ClientConnectionLifecycle::send_frame_internal(&self.core, self.connection.as_ref(), frame)
             .await
     }
 
@@ -176,7 +176,7 @@ impl Client for TCPClient {
 
     async fn disconnect(&mut self) -> Result<()> {
         self.connection_prepared = false;
-        ClientConnectionHelper::disconnect_internal(self.connection.take(), &mut self.core).await
+        ClientConnectionLifecycle::disconnect_internal(self.connection.take(), &mut self.core).await
     }
 
     async fn send_frame(&mut self, frame: &Frame) -> Result<()> {

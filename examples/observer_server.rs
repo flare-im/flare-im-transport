@@ -5,7 +5,7 @@
 //!
 //! 功能特性：
 //! - 多协议支持：同时监听 WebSocket 和 QUIC 协议
-//! - 共享连接管理：使用 ConnectionManager 统一管理所有连接
+//! - 共享连接管理：使用 ConnectionRegistry 统一管理所有连接
 //! - 设备管理：支持设备冲突处理策略
 //! - 心跳检测：自动检测并清理超时连接
 //! - 消息广播：支持单播、组播和广播
@@ -13,7 +13,7 @@
 //! 此示例展示了如何：
 //! 1. 实现 ServerEventHandler trait 来处理消息和连接事件
 //! 2. 使用 ObserverServerBuilder 创建服务器（支持多协议）
-//! 3. 使用共享的 ConnectionManager 管理连接状态
+//! 3. 使用共享的 ConnectionRegistry 管理连接状态
 //! 4. 完整的聊天室功能实现
 
 use async_trait::async_trait;
@@ -24,7 +24,7 @@ use flare_im_transport::protocol::{
     generate_message_id,
 };
 use flare_im_transport::server::ObserverServerBuilder;
-use flare_im_transport::server::connection::{ConnectionManager, ConnectionManagerTrait};
+use flare_im_transport::server::connection::{ConnectionRegistry, ConnectionRegistryPort};
 use flare_im_transport::server::events::handler::ServerEventHandler;
 use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
 use std::collections::HashMap;
@@ -37,7 +37,7 @@ struct ChatRoomHandler {
     usernames: Arc<Mutex<HashMap<String, String>>>, // connection_id -> username
     server_handle: Arc<Mutex<Option<Arc<dyn ServerHandle>>>>,
     #[allow(dead_code)]
-    connection_manager: Arc<Mutex<Option<Arc<dyn ConnectionManagerTrait>>>>,
+    connection_manager: Arc<Mutex<Option<Arc<dyn ConnectionRegistryPort>>>>,
 }
 
 impl ChatRoomHandler {
@@ -54,7 +54,7 @@ impl ChatRoomHandler {
     }
 
     #[allow(dead_code)]
-    async fn set_connection_manager(&self, manager: Arc<dyn ConnectionManagerTrait>) {
+    async fn set_connection_manager(&self, manager: Arc<dyn ConnectionRegistryPort>) {
         *self.connection_manager.lock().await = Some(manager);
     }
 
@@ -182,8 +182,8 @@ async fn main() -> Result<()> {
     info!("=== 观察者模式聊天室服务端示例 ===");
     info!("使用 ObserverServerBuilder 构建，支持多协议和共享连接管理");
 
-    // 创建一个共享的 ConnectionManager
-    let connection_manager = Arc::new(ConnectionManager::new());
+    // 创建一个共享的 ConnectionRegistry
+    let connection_manager = Arc::new(ConnectionRegistry::new());
 
     // 创建 handler
     let handler = Arc::new(ChatRoomHandler::new());

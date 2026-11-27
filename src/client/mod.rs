@@ -42,11 +42,11 @@ pub mod wasm_tokio;
 
 pub use builder::{ClientBuilder, FlareClient, FlareClientBuilder, MessageListener, SimpleClient};
 pub use config::ClientConfig;
-pub use connection::{ConnectionState, ConnectionStateManager};
+pub use connection::{ConnectionState, ConnectionStateTracker};
 pub use events::{ClientEventHandler, DefaultClientMessageObserver};
-pub use heartbeat::HeartbeatManager;
+pub use heartbeat::HeartbeatMonitor;
 pub use link::{
-    AttemptFailure, AttemptReport, CancelledAttempt, CloseKind, ConnectAckInfo, ConnectFailure,
+    AttemptFailure, AttemptReport, CancelledAttempt, CloseKind, ConnectAckMetadata, ConnectFailure,
     ConnectReport, DisconnectReason, ServerClose, ServerRejection,
 };
 pub use race::{DEFAULT_CONNECT_TIMEOUT, DEFAULT_RACE_STAGGER};
@@ -75,3 +75,7 @@ pub use transports::TCPClient;
 
 pub use crate::config_types::TransportProtocol;
 pub use crate::error::Result;
+
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
+pub use connection::ConnectionStateTracker as ConnectionStateManager;
+pub use heartbeat::HeartbeatMonitor as HeartbeatManager;

@@ -1,6 +1,6 @@
 use super::*;
 
-impl ConnectionManager {
+impl ConnectionRegistry {
     /// 创建新的连接管理器
     pub fn new() -> Self {
         Self::with_send_timeout(DEFAULT_SEND_TIMEOUT)
@@ -58,7 +58,7 @@ impl ConnectionManager {
         &self,
         connection_id: &str,
         connection: ConnectionHandle,
-        info: ConnectionInfo,
+        info: ConnectionRecord,
     ) -> ConnectionEntry {
         let writer = ConnectionWriteQueue::new(
             connection_id.to_string(),
@@ -257,7 +257,7 @@ impl ConnectionManager {
             )));
         }
 
-        let mut info = ConnectionInfo::new(connection_id.clone(), requires_auth);
+        let mut info = ConnectionRecord::new(connection_id.clone(), requires_auth);
         info.user_id = user_id;
         let owner = info.owner();
 
@@ -315,7 +315,7 @@ impl ConnectionManager {
     pub fn get_connection(
         &self,
         connection_id: &str,
-    ) -> Option<(ConnectionHandle, ConnectionInfo)> {
+    ) -> Option<(ConnectionHandle, ConnectionRecord)> {
         let shard = self.connection_shard(connection_id).read().ok()?;
         let (conn, _, info) = shard.get(connection_id)?;
         let conn_clone = Arc::clone(conn);

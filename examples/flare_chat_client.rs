@@ -51,7 +51,7 @@
 use async_trait::async_trait;
 use flare_im_transport::client::*;
 use flare_im_transport::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
 use flare_im_transport::encryption::{Aes256GcmEncryptor, EncryptionUtil};
 use flare_im_transport::error::Result;
 use flare_im_transport::message::{
@@ -185,7 +185,7 @@ async fn main() -> Result<()> {
         .map(|p| DevicePlatform::from_str(&p))
         .unwrap_or(DevicePlatform::PC); // 默认使用 PC
 
-    let device_info = DeviceInfo::new(
+    let device_info = DeviceDescriptor::new(
         format!("client-device-{}-{}", platform.as_str(), std::process::id()), // 使用平台+进程ID作为设备ID
         platform.clone(),                                                      // 平台类型
     )

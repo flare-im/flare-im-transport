@@ -7,7 +7,7 @@ use crate::cert::create_client_config_with_tls;
 use crate::client::config::ClientConfig;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::client::link::AttemptFailure;
-use crate::client::transports::lifecycle::{ClientConnectionHelper, ClientMessageObserver};
+use crate::client::transports::lifecycle::{ClientConnectionLifecycle, ClientMessageObserver};
 use crate::client::transports::{Client, ClientCore};
 use crate::error::{Result, TransportError};
 use crate::generate_id;
@@ -241,7 +241,7 @@ impl WebSocketClient {
         let message_observer = Arc::new(ClientMessageObserver::new(core_arc));
 
         // 设置连接并发送 CONNECT 消息
-        ClientConnectionHelper::setup_connection_and_send_connect(
+        ClientConnectionLifecycle::setup_connection_and_send_connect(
             Arc::clone(&connection),
             &mut self.core,
             message_observer,
@@ -254,7 +254,7 @@ impl WebSocketClient {
 
     /// 发送 Frame（内部实现）
     async fn send_frame_internal(&self, frame: &Frame) -> Result<()> {
-        ClientConnectionHelper::send_frame_internal(&self.core, self.connection.as_ref(), frame)
+        ClientConnectionLifecycle::send_frame_internal(&self.core, self.connection.as_ref(), frame)
             .await
     }
 
@@ -513,7 +513,7 @@ impl Client for WebSocketClient {
 
     async fn disconnect(&mut self) -> Result<()> {
         self.connection_prepared = false;
-        ClientConnectionHelper::disconnect_internal(self.connection.take(), &mut self.core).await
+        ClientConnectionLifecycle::disconnect_internal(self.connection.take(), &mut self.core).await
     }
 
     async fn send_frame(&mut self, frame: &Frame) -> Result<()> {

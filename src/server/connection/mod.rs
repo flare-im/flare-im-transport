@@ -12,5 +12,11 @@ pub mod r#trait;
 
 // 重新导出常用类型
 pub use device_handler::{DeviceConflictResult, handle_device_conflict};
-pub use manager::{ConnectionInfo, ConnectionManager};
-pub use r#trait::{ConnectionInfo as TraitConnectionInfo, ConnectionManagerTrait, ConnectionStats};
+pub use manager::{ConnectionRecord, ConnectionRegistry};
+pub use r#trait::{ConnectionEntry, ConnectionRegistryPort, ConnectionStats};
+
+// shortcut: old names kept while dependents move over; removed in 3.0.0.
+pub use manager::{ConnectionRecord as ConnectionInfo, ConnectionRegistry as ConnectionManager};
+pub use r#trait::{
+    ConnectionEntry as TraitConnectionInfo, ConnectionRegistryPort as ConnectionManagerTrait,
+};

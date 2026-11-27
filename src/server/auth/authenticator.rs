@@ -2,7 +2,7 @@
 //!
 //! 定义认证接口，允许用户实现自定义的 token 验证逻辑
 
-use crate::device::DeviceInfo;
+use crate::device::DeviceDescriptor;
 use crate::error::Result;
 use async_trait::async_trait;
 
@@ -172,13 +172,13 @@ pub trait Authenticator: Send + Sync {
         &self,
         token: &str,
         connection_id: &str,
-        device_info: Option<&DeviceInfo>,
+        device_info: Option<&DeviceDescriptor>,
         metadata: Option<&std::collections::HashMap<String, Vec<u8>>>,
     ) -> Result<AuthResult>;
 
     /// 检查连接是否已验证（可选，用于验证状态管理）
     ///
-    /// 默认实现返回 true（假设验证通过后连接状态由 ConnectionManager 管理）
+    /// 默认实现返回 true（假设验证通过后连接状态由 ConnectionRegistry 管理）
     /// 如果需要自定义验证状态管理（如 Redis、数据库），可以覆盖此方法
     async fn is_authenticated(&self, connection_id: &str) -> Result<bool> {
         let _ = connection_id;

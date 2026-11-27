@@ -3,12 +3,12 @@
 //! 提供统一的连接状态管理、心跳管理、消息路由等功能，简化客户端实现
 
 use crate::client::config::ClientConfig;
-use crate::client::connection::ConnectionStateManager;
-use crate::client::heartbeat::HeartbeatManager;
+use crate::client::connection::ConnectionStateTracker;
+use crate::client::heartbeat::HeartbeatMonitor;
 use crate::client::link::{DisconnectReason, DisconnectReasonCell};
 use crate::client::router::MessageRouter;
 use crate::error::{Result, TransportError};
-use crate::link::{ConnectAckInfo, ServerClose, ServerRejection};
+use crate::link::{ConnectAckMetadata, ServerClose, ServerRejection};
 use crate::protocol::Frame;
 use crate::protocol::flare::core::commands::command::Type;
 use crate::protocol::flare::core::commands::notification_command::Type as NotificationCommandType;
@@ -98,11 +98,11 @@ async fn wait_for_negotiation_notify(
 /// 统一管理连接状态、心跳、消息路由，简化客户端实现
 pub struct ClientCore {
     /// 连接状态管理器
-    pub state_manager: Arc<ConnectionStateManager>,
+    pub state_manager: Arc<ConnectionStateTracker>,
     /// 消息解析器（使用 Arc<Mutex<>> 以支持协商后更新）
     pub parser: Arc<tokio::sync::Mutex<MessageParser>>,
     /// 心跳管理器（共享，clone 与 observer 路径均可启动/停止）
-    heartbeat_manager: Arc<StdMutex<Option<Arc<tokio::sync::Mutex<HeartbeatManager>>>>>,
+    heartbeat_manager: Arc<StdMutex<Option<Arc<tokio::sync::Mutex<HeartbeatMonitor>>>>>,
     /// 运行期心跳策略，供前后台/NAT 探测动态更新。
     heartbeat_config: Arc<StdRwLock<HeartbeatConfig>>,
     /// 前台/网络恢复时唤醒心跳循环做一次即时验活（不等一个完整周期），
@@ -133,7 +133,7 @@ pub struct ClientCore {
     /// 我方已请求断开（disconnect_internal 中置位）：若随后读循环仍收到 KICK，不向观察者通知「被踢」，避免重复登录/协议竞速时误报
     disconnect_requested: Arc<AtomicBool>,
     /// CONNECT_ACK 带回的接入信息；新连接建立时清除。
-    connect_ack: Arc<StdMutex<Option<ConnectAckInfo>>>,
+    connect_ack: Arc<StdMutex<Option<ConnectAckMetadata>>>,
     /// 服务端拒绝 CONNECT 的类型化原因（带过载等待、最低构建号等字段）；新连接建立时清除。
     rejection: Arc<StdMutex<Option<ServerRejection>>>,
     /// 协商完成后收到的计划性 CLOSE（排空、停机、再均衡）：随后的断开以它作为原因上报。
@@ -253,7 +253,7 @@ impl ClientCore {
         let message_router = config.enable_router.then(MessageRouter::new);
 
         Self {
-            state_manager: Arc::new(ConnectionStateManager::new()),
+            state_manager: Arc::new(ConnectionStateTracker::new()),
             parser: Arc::new(tokio::sync::Mutex::new(parser)),
             heartbeat_manager: Arc::new(StdMutex::new(None)),
             heartbeat_config: Arc::new(StdRwLock::new(config.heartbeat.clone())),
@@ -328,7 +328,7 @@ impl ClientCore {
     }
 
     /// CONNECT_ACK 带回的接入信息（协商完成之前为 `None`）。
-    pub fn connect_ack_info(&self) -> Option<ConnectAckInfo> {
+    pub fn connect_ack_info(&self) -> Option<ConnectAckMetadata> {
         self.connect_ack.lock().ok().and_then(|info| info.clone())
     }
 
@@ -613,7 +613,7 @@ impl ClientCore {
         };
 
         let mut heartbeat =
-            HeartbeatManager::with_shared_config(Arc::clone(&self.heartbeat_config));
+            HeartbeatMonitor::with_shared_config(Arc::clone(&self.heartbeat_config));
         let parser_ref = Arc::clone(&self.parser);
         heartbeat.start(
             connection,
@@ -637,7 +637,7 @@ impl ClientCore {
     }
 
     /// 异步停止心跳（内部辅助函数）
-    fn stop_heartbeat_async(heartbeat: Arc<tokio::sync::Mutex<HeartbeatManager>>) {
+    fn stop_heartbeat_async(heartbeat: Arc<tokio::sync::Mutex<HeartbeatMonitor>>) {
         stop_heartbeat_on(heartbeat);
     }
 
@@ -955,7 +955,7 @@ impl ClientCore {
                     frame.command.as_ref().and_then(|cmd| cmd.r#type.as_ref())
                     && let Ok(mut info) = self.connect_ack.lock()
                 {
-                    *info = Some(ConnectAckInfo::from_metadata(&sys_cmd.metadata));
+                    *info = Some(ConnectAckMetadata::from_metadata(&sys_cmd.metadata));
                 }
                 // 先挂上上层观察者，再标记协商完成（唤醒竞速）：竞速返回时上层已经在了，
                 // 这帧 CONNECT_ACK 与紧随其后的帧都能到上层。
@@ -1939,7 +1939,7 @@ mod client_core_tests {
     /// `Connected` 与这帧 CONNECT_ACK，读得到断开原因的槽。收回发生在挂上之后时报告「已挂上」。
     #[tokio::test]
     async fn the_connect_ack_adopts_the_pending_binding() {
-        use crate::link::ConnectAckInfo;
+        use crate::link::ConnectAckMetadata;
         #[derive(Default)]
         struct Seen(std::sync::Mutex<Vec<&'static str>>);
         impl crate::transport::events::ConnectionObserver for Seen {
@@ -1963,7 +1963,7 @@ mod client_core_tests {
             reason_slot: Some(Arc::clone(&slot)),
         });
 
-        let info = ConnectAckInfo {
+        let info = ConnectAckMetadata {
             server_time_ms: Some(1_762_000_000_000),
             access_serial: Some(0),
             heartbeat_interval_hint_sec: Some(30),
@@ -2055,10 +2055,10 @@ mod client_core_tests {
 /// ② 多线程 runtime 上不 panic，但每收一个 PONG 就要把本 worker 的任务队列交接给
 ///    另一个线程，只为了写一个时间戳。
 ///
-/// 而 `HeartbeatManager::record_pong` 只要 `&self`，内部已经是 `std::sync::Mutex`
+/// 而 `HeartbeatMonitor::record_pong` 只要 `&self`，内部已经是 `std::sync::Mutex`
 /// 自带互斥 —— 那把外层 async 锁只是取引用的手段。所以常态走 `try_lock` 内联完成，
 /// 只有真撞上锁时才丢给后台任务（顺序无所谓：记的是"最近一次 PONG 的时刻"）。
-fn record_pong_on(heartbeat: Arc<tokio::sync::Mutex<HeartbeatManager>>) {
+fn record_pong_on(heartbeat: Arc<tokio::sync::Mutex<HeartbeatMonitor>>) {
     if let Ok(hb_guard) = heartbeat.try_lock() {
         hb_guard.record_pong();
         return;
@@ -2072,7 +2072,7 @@ fn record_pong_on(heartbeat: Arc<tokio::sync::Mutex<HeartbeatManager>>) {
 /// 停止心跳，同上：常态同步完成，撞锁才异步。
 ///
 /// 停止只是把 stop_tx 发一次信号，重复/延后执行都是幂等的。
-fn stop_heartbeat_on(heartbeat: Arc<tokio::sync::Mutex<HeartbeatManager>>) {
+fn stop_heartbeat_on(heartbeat: Arc<tokio::sync::Mutex<HeartbeatMonitor>>) {
     if let Ok(mut hb_guard) = heartbeat.try_lock() {
         hb_guard.stop();
         return;
@@ -2088,8 +2088,8 @@ mod heartbeat_bridge_tests {
     use super::*;
     use std::time::Duration;
 
-    fn manager() -> Arc<tokio::sync::Mutex<HeartbeatManager>> {
-        Arc::new(tokio::sync::Mutex::new(HeartbeatManager::new(
+    fn manager() -> Arc<tokio::sync::Mutex<HeartbeatMonitor>> {
+        Arc::new(tokio::sync::Mutex::new(HeartbeatMonitor::new(
             Duration::from_secs(30),
             Duration::from_secs(90),
         )))

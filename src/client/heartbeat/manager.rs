@@ -16,7 +16,7 @@ pub const HEARTBEAT_TIMEOUT_REASON: &str = "heartbeat timeout: no PONG";
 pub const HEARTBEAT_SEND_FAILED_REASON: &str = "heartbeat send failed";
 
 /// 心跳管理器
-pub struct HeartbeatManager {
+pub struct HeartbeatMonitor {
     config: Arc<RwLock<HeartbeatConfig>>,
     last_ping: Arc<std::sync::Mutex<Option<MonotonicInstant>>>,
     // 使用 std::sync::Mutex，因为 record_pong 可能从同步上下文调用
@@ -33,7 +33,7 @@ fn read_config(config: &Arc<RwLock<HeartbeatConfig>>) -> HeartbeatConfig {
         .unwrap_or_else(|_| HeartbeatConfig::default())
 }
 
-impl HeartbeatManager {
+impl HeartbeatMonitor {
     /// 创建新的心跳管理器
     ///
     /// # 参数
@@ -130,7 +130,7 @@ impl HeartbeatManager {
                                 ping_age = ?ping_age(&last_ping),
                                 pong_age = ?pong_age(&last_pong),
                                 timeout = ?read_config(&config).timeout,
-                                "[HeartbeatManager] 心跳超时未收到 PONG，主动断开以触发重连"
+                                "[HeartbeatMonitor] 心跳超时未收到 PONG，主动断开以触发重连"
                             );
                             let mut conn = connection.lock().await;
                             let _ = conn.close_with_reason(HEARTBEAT_TIMEOUT_REASON).await;
@@ -148,7 +148,7 @@ impl HeartbeatManager {
                             match parser_guard.serialize(&ping_frame) {
                                 Ok(d) => d,
                                 Err(e) => {
-                                    tracing::error!("[HeartbeatManager] 序列化心跳消息失败: {}", e);
+                                    tracing::error!("[HeartbeatMonitor] 序列化心跳消息失败: {}", e);
                                     continue;
                                 }
                             }
@@ -163,7 +163,7 @@ impl HeartbeatManager {
                         };
 
                         if let Err(error) = send_result {
-                            tracing::warn!("[HeartbeatManager] 发送心跳失败: {}", error);
+                            tracing::warn!("[HeartbeatMonitor] 发送心跳失败: {}", error);
                             let mut conn = connection.lock().await;
                             let _ = conn.close_with_reason(HEARTBEAT_SEND_FAILED_REASON).await;
                             break;
@@ -184,7 +184,7 @@ impl HeartbeatManager {
                                 reason = "probe_unanswered_ping",
                                 ping_age = ?ping_age(&last_ping),
                                 pong_age = ?pong_age(&last_pong),
-                                "[HeartbeatManager] 前台验活：已有超时未答的 ping，主动断开以触发重连"
+                                "[HeartbeatMonitor] 前台验活：已有超时未答的 ping，主动断开以触发重连"
                             );
                             let mut conn = connection.lock().await;
                             let _ = conn.close_with_reason(HEARTBEAT_TIMEOUT_REASON).await;
@@ -200,7 +200,7 @@ impl HeartbeatManager {
                             match parser_guard.serialize(&ping_frame) {
                                 Ok(d) => Some(d),
                                 Err(e) => {
-                                    tracing::error!("[HeartbeatManager] 序列化探测心跳失败: {}", e);
+                                    tracing::error!("[HeartbeatMonitor] 序列化探测心跳失败: {}", e);
                                     None
                                 }
                             }
@@ -216,7 +216,7 @@ impl HeartbeatManager {
                                 conn.send(&data).await
                             };
                             if let Err(error) = send_result {
-                                tracing::warn!("[HeartbeatManager] 探测心跳发送失败: {}", error);
+                                tracing::warn!("[HeartbeatMonitor] 探测心跳发送失败: {}", error);
                                 let mut conn = connection.lock().await;
                                 let _ = conn.close_with_reason(HEARTBEAT_SEND_FAILED_REASON).await;
                                 break;
@@ -227,7 +227,7 @@ impl HeartbeatManager {
                             sleep(probe_window).await;
                             if !pong_covers_ping(&last_pong, ping_at) {
                                 tracing::warn!(
-                                    "[HeartbeatManager] 前台验活未收到 PONG，判定半开死连，主动断开以触发重连"
+                                    "[HeartbeatMonitor] 前台验活未收到 PONG，判定半开死连，主动断开以触发重连"
                                 );
                                 let mut conn = connection.lock().await;
                                 let _ = conn.close_with_reason(HEARTBEAT_TIMEOUT_REASON).await;
@@ -428,7 +428,7 @@ mod tests {
         let parser = Arc::new(tokio::sync::Mutex::new(MessageParser::json()));
 
         let mut heartbeat =
-            HeartbeatManager::new(Duration::from_millis(10), Duration::from_secs(5));
+            HeartbeatMonitor::new(Duration::from_millis(10), Duration::from_secs(5));
         heartbeat.start(connection, parser, Arc::new(Notify::new()));
 
         let deadline = monotonic_now() + Duration::from_millis(100);
@@ -466,7 +466,7 @@ mod tests {
         let parser = Arc::new(tokio::sync::Mutex::new(MessageParser::json()));
 
         let mut heartbeat =
-            HeartbeatManager::new(Duration::from_millis(5), Duration::from_millis(15));
+            HeartbeatMonitor::new(Duration::from_millis(5), Duration::from_millis(15));
         heartbeat.start(connection, parser, Arc::new(Notify::new()));
 
         let deadline = monotonic_now() + Duration::from_millis(200);
@@ -487,7 +487,7 @@ mod tests {
 
     #[test]
     fn heartbeat_manager_reads_shared_runtime_policy_updates() {
-        let heartbeat = HeartbeatManager::with_config(
+        let heartbeat = HeartbeatMonitor::with_config(
             HeartbeatConfig::default().with_foreground_interval(Duration::from_secs(30)),
         );
 
@@ -518,7 +518,7 @@ mod tests {
 
         // 心跳间隔很大（不靠周期心跳），验活窗口很小（timeout=30ms → probe_window=30ms）。
         let mut heartbeat =
-            HeartbeatManager::new(Duration::from_secs(3600), Duration::from_millis(30));
+            HeartbeatMonitor::new(Duration::from_secs(3600), Duration::from_millis(30));
         let probe_wake = Arc::new(Notify::new());
         heartbeat.start(connection, parser, Arc::clone(&probe_wake));
 
@@ -562,7 +562,7 @@ mod tests {
 
         // 验活窗口 500ms，留足时间在窗口内补记一枚 PONG。
         let mut heartbeat =
-            HeartbeatManager::new(Duration::from_secs(3600), Duration::from_millis(500));
+            HeartbeatMonitor::new(Duration::from_secs(3600), Duration::from_millis(500));
         let probe_wake = Arc::new(Notify::new());
         heartbeat.start(connection, parser, Arc::clone(&probe_wake));
 
@@ -599,7 +599,7 @@ mod tests {
             .with_timeout(Duration::from_secs(90))
             .with_probe_timeout(Duration::from_millis(40));
         assert_eq!(config.effective_probe_timeout(), Duration::from_millis(40));
-        let mut heartbeat = HeartbeatManager::with_config(config);
+        let mut heartbeat = HeartbeatMonitor::with_config(config);
         let probe_wake = Arc::new(Notify::new());
         heartbeat.start(connection, parser, Arc::clone(&probe_wake));
 
