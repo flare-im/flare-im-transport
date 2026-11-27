@@ -1,6 +1,6 @@
 //! 设备冲突踢线：被同平台新设备顶下的一端可靠地收到带原因的断开，会话就此结束、不再自动重连。
 //!
-//! 本机回环起一个真实的 flare-core WebSocket 服务端（平台互斥的设备管理器），客户端走
+//! 本机回环起一个真实的 flare-im-transport WebSocket 服务端（平台互斥的设备管理器），客户端走
 //! `FlareClientBuilder` + 单协议 WebSocket，保留默认的发送前重连。复现的是 W8-S1 F1：
 //! 服务端发完 KICKED 紧接着关连接，同一次踢线随帧到达顺序有两种结果——KICKED 先被处理时客户端以
 //! `Closed by client` 关闭、观察者收不到被踢；关连接先被处理时观察者只看到对端关闭，随后下一次
@@ -16,16 +16,18 @@
 ))]
 
 use async_trait::async_trait;
-use flare_core::client::builder::flare::{FlareClient, FlareClientBuilder, MessageListener};
-use flare_core::client::link::DisconnectReason;
-use flare_core::common::config_types::TransportProtocol;
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::error::{ErrorCode, Result};
-use flare_core::common::kick::DEVICE_CONFLICT_REASON;
-use flare_core::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_core::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_core::common::protocol::{Frame, Reliability, frame_with_system_command, ping};
-use flare_core::server::{
+use flare_im_transport::client::builder::flare::{
+    FlareClient, FlareClientBuilder, MessageListener,
+};
+use flare_im_transport::client::link::DisconnectReason;
+use flare_im_transport::common::config_types::TransportProtocol;
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::error::{ErrorCode, Result};
+use flare_im_transport::common::kick::DEVICE_CONFLICT_REASON;
+use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::common::protocol::{Frame, Reliability, frame_with_system_command, ping};
+use flare_im_transport::server::{
     DeviceConflictStrategyBuilder, DeviceManager, FlareServer, FlareServerBuilder,
     ServerEventHandler,
 };
@@ -45,7 +47,7 @@ impl ServerEventHandler for ServerDisconnects {
     }
 }
 
-/// `RUST_LOG=flare_core=debug` 时打印客户端与服务端日志，便于定位。
+/// `RUST_LOG=flare_im_transport=debug` 时打印客户端与服务端日志，便于定位。
 fn init_tracing() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())

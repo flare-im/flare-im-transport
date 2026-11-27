@@ -12,16 +12,18 @@
 //! RUST_LOG=info cargo run --example tcp_client --features tcp
 //! ```
 
-use flare_core::client::HybridClient;
-use flare_core::client::{Client, ClientConfig};
-use flare_core::common::MessageParser;
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
-use flare_core::common::protocol::flare::core::commands::command::Type;
-use flare_core::common::protocol::{
+use flare_im_transport::client::HybridClient;
+use flare_im_transport::client::{Client, ClientConfig};
+use flare_im_transport::common::MessageParser;
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::encryption::{
+    Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil,
+};
+use flare_im_transport::common::protocol::flare::core::commands::command::Type;
+use flare_im_transport::common::protocol::{
     Reliability, SerializationFormat, frame_with_message_command, generate_message_id, send_message,
 };
-use flare_core::transport::events::{ConnectionEvent, ConnectionObserver};
+use flare_im_transport::transport::events::{ConnectionEvent, ConnectionObserver};
 use std::io::{self, Write};
 use std::sync::Arc;
 use std::time::{Duration, Instant};

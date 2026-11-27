@@ -1,6 +1,6 @@
 //! QUIC 客户端被服务端踢下线之后的行为，以及 CONNECT 被拒时客户端拿到的错误。
 //!
-//! 本机回环起一个真实的 flare-core QUIC 服务端（平台互斥的设备管理器），客户端走
+//! 本机回环起一个真实的 flare-im-transport QUIC 服务端（平台互斥的设备管理器），客户端走
 //! `FlareClientBuilder` + 单协议 QUIC，与 SDK 在 `race_order=[QUIC]` 下的建连路径相同。
 //!
 //! 客户端不自己重连：被踢、被服务端关连接之后，发送直接报未连接，重连由上层新建客户端完成——
@@ -15,19 +15,21 @@
 ))]
 
 use async_trait::async_trait;
-use flare_core::client::builder::flare::{FlareClient, FlareClientBuilder, MessageListener};
-use flare_core::client::link::DisconnectReason;
-use flare_core::common::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::config_types::{TlsConfig, TransportProtocol};
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::error::{ErrorCode, Result};
-use flare_core::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_core::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_core::common::protocol::{
+use flare_im_transport::client::builder::flare::{
+    FlareClient, FlareClientBuilder, MessageListener,
+};
+use flare_im_transport::client::link::DisconnectReason;
+use flare_im_transport::common::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::config_types::{TlsConfig, TransportProtocol};
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::error::{ErrorCode, Result};
+use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::common::protocol::{
     Frame, Reliability, SerializationFormat, frame_with_system_command, kicked, ping,
 };
-use flare_core::server::{
+use flare_im_transport::server::{
     AuthResult, Authenticator, DeviceConflictStrategyBuilder, DeviceManager, FlareServer,
     FlareServerBuilder, ServerEventHandler,
 };
@@ -80,7 +82,7 @@ impl Authenticator for RejectAll {
     }
 }
 
-/// `RUST_LOG=flare_core=debug` 时打印客户端与服务端日志，便于定位。
+/// `RUST_LOG=flare_im_transport=debug` 时打印客户端与服务端日志，便于定位。
 fn init_tracing() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -208,7 +210,7 @@ fn ping_frame() -> Frame {
 /// 旧流的约束由下一条用例（非终止原因的踢线）继续守。
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn device_conflict_kick_ends_the_quic_session() {
-    use flare_core::common::kick::DEVICE_CONFLICT_REASON;
+    use flare_im_transport::common::kick::DEVICE_CONFLICT_REASON;
 
     let (server, port) = start_server(None).await;
 
@@ -393,7 +395,7 @@ async fn rejected_connect_surfaces_the_typed_reason() {
         };
         let rejection = failure.rejection().expect("a typed rejection").clone();
         assert_eq!(rejection.code, expected_code, "{failure}");
-        let error = flare_core::common::error::TransportError::from(failure);
+        let error = flare_im_transport::common::error::TransportError::from(failure);
         assert_eq!(error.code(), Some(expected_code), "{error}");
         assert!(error.to_string().contains(expected_text), "{error}");
         assert_eq!(expected_code.is_retryable(), retryable, "{error}");
@@ -445,7 +447,9 @@ impl MessageListener for CloseRecorder {
 /// 等满宽限期。
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn server_stop_tells_quic_clients_why() {
-    use flare_core::common::shutdown::{SERVER_SHUTDOWN_CLOSE_GRACE, is_server_shutdown_reason};
+    use flare_im_transport::common::shutdown::{
+        SERVER_SHUTDOWN_CLOSE_GRACE, is_server_shutdown_reason,
+    };
 
     let (server, port) = start_server(None).await;
     let recorder = Arc::new(CloseRecorder::default());
@@ -507,8 +511,8 @@ async fn server_stop_tells_quic_clients_why() {
     assert_eq!(
         close.retry_window(),
         Some((
-            flare_core::common::shutdown::SERVER_SHUTDOWN_RECONNECT_MIN,
-            flare_core::common::shutdown::SERVER_SHUTDOWN_RECONNECT_MAX
+            flare_im_transport::common::shutdown::SERVER_SHUTDOWN_RECONNECT_MIN,
+            flare_im_transport::common::shutdown::SERVER_SHUTDOWN_RECONNECT_MAX
         ))
     );
     assert!(!client.is_connected_async().await);

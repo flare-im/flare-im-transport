@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
-    <title>flare-core WASM WebSocket Client</title>
+    <title>flare-im-transport WASM WebSocket Client</title>
     <style>
       body {
         font-family: system-ui, sans-serif;
@@ -48,7 +48,7 @@
     </style>
   </head>
   <body>
-    <h1>flare-core WASM 客户端（FlareClientBuilder）</h1>
+    <h1>flare-im-transport WASM 客户端（FlareClientBuilder）</h1>
     <p>
       先在本机启动 <code>flare_chat_server</code>（必须，<code>simple_server</code>
       不支持 CONNECT 协商）：
@@ -165,7 +165,7 @@
       });
 
       try {
-        const mod = await import(`./pkg/flare_core_wasm_example.js?v=${Date.now()}`);
+        const mod = await import(`./pkg/flare_im_transport_wasm_example.js?v=${Date.now()}`);
         await mod.default();
         wasmApi = mod;
         logEl.textContent = "WASM 已就绪。点击「连接」开始。\n";

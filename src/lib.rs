@@ -1,6 +1,6 @@
 //! Production-oriented long-connection primitives for realtime Rust systems.
 //!
-//! `flare-core` provides the transport foundation used by Flare IM and other
+//! `flare-im-transport` provides the transport foundation used by Flare IM and other
 //! realtime applications. It focuses on connection-oriented infrastructure:
 //! WebSocket, QUIC, optional TCP, negotiation, heartbeat policy, reconnection,
 //! message parsing, compression, encryption, and extensible middleware.
@@ -55,10 +55,10 @@
 //!
 //! ```no_run
 //! use async_trait::async_trait;
-//! use flare_core::common::error::Result;
-//! use flare_core::common::protocol::{Frame, PayloadCommand};
-//! use flare_core::server::events::handler::ServerEventHandler;
-//! use flare_core::server::FlareServerBuilder;
+//! use flare_im_transport::common::error::Result;
+//! use flare_im_transport::common::protocol::{Frame, PayloadCommand};
+//! use flare_im_transport::server::events::handler::ServerEventHandler;
+//! use flare_im_transport::server::FlareServerBuilder;
 //! use std::sync::Arc;
 //!
 //! struct Handler;

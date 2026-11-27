@@ -1,7 +1,7 @@
 //! 交错竞速（QUIC 在前、WebSocket 在后）选出连接之后，这条连接上的事件原样交给上层，未选中的连接
 //! 不留下任何影响。
 //!
-//! 本机回环（只绑 127.0.0.1）起真实的 flare-core 服务端，客户端走 `FlareClientBuilder::build_with_race`，
+//! 本机回环（只绑 127.0.0.1）起真实的 flare-im-transport 服务端，客户端走 `FlareClientBuilder::build_with_race`，
 //! 与 IM SDK 在原生端、Tauri 上的默认建连路径相同（同时配了 ws_url 与 quic_url）。
 //!
 //! - QUIC 不可达、WebSocket 胜出：选中的 WebSocket 连接以协议错误终止（经 TCP 中继注入非法帧），
@@ -22,16 +22,18 @@
 ))]
 
 use async_trait::async_trait;
-use flare_core::client::builder::flare::{FlareClient, FlareClientBuilder, MessageListener};
-use flare_core::client::link::{AttemptFailure, DisconnectReason};
-use flare_core::common::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
-use flare_core::common::config_types::{TlsConfig, TransportProtocol};
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::error::Result;
-use flare_core::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_core::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_core::common::protocol::{Frame, Reliability, frame_with_system_command, ping};
-use flare_core::server::{FlareServer, FlareServerBuilder, ServerEventHandler};
+use flare_im_transport::client::builder::flare::{
+    FlareClient, FlareClientBuilder, MessageListener,
+};
+use flare_im_transport::client::link::{AttemptFailure, DisconnectReason};
+use flare_im_transport::common::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
+use flare_im_transport::common::config_types::{TlsConfig, TransportProtocol};
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::common::protocol::{Frame, Reliability, frame_with_system_command, ping};
+use flare_im_transport::server::{FlareServer, FlareServerBuilder, ServerEventHandler};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -45,7 +47,7 @@ struct NoopHandler;
 #[async_trait]
 impl ServerEventHandler for NoopHandler {}
 
-/// `RUST_LOG=flare_core=debug` 时打印客户端与服务端日志，便于定位。
+/// `RUST_LOG=flare_im_transport=debug` 时打印客户端与服务端日志，便于定位。
 fn init_tracing() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -359,7 +361,7 @@ async fn a_fast_first_choice_is_the_only_connection_and_is_not_revived() {
         .expect_err("the client does not reconnect on its own");
     assert_eq!(
         error.code(),
-        Some(flare_core::common::error::ErrorCode::NotConnected),
+        Some(flare_im_transport::common::error::ErrorCode::NotConnected),
         "{error}"
     );
     assert_eq!(recorder.acks(), 1);

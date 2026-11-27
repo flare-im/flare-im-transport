@@ -23,7 +23,7 @@ pub enum CompressionAlgorithm {
     ///
     /// # 示例
     /// ```rust,ignore
-    /// use flare_core::common::compression::{CompressionAlgorithm, CompressionUtil, Compressor};
+    /// use flare_im_transport::common::compression::{CompressionAlgorithm, CompressionUtil, Compressor};
     /// use std::sync::Arc;
     ///
     /// // 注册自定义压缩器
@@ -46,7 +46,7 @@ impl CompressionAlgorithm {
     ///
     /// # 示例
     /// ```rust
-    /// use flare_core::common::compression::CompressionAlgorithm;
+    /// use flare_im_transport::common::compression::CompressionAlgorithm;
     ///
     /// assert_eq!(CompressionAlgorithm::from_str("none"), Some(CompressionAlgorithm::None));
     /// assert_eq!(CompressionAlgorithm::from_str("gzip"), Some(CompressionAlgorithm::Gzip));
@@ -71,7 +71,7 @@ impl CompressionAlgorithm {
     ///
     /// # 示例
     /// ```rust
-    /// use flare_core::common::compression::CompressionAlgorithm;
+    /// use flare_im_transport::common::compression::CompressionAlgorithm;
     ///
     /// assert_eq!(CompressionAlgorithm::None.as_str(), "none");
     /// assert_eq!(CompressionAlgorithm::Gzip.as_str(), "gzip");

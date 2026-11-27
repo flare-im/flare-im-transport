@@ -29,19 +29,19 @@ Flare 模式提供完整功能，包含所有 `common` 和 `server` 模块的能
 
 ```rust
 use async_trait::async_trait;
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_core::common::device::{DeviceConflictStrategyBuilder, DeviceManager};
-use flare_core::common::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
-use flare_core::common::error::Result;
-use flare_core::common::protocol::{
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::common::device::{DeviceConflictStrategyBuilder, DeviceManager};
+use flare_im_transport::common::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::protocol::{
     Frame, PayloadCommand, Reliability, SerializationFormat,
     frame_with_payload_command, generate_message_id,
 };
-use flare_core::server::connection::{ConnectionManager, ConnectionManagerTrait};
-use flare_core::server::events::handler::ServerEventHandler;
-use flare_core::server::handle::{DefaultServerHandle, ServerHandle};
-use flare_core::server::FlareServerBuilder;
+use flare_im_transport::server::connection::{ConnectionManager, ConnectionManagerTrait};
+use flare_im_transport::server::events::handler::ServerEventHandler;
+use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
+use flare_im_transport::server::FlareServerBuilder;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -119,7 +119,7 @@ impl ServerEventHandler for ChatRoomHandler {
             connection_id.as_bytes().to_vec(),
         );
 
-        let broadcast_msg = flare_core::common::protocol::send_message(
+        let broadcast_msg = flare_im_transport::common::protocol::send_message(
             generate_message_id(),
             format!("[{}] {}", username, message_text).into_bytes(),
             Some(broadcast_metadata),

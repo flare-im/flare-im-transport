@@ -289,7 +289,7 @@ impl ConversationType {
 ///
 /// # 示例
 /// ```
-/// use flare_core::common::generate_single_chat_conversation_id;
+/// use flare_im_transport::common::generate_single_chat_conversation_id;
 ///
 /// let id1 = generate_single_chat_conversation_id("user1", "user2");
 /// let id2 = generate_single_chat_conversation_id("user2", "user1");

@@ -54,7 +54,7 @@ impl EncryptionRegistry {
     /// # 示例
     ///
     /// ```rust,ignore
-    /// use flare_core::common::encryption::{EncryptionRegistry, Encryptor};
+    /// use flare_im_transport::common::encryption::{EncryptionRegistry, Encryptor};
     /// use std::sync::Arc;
     ///
     /// struct MyEncryptor;
@@ -137,7 +137,7 @@ impl EncryptionUtil {
     /// # 示例
     ///
     /// ```rust,ignore
-    /// use flare_core::common::encryption::EncryptionUtil;
+    /// use flare_im_transport::common::encryption::EncryptionUtil;
     ///
     /// let encryptor = EncryptionUtil::find("none");
     /// if let Some(enc) = encryptor {
@@ -168,7 +168,7 @@ impl EncryptionUtil {
     /// # 示例
     ///
     /// ```rust,ignore
-    /// use flare_core::common::encryption::{EncryptionUtil, Encryptor};
+    /// use flare_im_transport::common::encryption::{EncryptionUtil, Encryptor};
     /// use std::sync::Arc;
     ///
     /// struct MyEncryptor;

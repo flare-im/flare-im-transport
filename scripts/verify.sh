@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# flare-core quality gate — run before release or large transport changes.
+# flare-im-transport quality gate — run before release or large transport changes.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,4 +41,4 @@ cargo build --examples
 echo "==> cargo check --benches (native)"
 cargo check --benches
 
-echo "✅ flare-core verify passed"
+echo "✅ flare-im-transport verify passed"

@@ -20,13 +20,13 @@
 ## 完整示例
 
 ```rust
-use flare_core::client::ClientBuilder;
-use flare_core::common::config_types::HeartbeatConfig;
-use flare_core::common::protocol::flare::core::commands::command::Type;
-use flare_core::common::protocol::{
+use flare_im_transport::client::ClientBuilder;
+use flare_im_transport::common::config_types::HeartbeatConfig;
+use flare_im_transport::common::protocol::flare::core::commands::command::Type;
+use flare_im_transport::common::protocol::{
     Reliability, frame_with_message_command, generate_message_id, send_message,
 };
-use flare_core::transport::events::ConnectionEvent;
+use flare_im_transport::transport::events::ConnectionEvent;
 use std::io::{self, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;

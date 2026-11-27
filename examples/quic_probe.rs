@@ -4,10 +4,10 @@
 //! UDP 不通（超时）、证书不被信任（invalid peer certificate）、服务端拒绝。
 //! 已启用鉴权的网关可通过 FLARE_QUIC_PROBE_TOKEN 和 FLARE_QUIC_PROBE_DEVICE_ID
 //! 提供测试账号的 IM 连接令牌及签发时使用的设备 ID。
-use flare_core::client::HybridClient;
-use flare_core::client::{Client, ClientConfig};
-use flare_core::common::config_types::TlsConfig;
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::client::HybridClient;
+use flare_im_transport::client::{Client, ClientConfig};
+use flare_im_transport::common::config_types::TlsConfig;
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
 use std::path::PathBuf;
 
 #[tokio::main]

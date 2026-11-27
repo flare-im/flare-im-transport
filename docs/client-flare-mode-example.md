@@ -26,18 +26,18 @@ Flare 模式提供完整功能，包含所有 `common` 和 `client` 模块的能
 
 ```rust
 use async_trait::async_trait;
-use flare_core::client::*;
-use flare_core::client::builder::flare::MessageListener;
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
-use flare_core::common::error::Result;
-use flare_core::common::message::{
+use flare_im_transport::client::*;
+use flare_im_transport::client::builder::flare::MessageListener;
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::message::{
     ArcMessageMiddleware, LogLevel, LoggingMiddleware, MetricsMiddleware,
 };
-use flare_core::common::protocol::flare::core::commands::command::Type;
-use flare_core::common::protocol::{
+use flare_im_transport::common::protocol::flare::core::commands::command::Type;
+use flare_im_transport::common::protocol::{
     Frame, Reliability, SerializationFormat, frame_with_message_command, generate_message_id,
     send_message,
 };

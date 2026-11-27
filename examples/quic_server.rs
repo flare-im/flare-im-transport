@@ -20,15 +20,15 @@
 //! 4. 完整的聊天室功能实现
 
 use async_trait::async_trait;
-use flare_core::common::config_types::TransportProtocol;
-use flare_core::common::error::Result;
-use flare_core::common::protocol::{
+use flare_im_transport::common::config_types::TransportProtocol;
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::protocol::{
     Frame, PayloadCommand, Reliability, frame_with_message_command, generate_message_id,
     send_message,
 };
-use flare_core::server::HybridServer;
-use flare_core::server::handle::{DefaultServerHandle, ServerHandle};
-use flare_core::server::{Server, ServerConfig, ServerEventHandler};
+use flare_im_transport::server::HybridServer;
+use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
+use flare_im_transport::server::{Server, ServerConfig, ServerEventHandler};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tracing::{debug, error, info, warn};

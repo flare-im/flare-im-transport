@@ -182,7 +182,7 @@ impl ServerCore {
     ///
     /// # 示例
     /// ```rust,ignore
-    /// use flare_core::server::events::factory::ServerMessageObserverFactory;
+    /// use flare_im_transport::server::events::factory::ServerMessageObserverFactory;
     ///
     /// // 使用自定义工厂
     /// let factory = Arc::new(MyCustomObserverFactory::new());

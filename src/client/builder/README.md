@@ -87,9 +87,9 @@ Flare Core 提供三种不同抽象级别的客户端构建器，从简单到复
 ### 基本使用
 
 ```rust
-use flare_core::client::builder::ClientBuilder;
-use flare_core::common::protocol::{Frame, frame_with_message_command, generate_message_id, Reliability};
-use flare_core::common::error::Result;
+use flare_im_transport::client::builder::ClientBuilder;
+use flare_im_transport::common::protocol::{Frame, frame_with_message_command, generate_message_id, Reliability};
+use flare_im_transport::common::error::Result;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -190,9 +190,9 @@ ClientBuilder::new("ws://127.0.0.1:8080")
 ### 基本使用
 
 ```rust
-use flare_core::client::{ConnectionObserver, ObserverClientBuilder};
-use flare_core::transport::events::ConnectionEvent;
-use flare_core::common::error::Result;
+use flare_im_transport::client::{ConnectionObserver, ObserverClientBuilder};
+use flare_im_transport::transport::events::ConnectionEvent;
+use flare_im_transport::common::error::Result;
 use std::sync::Arc;
 
 // 实现自定义观察器
@@ -244,7 +244,7 @@ async fn main() -> Result<()> {
 #### 事件处理器
 
 ```rust
-use flare_core::client::events::handler::ClientEventHandler;
+use flare_im_transport::client::events::handler::ClientEventHandler;
 use async_trait::async_trait;
 
 struct MyEventHandler;
@@ -370,9 +370,9 @@ let mut client = ObserverClientBuilder::new("ws://127.0.0.1:8080")
 ### 基本使用
 
 ```rust
-use flare_core::client::builder::{FlareClientBuilder, MessageListener};
-use flare_core::common::protocol::Frame;
-use flare_core::common::error::Result;
+use flare_im_transport::client::builder::{FlareClientBuilder, MessageListener};
+use flare_im_transport::common::protocol::Frame;
+use flare_im_transport::common::error::Result;
 use std::sync::Arc;
 use async_trait::async_trait;
 
@@ -422,7 +422,7 @@ async fn main() -> Result<()> {
 ### 中间件使用
 
 ```rust
-use flare_core::common::message::{
+use flare_im_transport::common::message::{
     LoggingMiddleware, MetricsMiddleware, ValidationMiddleware, LogLevel
 };
 
@@ -455,7 +455,7 @@ FlareClientBuilder::new("ws://127.0.0.1:8080")
 ### 自定义处理器
 
 ```rust
-use flare_core::common::message::{MessageProcessor, MessageContext, FunctionProcessor};
+use flare_im_transport::common::message::{MessageProcessor, MessageContext, FunctionProcessor};
 
 // 使用函数处理器
 let echo_processor = Arc::new(FunctionProcessor::new("EchoProcessor", |ctx| async move {
@@ -473,11 +473,11 @@ FlareClientBuilder::new("ws://127.0.0.1:8080")
 ### 完整配置示例
 
 ```rust
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::message::{LoggingMiddleware, MetricsMiddleware, LogLevel};
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::protocol::SerializationFormat;
-use flare_core::common::config_types::{TransportProtocol, HeartbeatConfig};
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::message::{LoggingMiddleware, MetricsMiddleware, LogLevel};
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::protocol::SerializationFormat;
+use flare_im_transport::common::config_types::{TransportProtocol, HeartbeatConfig};
 
 let device_info = DeviceInfo::new("device-123", DevicePlatform::PC)
     .with_model("MacBook Pro".to_string())
@@ -548,7 +548,7 @@ let client = FlareClientBuilder::new("ws://127.0.0.1:8080")
 #### 自定义中间件
 
 ```rust
-use flare_core::common::message::{MessageMiddleware, MessageContext};
+use flare_im_transport::common::message::{MessageMiddleware, MessageContext};
 
 struct MyCustomMiddleware {
     name: String,
@@ -581,7 +581,7 @@ FlareClientBuilder::new("ws://127.0.0.1:8080")
 #### 自定义处理器
 
 ```rust
-use flare_core::common::message::{MessageProcessor, MessageContext};
+use flare_im_transport::common::message::{MessageProcessor, MessageContext};
 
 struct MyCustomProcessor {
     name: String,

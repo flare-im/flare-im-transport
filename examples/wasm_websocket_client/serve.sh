@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 PORT="${1:-3000}"
-if [[ ! -f pkg/flare_core_wasm_example.js ]]; then
+if [[ ! -f pkg/flare_im_transport_wasm_example.js ]]; then
   echo "pkg/ 不存在，先运行: ./build.sh"
   exit 1
 fi

@@ -30,11 +30,11 @@ English · [Simplified Chinese](README.zh-CN.md)
 > See [GOVERNANCE.md](.github/GOVERNANCE.md) for the boundary details.
 
 
-[![Crates.io](https://img.shields.io/crates/v/flare-core.svg)](https://crates.io/crates/flare-core)
-[![Documentation](https://docs.rs/flare-core/badge.svg)](https://docs.rs/flare-core)
+[![Crates.io](https://img.shields.io/crates/v/flare-im-transport.svg)](https://crates.io/crates/flare-im-transport)
+[![Documentation](https://docs.rs/flare-im-transport/badge.svg)](https://docs.rs/flare-im-transport)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.94%2B-orange.svg)](https://www.rust-lang.org/)
-[![GitHub](https://img.shields.io/github/stars/flare-im/flare-core?style=social&label=GitHub)](https://github.com/flare-im/flare-im-transport)
+[![GitHub](https://img.shields.io/github/stars/flare-im/flare-im-transport?style=social&label=GitHub)](https://github.com/flare-im/flare-im-transport)
 
 [![WebSocket](https://img.shields.io/badge/WebSocket-ws%2Fwss-4CAF50)](https://github.com/flare-im/flare-im-transport)
 [![QUIC](https://img.shields.io/badge/QUIC-UDP%2FTLS-2196F3)](https://github.com/flare-im/flare-im-transport)
@@ -43,7 +43,7 @@ English · [Simplified Chinese](README.zh-CN.md)
 [![Protobuf](https://img.shields.io/badge/Protobuf-negotiation-9C27B0)](https://github.com/flare-im/flare-im-transport)
 [![WASM](https://img.shields.io/badge/WASM-web%20client-FF9800)](https://github.com/flare-im/flare-im-transport)
 
-`flare-core` is a production-oriented long-connection toolkit for Rust.
+`flare-im-transport` is a production-oriented long-connection toolkit for Rust.
 It provides the transport foundation for realtime systems such as instant
 messaging gateways, chat rooms, push channels, collaboration tools, and
 low-latency application backends.
@@ -54,7 +54,7 @@ compression, encryption, and extensible message pipelines. IM product
 semantics such as sequence allocation, inbox sync, push policy, and business
 rules should live in higher-level crates or services.
 
-API documentation: [docs.rs/flare-core](https://docs.rs/flare-core)
+API documentation: [docs.rs/flare-im-transport](https://docs.rs/flare-im-transport)
 
 ## Highlights
 
@@ -74,13 +74,13 @@ API documentation: [docs.rs/flare-core](https://docs.rs/flare-core)
 
 ```toml
 [dependencies]
-flare-core = "1.1"
+flare-im-transport = "1.1"
 ```
 
 Server-only gateway:
 
 ```toml
-flare-core = { version = "1.1", default-features = false, features = [
+flare-im-transport = { version = "1.1", default-features = false, features = [
     "server",
     "websocket",
     "quic",
@@ -92,7 +92,7 @@ flare-core = { version = "1.1", default-features = false, features = [
 Native client:
 
 ```toml
-flare-core = { version = "1.1", default-features = false, features = [
+flare-im-transport = { version = "1.1", default-features = false, features = [
     "client",
     "websocket",
     "quic",
@@ -104,14 +104,14 @@ flare-core = { version = "1.1", default-features = false, features = [
 TCP and full feature sets:
 
 ```toml
-flare-core = { version = "1.1", features = ["tcp"] }
-flare-core = { version = "1.1", features = ["full"] }
+flare-im-transport = { version = "1.1", features = ["tcp"] }
+flare-im-transport = { version = "1.1", features = ["full"] }
 ```
 
 WASM WebSocket client:
 
 ```toml
-flare-core = { version = "1.1", default-features = false, features = ["wasm"] }
+flare-im-transport = { version = "1.1", default-features = false, features = ["wasm"] }
 ```
 
 ```bash
@@ -132,7 +132,7 @@ cargo build --target wasm32-unknown-unknown --no-default-features --features was
 | `encryption-aes-gcm` | yes | AES-256-GCM encryption support. |
 | `full` | no | Default capabilities plus TCP. |
 
-At runtime, use `flare_core::common::FeatureSet::current()` to inspect the
+At runtime, use `flare_im_transport::common::FeatureSet::current()` to inspect the
 compiled capability set.
 
 ## Architecture
@@ -169,17 +169,17 @@ Minimal Flare-mode server. Everything the sample needs:
 
 ```toml
 [dependencies]
-flare-core = "1.1"
+flare-im-transport = "1.1"
 tokio = { version = "1", features = ["full"] }
 async-trait = "0.1"
 ```
 
 ```rust
 use async_trait::async_trait;
-use flare_core::common::error::Result;
-use flare_core::common::protocol::{Frame, PayloadCommand};
-use flare_core::server::events::handler::ServerEventHandler;
-use flare_core::server::FlareServerBuilder;
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::protocol::{Frame, PayloadCommand};
+use flare_im_transport::server::events::handler::ServerEventHandler;
+use flare_im_transport::server::FlareServerBuilder;
 use std::sync::Arc;
 
 struct Handler;
@@ -297,7 +297,7 @@ Full report:
 
 | Resource | Link |
 |----------|------|
-| API reference | [docs.rs/flare-core](https://docs.rs/flare-core) |
+| API reference | [docs.rs/flare-im-transport](https://docs.rs/flare-im-transport) |
 | Examples | [examples/README.md](https://github.com/flare-im/flare-im-transport/blob/main/examples/README.md) |
 | Performance report | [docs/performance-baseline.md](https://github.com/flare-im/flare-im-transport/blob/main/docs/performance-baseline.md) |
 | Issues | [GitHub Issues](https://github.com/flare-im/flare-im-transport/issues) |

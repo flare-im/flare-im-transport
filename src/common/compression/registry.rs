@@ -51,7 +51,7 @@ impl CompressionRegistry {
     /// # 示例
     ///
     /// ```rust,ignore
-    /// use flare_core::common::compression::{CompressionRegistry, Compressor};
+    /// use flare_im_transport::common::compression::{CompressionRegistry, Compressor};
     /// use std::sync::Arc;
     ///
     /// struct MyCompressor;
@@ -186,7 +186,7 @@ impl CompressionUtil {
     /// # 示例
     ///
     /// ```rust,ignore
-    /// use flare_core::common::compression::{CompressionUtil, Compressor};
+    /// use flare_im_transport::common::compression::{CompressionUtil, Compressor};
     /// use std::sync::Arc;
     ///
     /// struct MyCompressor;

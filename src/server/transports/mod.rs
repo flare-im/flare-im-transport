@@ -55,8 +55,8 @@ pub trait ConnectionHandler: Send + Sync {
 ///
 /// ```rust
 /// use async_trait::async_trait;
-/// use flare_core::server::Server;
-/// use flare_core::common::error::Result;
+/// use flare_im_transport::server::Server;
+/// use flare_im_transport::common::error::Result;
 ///
 /// struct MyCustomServer {
 ///     // 自定义服务器实现

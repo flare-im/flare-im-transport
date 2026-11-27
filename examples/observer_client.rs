@@ -16,13 +16,13 @@
 //! 3. 配置心跳、路由等功能
 //! 4. 自动选择最快的可用协议
 
-use flare_core::client::ObserverClientBuilder;
-use flare_core::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_core::common::protocol::flare::core::commands::command::Type;
-use flare_core::common::protocol::{
+use flare_im_transport::client::ObserverClientBuilder;
+use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::common::protocol::flare::core::commands::command::Type;
+use flare_im_transport::common::protocol::{
     Reliability, frame_with_message_command, generate_message_id, send_message,
 };
-use flare_core::transport::events::{ConnectionEvent, ConnectionObserver};
+use flare_im_transport::transport::events::{ConnectionEvent, ConnectionObserver};
 use std::io::{self, Write};
 use std::sync::Arc;
 use std::time::Duration;
@@ -63,7 +63,7 @@ impl ConnectionObserver for ChatObserver {
             }
             ConnectionEvent::Message(data) => {
                 // 解析接收到的消息（默认使用JSON，parse()会自动检测实际格式）
-                if let Ok(frame) = flare_core::common::MessageParser::json().parse(data)
+                if let Ok(frame) = flare_im_transport::common::MessageParser::json().parse(data)
                     && let Some(cmd) = &frame.command
                     && let Some(Type::Payload(msg_cmd)) = &cmd.r#type
                 {

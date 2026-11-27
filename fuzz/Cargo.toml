@@ -1,5 +1,5 @@
 [package]
-name = "flare-core-fuzz"
+name = "flare-im-transport-fuzz"
 license = "Apache-2.0"
 version = "0.0.0"
 publish = false
@@ -11,7 +11,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 
-[dependencies.flare-core]
+[dependencies.flare-im-transport]
 path = ".."
 
 # 每个 target 单独声明，且关掉 doctest/bench —— cargo-fuzz 的标准布局。

@@ -87,9 +87,9 @@ Flare Core 提供三种不同抽象级别的服务端构建器，从简单到复
 ### 基本使用
 
 ```rust
-use flare_core::server::builder::ServerBuilder;
-use flare_core::common::protocol::{Frame, frame_with_message_command, generate_message_id, Reliability};
-use flare_core::common::error::Result;
+use flare_im_transport::server::builder::ServerBuilder;
+use flare_im_transport::common::protocol::{Frame, frame_with_message_command, generate_message_id, Reliability};
+use flare_im_transport::common::error::Result;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -195,9 +195,9 @@ ServerBuilder::new("0.0.0.0:8080")
 ### 基本使用
 
 ```rust
-use flare_core::server::{ConnectionHandler, ObserverServerBuilder};
-use flare_core::common::protocol::Frame;
-use flare_core::common::error::Result;
+use flare_im_transport::server::{ConnectionHandler, ObserverServerBuilder};
+use flare_im_transport::common::protocol::Frame;
+use flare_im_transport::common::error::Result;
 use std::sync::Arc;
 use async_trait::async_trait;
 
@@ -257,7 +257,7 @@ async fn main() -> Result<()> {
 #### 设备管理
 
 ```rust
-use flare_core::common::device::{DeviceManager, DeviceConflictStrategyBuilder};
+use flare_im_transport::common::device::{DeviceManager, DeviceConflictStrategyBuilder};
 
 let device_manager = Arc::new(DeviceManager::new(
     DeviceConflictStrategyBuilder::new()
@@ -281,7 +281,7 @@ user_id 与租户。没有租户的连接归入默认租户 `"0"`。
 #### 事件处理器
 
 ```rust
-use flare_core::server::events::handler::ServerEventHandler;
+use flare_im_transport::server::events::handler::ServerEventHandler;
 use async_trait::async_trait;
 
 struct MyEventHandler;
@@ -307,7 +307,7 @@ ObserverServerBuilder::new("0.0.0.0:8080")
 #### 共享连接管理器
 
 ```rust
-use flare_core::server::connection::ConnectionManager;
+use flare_im_transport::server::connection::ConnectionManager;
 
 // 创建共享的连接管理器
 let connection_manager = Arc::new(ConnectionManager::new());
@@ -390,9 +390,9 @@ ObserverServerBuilder::new("0.0.0.0:8080")
 ### 基本使用
 
 ```rust
-use flare_core::server::builder::{FlareServerBuilder, MessageListener};
-use flare_core::common::protocol::Frame;
-use flare_core::common::error::Result;
+use flare_im_transport::server::builder::{FlareServerBuilder, MessageListener};
+use flare_im_transport::common::protocol::Frame;
+use flare_im_transport::common::error::Result;
 use std::sync::Arc;
 use async_trait::async_trait;
 
@@ -438,7 +438,7 @@ async fn main() -> Result<()> {
 ### 中间件使用
 
 ```rust
-use flare_core::common::message::{
+use flare_im_transport::common::message::{
     LoggingMiddleware, MetricsMiddleware, ValidationMiddleware, LogLevel
 };
 
@@ -470,7 +470,7 @@ FlareServerBuilder::new("0.0.0.0:8080")
 ### 自定义处理器
 
 ```rust
-use flare_core::common::message::{MessageProcessor, MessageContext, FunctionProcessor};
+use flare_im_transport::common::message::{MessageProcessor, MessageContext, FunctionProcessor};
 
 // 使用函数处理器
 let echo_processor = Arc::new(FunctionProcessor::new("EchoProcessor", |ctx| async move {
@@ -487,11 +487,11 @@ FlareServerBuilder::new("0.0.0.0:8080")
 ### 完整配置示例
 
 ```rust
-use flare_core::common::device::{DeviceManager, DeviceConflictStrategyBuilder};
-use flare_core::common::message::{LoggingMiddleware, MetricsMiddleware, LogLevel};
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::protocol::SerializationFormat;
-use flare_core::common::config_types::{TransportProtocol, HeartbeatConfig};
+use flare_im_transport::common::device::{DeviceManager, DeviceConflictStrategyBuilder};
+use flare_im_transport::common::message::{LoggingMiddleware, MetricsMiddleware, LogLevel};
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::protocol::SerializationFormat;
+use flare_im_transport::common::config_types::{TransportProtocol, HeartbeatConfig};
 
 let device_manager = Arc::new(DeviceManager::new(
     DeviceConflictStrategyBuilder::new()
@@ -553,7 +553,7 @@ let server = FlareServerBuilder::new("0.0.0.0:8080")
 #### 自定义中间件
 
 ```rust
-use flare_core::common::message::{MessageMiddleware, MessageContext};
+use flare_im_transport::common::message::{MessageMiddleware, MessageContext};
 
 struct MyCustomMiddleware {
     name: String,
@@ -584,7 +584,7 @@ FlareServerBuilder::new("0.0.0.0:8080")
 #### 自定义处理器
 
 ```rust
-use flare_core::common::message::{MessageProcessor, MessageContext};
+use flare_im_transport::common::message::{MessageProcessor, MessageContext};
 
 struct MyCustomProcessor {
     name: String,

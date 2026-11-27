@@ -8,7 +8,7 @@ PORT="${FLARE_HTTP_PORT:-3000}"
 SELF=$$
 LOCKDIR="$EXAMPLE/.run_local.lock.d"
 
-if [[ ! -f "$EXAMPLE/pkg/flare_core_wasm_example.js" ]]; then
+if [[ ! -f "$EXAMPLE/pkg/flare_im_transport_wasm_example.js" ]]; then
   echo ">>> 先构建 WASM: cd $EXAMPLE && ./build.sh"
   exit 1
 fi

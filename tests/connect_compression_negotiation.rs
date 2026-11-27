@@ -13,16 +13,16 @@
 ))]
 
 use async_trait::async_trait;
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::config_types::TransportProtocol;
-use flare_core::common::message::{MessageParser, PRE_NEGOTIATION_PARSER};
-use flare_core::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_core::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_core::common::protocol::{
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::config_types::TransportProtocol;
+use flare_im_transport::common::message::{MessageParser, PRE_NEGOTIATION_PARSER};
+use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::common::protocol::{
     Frame, Reliability, SerializationFormat, SystemCommand, connect, frame_with_system_command,
 };
-use flare_core::common::shutdown::is_server_shutdown_close;
-use flare_core::server::{FlareServer, FlareServerBuilder, ServerEventHandler};
+use flare_im_transport::common::shutdown::is_server_shutdown_close;
+use flare_im_transport::server::{FlareServer, FlareServerBuilder, ServerEventHandler};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -147,7 +147,7 @@ async fn a_client_that_declares_no_compression_is_not_sent_gzip() {
     let strict = MessageParser::new(
         SerializationFormat::Json,
         CompressionAlgorithm::None,
-        flare_core::common::encryption::EncryptionAlgorithm::None,
+        flare_im_transport::common::encryption::EncryptionAlgorithm::None,
     );
     let frame = strict
         .parse_with_fallback(&data, false)
@@ -162,7 +162,7 @@ async fn a_client_that_accepts_gzip_gets_the_server_default() {
     let server = start_gzip_server(port).await;
 
     let metadata = HashMap::from([(
-        flare_core::common::constants::metadata_keys::ACCEPT_COMPRESSION.to_string(),
+        flare_im_transport::common::constants::metadata_keys::ACCEPT_COMPRESSION.to_string(),
         b"gzip".to_vec(),
     )]);
     let (compression, mut socket) = connect_and_negotiate(port, metadata).await;
@@ -173,7 +173,7 @@ async fn a_client_that_accepts_gzip_gets_the_server_default() {
     let negotiated = MessageParser::new(
         SerializationFormat::Json,
         CompressionAlgorithm::Gzip,
-        flare_core::common::encryption::EncryptionAlgorithm::None,
+        flare_im_transport::common::encryption::EncryptionAlgorithm::None,
     );
     let frame = negotiated.parse(&data).expect("decode the shutdown CLOSE");
     assert!(is_server_shutdown_close(

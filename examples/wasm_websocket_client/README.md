@@ -1,6 +1,6 @@
-# flare-core WASM WebSocket 客户端示例
+# flare-im-transport WASM WebSocket 客户端示例
 
-演示在浏览器中通过 `wasm32-unknown-unknown` 使用 `flare-core` 的 **`FlareClientBuilder`**，**对接 Native `flare_chat_server`**。
+演示在浏览器中通过 `wasm32-unknown-unknown` 使用 `flare-im-transport` 的 **`FlareClientBuilder`**，**对接 Native `flare_chat_server`**。
 
 ## 与服务端配对
 
@@ -68,7 +68,7 @@ cd examples/wasm_websocket_client
 1. 启动 Flare 聊天室服务端（推荐）：
 
 ```bash
-cd ../..   # flare-core 根目录
+cd ../..   # flare-im-transport 根目录
 RUST_LOG=info cargo run --example flare_chat_server
 
 # WASM E2E 推荐：仅 WebSocket，避免 QUIC :8081 被占用导致启动失败
@@ -115,9 +115,9 @@ cd examples/wasm_websocket_client
 | `flare_now_rfc3339()` | UTC RFC3339 时间字符串 |
 | `flare_runtime_id()` | 实例 ID（WASM：`wasm-{random}`） |
 
-## WASM 平台工具（flare-core 库内）
+## WASM 平台工具（flare-im-transport 库内）
 
-业务代码可使用 `flare_core::common::platform`：
+业务代码可使用 `flare_im_transport::common::platform`：
 
 - **time**：`wall_clock_ms`、`monotonic_now`、`format_now_rfc3339`
 - **env**：`runtime_instance_id`、`optional_env`、`web_device_info`、`default_local_ws_url`
@@ -126,7 +126,7 @@ Native 与 WASM 差异在此集中封装，避免业务层散落 `cfg(wasm32)`�
 
 ## 架构说明
 
-- `flare-core` WASM 仅编译 WebSocket 客户端栈；`FlareClientBuilder::build_with_race()` 内部走 `WebSocketClient` + `ClientCore` 协商。
+- `flare-im-transport` WASM 仅编译 WebSocket 客户端栈；`FlareClientBuilder::build_with_race()` 内部走 `WebSocketClient` + `ClientCore` 协商。
 - 浏览器 `onmessage` 为同步回调：入站帧经 `ClientCore::push_wasm_inbound` 入队，在 `wait_for_negotiation` / `drain_wasm_inbound` 于 LocalSet 内处理（避免 CONNECT_ACK 丢失）。
-- Tokio driver 与 `flare-im-core-sdk` 共用 `flare_core::client::wasm_tokio`（`run_async` + `yield_to_event_loop`）。
+- Tokio driver 与 `flare-im-core-sdk` 共用 `flare_im_transport::client::wasm_tokio`（`run_async` + `yield_to_event_loop`）。
 - **WASM 导出**：使用 `future_to_promise(run_async(...))`，不要用 `#[wasm_bindgen] async fn` 再包一层 `run_async`（会导致点击连接无 WebSocket 请求）。

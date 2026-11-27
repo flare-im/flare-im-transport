@@ -1,5 +1,5 @@
 [package]
-name = "flare-core"
+name = "flare-im-transport"
 version = "2.0.0"
 edition = "2024"
 rust-version = "1.94.0"
@@ -10,7 +10,7 @@ authors = ["Flare Team"]
 license = "Apache-2.0"
 repository = "https://github.com/flare-im/flare-im-transport"
 homepage = "https://github.com/flare-im/flare-im-transport"
-documentation = "https://docs.rs/flare-core"
+documentation = "https://docs.rs/flare-im-transport"
 readme = "README.md"
 exclude = [
     "target/",

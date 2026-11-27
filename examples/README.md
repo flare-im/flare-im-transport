@@ -1,6 +1,6 @@
 # Flare Core 示例项目
 
-本目录包含 `flare-core` 库的各种使用示例，展示了不同的构建模式和协议支持。
+本目录包含 `flare-im-transport` 库的各种使用示例，展示了不同的构建模式和协议支持。
 
 每个示例在 `Cargo.toml` 里用 `required-features` 声明了它用到的特性。默认特性下除
 `tcp_client` 外都能直接构建（`tcp_client` 需要 `--features tcp`）；关掉默认特性构建时，缺特性的
@@ -206,7 +206,7 @@ RUST_LOG=info cargo run --example websocket_client
 
 ### 6. 自定义扩展示例
 
-演示如何扩展 `flare-core` 的压缩、加密和序列化能力，适合验证插件化协议能力的接入方式。
+演示如何扩展 `flare-im-transport` 的压缩、加密和序列化能力，适合验证插件化协议能力的接入方式。
 
 #### `custom_extensions_example.rs` - 自定义扩展服务端/客户端
 
@@ -246,7 +246,7 @@ TOKENS=./tokens.txt WS_URL=ws://127.0.0.1:60051 N=100 DURATION=60 cargo run --ex
 
 ### 8. WASM WebSocket 客户端（浏览器）
 
-在浏览器中运行 `flare-core` WebSocket 客户端栈（`wasm32-unknown-unknown`）。
+在浏览器中运行 `flare-im-transport` WebSocket 客户端栈（`wasm32-unknown-unknown`）。
 
 #### `wasm_websocket_client/` - WASM 示例 crate
 

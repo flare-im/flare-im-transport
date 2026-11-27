@@ -5,7 +5,7 @@
 //! 喂什么字节都绕不过它 —— 绕过就意味着一个几 KB 的恶意包能把服务端打到 OOM。
 #![no_main]
 
-use flare_core::common::compression::{CompressionAlgorithm, CompressionUtil};
+use flare_im_transport::common::compression::{CompressionAlgorithm, CompressionUtil};
 use libfuzzer_sys::fuzz_target;
 
 const MAX_DECOMPRESSED: usize = 16 * 1024 * 1024;

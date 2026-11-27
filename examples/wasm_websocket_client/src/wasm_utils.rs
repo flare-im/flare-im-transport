@@ -1,15 +1,15 @@
 //! Helpers for connecting the WASM demo to `flare_chat_server` via `FlareClientBuilder`.
 
 use async_trait::async_trait;
-use flare_core::client::builder::flare::{FlareClientBuilder, MessageListener};
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::config_types::HeartbeatConfig;
-use flare_core::common::error::Result;
-use flare_core::common::platform::{register_aes256_encryption, web_device_info, AES256_KEY_LEN};
-use flare_core::common::protocol::Frame;
-use flare_core::common::protocol::flare::core::commands::command::Type;
-use flare_core::common::protocol::flare::core::commands::payload_command::Type as PayloadType;
-use flare_core::common::{MessageParser, SerializationFormat};
+use flare_im_transport::client::builder::flare::{FlareClientBuilder, MessageListener};
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::config_types::HeartbeatConfig;
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::platform::{register_aes256_encryption, web_device_info, AES256_KEY_LEN};
+use flare_im_transport::common::protocol::Frame;
+use flare_im_transport::common::protocol::flare::core::commands::command::Type;
+use flare_im_transport::common::protocol::flare::core::commands::payload_command::Type as PayloadType;
+use flare_im_transport::common::{MessageParser, SerializationFormat};
 use std::sync::{Arc, OnceLock};
 
 static MESSAGE_PARSER: OnceLock<Arc<tokio::sync::Mutex<MessageParser>>> = OnceLock::new();
@@ -17,7 +17,7 @@ static MESSAGE_PARSER: OnceLock<Arc<tokio::sync::Mutex<MessageParser>>> = OnceLo
 pub fn message_parser_slot() -> &'static Arc<tokio::sync::Mutex<MessageParser>> {
     MESSAGE_PARSER.get_or_init(|| {
         Arc::new(tokio::sync::Mutex::new(
-            flare_core::common::message::parser::PRE_NEGOTIATION_PARSER.clone(),
+            flare_im_transport::common::message::parser::PRE_NEGOTIATION_PARSER.clone(),
         ))
     })
 }
@@ -59,7 +59,7 @@ impl MessageListener for WasmChatListener {
 
     async fn on_disconnect(
         &self,
-        reason: &flare_core::client::link::DisconnectReason,
+        reason: &flare_im_transport::client::link::DisconnectReason,
     ) -> Result<()> {
         (self.log)(&format!("[event] disconnected: {reason}"));
         Ok(())

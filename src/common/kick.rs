@@ -12,7 +12,7 @@
 //! 客户端收到这类踢线后进入终态：不自动重连（包括发送前的重连），由应用重新登录后再显式建连。
 //! 自动重连回去只会把新设备再顶下线，两台设备来回互踢；租户不可用时重连也只会被再拒一次。
 //!
-//! 兼容：flare-core 1.1.1 及更早的服务端，设备冲突的 KICKED 带一段中文说明作 `message`、metadata
+//! 兼容：flare-im-transport 1.1.1 及更早的服务端，设备冲突的 KICKED 带一段中文说明作 `message`、metadata
 //! `reason` 为小写的 `device_conflict`；[`kick_reason`] 把它同样识别为 [`DEVICE_CONFLICT_REASON`]。
 //! 旧客户端读新服务端的帧时，`message` 是 `DEVICE_CONFLICT`，按子串找 `device_conflict`（不分大小写）
 //! 的旧逻辑照样认得。

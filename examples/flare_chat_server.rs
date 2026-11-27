@@ -1,7 +1,7 @@
 //! Flare 聊天室服务器示例
 //!
 //! 演示如何使用 FlareServerBuilder 创建完整的聊天室服务器
-//! 使用所有 flare-core 的能力：
+//! 使用所有 flare-im-transport 的能力：
 //! - ServerEventHandler（事件处理器：自动消息路由和 ACK 处理）
 //! - 设备管理（设备冲突策略）
 //! - 序列化协商（JSON/Protobuf）
@@ -26,20 +26,22 @@
 //! ```
 
 use async_trait::async_trait;
-use flare_core::common::compression::CompressionAlgorithm;
-use flare_core::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_core::common::device::DeviceConflictStrategyBuilder;
-use flare_core::common::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
-use flare_core::common::message::{LogLevel, LoggingMiddleware};
-use flare_core::common::protocol::{
+use flare_im_transport::common::compression::CompressionAlgorithm;
+use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::common::device::DeviceConflictStrategyBuilder;
+use flare_im_transport::common::encryption::{
+    Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil,
+};
+use flare_im_transport::common::message::{LogLevel, LoggingMiddleware};
+use flare_im_transport::common::protocol::{
     Frame, PayloadCommand, Reliability, SerializationFormat, frame_with_message_command,
     generate_message_id,
 };
-use flare_core::common::*;
-use flare_core::server::connection::{ConnectionManager, ConnectionManagerTrait};
-use flare_core::server::events::handler::ServerEventHandler;
-use flare_core::server::handle::{DefaultServerHandle, ServerHandle};
-use flare_core::server::*;
+use flare_im_transport::common::*;
+use flare_im_transport::server::connection::{ConnectionManager, ConnectionManagerTrait};
+use flare_im_transport::server::events::handler::ServerEventHandler;
+use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
+use flare_im_transport::server::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -88,12 +90,12 @@ async fn main() -> Result<()> {
     };
 
     if encryption_key.len() != 32 {
-        return Err(flare_core::common::error::TransportError::protocol_error(
-            format!(
+        return Err(
+            flare_im_transport::common::error::TransportError::protocol_error(format!(
                 "Encryption key must be exactly 32 bytes, got {} bytes",
                 encryption_key.len()
-            ),
-        ));
+            )),
+        );
     }
 
     let encryptor = Aes256GcmEncryptor::new(&encryption_key)?;

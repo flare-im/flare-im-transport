@@ -1,10 +1,10 @@
 [package]
-name = "flare-core-wasm-example"
+name = "flare-im-transport-wasm-example"
 license = "Apache-2.0"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "WebAssembly WebSocket client demo for flare-core"
+description = "WebAssembly WebSocket client demo for flare-im-transport"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 async-trait = "0.1"
 console_error_panic_hook = "0.1"
-flare-core = { path = "../.." }
+flare-im-transport = { path = "../.." }
 futures-channel = "0.3"
 js-sys = "0.3"
 tokio = { version = "1", default-features = false, features = ["sync", "macros", "rt", "time"] }

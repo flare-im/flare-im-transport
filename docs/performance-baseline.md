@@ -1,4 +1,4 @@
-# flare-core Performance Baseline
+# flare-im-transport Performance Baseline
 
 > 本文的目的不是展示漂亮数字，而是让你**自己跑出可比较的数字**。
 > 所有数据都附带复现命令与环境；对不能代表生产的部分，本文直接说明。
@@ -26,7 +26,7 @@
 
 ## 二、性能目标
 
-以下为 flare-core 作为长连接与帧传输层的设计目标，供对照参考：
+以下为 flare-im-transport 作为长连接与帧传输层的设计目标，供对照参考：
 
 | 指标 | 目标值 | 说明 |
 |------|--------|------|
@@ -48,17 +48,17 @@
 > 注意：**ARM 笔记本与生产用的 x86 服务器不可直接比较。** 同一份基准在云上
 > 通用型实例通常慢 1.5–3 倍（更低的单核频率、共享 CPU、虚拟化开销）。
 
-## 四、传输层（flare-core）
+## 四、传输层（flare-im-transport）
 
-本节覆盖 `flare-core` 传输地基本身：帧序列化/解析、消息管线分发、连接管理器
+本节覆盖 `flare-im-transport` 传输地基本身：帧序列化/解析、消息管线分发、连接管理器
 注册与活跃时间更新、以及经 `ConnectionManagerTrait` 的内存扇出。它**刻意不含**
 IM 域语义（`seq`、同步游标、离线存储、业务层权限 hook、推送 worker、读模型）——
-那些属于 `flare-im-core`、`flare-server-core`、`flare-im` 的基准。
+那些属于 `flare-im-core`、`flare-im-server-runtime`、`flare-im` 的基准。
 
 复现：
 
 ```bash
-cd flare-core
+cd flare-im-transport
 cargo bench --bench perf_baseline --features "server,compression-gzip"
 ```
 
@@ -184,18 +184,18 @@ cargo run --release --example group_latency_throughput
 
 ## 九、架构解读
 
-`flare-core` 被正确定位为长连接与帧层。被测热点路径不引入 IM 消息排序、业务层
+`flare-im-transport` 被正确定位为长连接与帧层。被测热点路径不引入 IM 消息排序、业务层
 规则或同步语义，因此这个地基与预期的分层保持兼容：
 
-- `flare-core`：传输帧、协商、心跳、连接生命周期
-- `flare-server-core`：运行时、上下文传播、服务发现、事件总线、可观测性
+- `flare-im-transport`：传输帧、协商、心跳、连接生命周期
+- `flare-im-server-runtime`：运行时、上下文传播、服务发现、事件总线、可观测性
 - `flare-im-core`：seq、投递、同步、存储、推送权威
 - `flare-im`：通过 hook 与 bridge 投影行使用户/关系/群权威
 
 对齐参照：
 
 - **飞书 / Lark**：传输与业务门禁保持分离；未来的 PreSend 校验属于
-  `flare-im-hook`，不属于 `flare-core`。
+  `flare-im-hook`，不属于 `flare-im-transport`。
 - **微信**：心跳与连接生命周期现已表现为可靠的长连接底座；发送 FSM 与离线重试
   仍属于 SDK/core 层。
 - **Telegram**：编解码与帧路径保持同步游标中立；云同步基准应加在
@@ -244,11 +244,11 @@ JSON 约慢 7 倍，Protobuf+Gzip 1KiB 约慢 25 倍，单连接生命周期 < 1
 
 1. 在调用方/配置层加压缩阈值：小控制帧与聊天帧默认 Protobuf 不压缩，仅在实测
    载荷阈值以上启用 Gzip。
-2. 把网关规模的扇出压测移到 `flare-server-core` 或 `flare-im-core`，须包含有界的
+2. 把网关规模的扇出压测移到 `flare-im-server-runtime` 或 `flare-im-core`，须包含有界的
    每连接队列、慢消费者驱逐、在线路由分发。
 3. 增加带真实 WebSocket/TCP socket 的端到端传输基准：测连接协商时延、发送/ack
    时延、空闲心跳稳定性、并发客户端重连行为。
-4. 保持 `flare-core` 无 IM 语义：seq 分配、消息去重、离线拉取、业务层访问检查应
+4. 保持 `flare-im-transport` 无 IM 语义：seq 分配、消息去重、离线拉取、业务层访问检查应
    留在此 crate 之外。
 
 ---

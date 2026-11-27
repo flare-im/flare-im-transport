@@ -75,10 +75,10 @@ impl FlareServerBuilder {
     ///
     /// # 示例
     /// ```rust,ignore
-    /// use flare_core::server::events::handler::ServerEventHandler;
-    /// use flare_core::common::protocol::PayloadCommand;
-    /// use flare_core::common::error::Result;
-    /// use flare_core::common::protocol::Frame;
+    /// use flare_im_transport::server::events::handler::ServerEventHandler;
+    /// use flare_im_transport::common::protocol::PayloadCommand;
+    /// use flare_im_transport::common::error::Result;
+    /// use flare_im_transport::common::protocol::Frame;
     /// use async_trait::async_trait;
     /// use std::sync::Arc;
     ///
@@ -302,7 +302,7 @@ impl FlareServerBuilder {
     ///
     /// # 示例
     /// ```rust,ignore
-    /// use flare_core::common::message::{LoggingMiddleware, LogLevel};
+    /// use flare_im_transport::common::message::{LoggingMiddleware, LogLevel};
     ///
     /// FlareServerBuilder::new("0.0.0.0:8080", handler)
     /// .with_middleware(Arc::new(LoggingMiddleware::new("ServerLogging")

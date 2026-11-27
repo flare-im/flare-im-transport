@@ -67,9 +67,9 @@ impl MessageParser {
     ///
     /// # 示例
     /// ```rust
-    /// use flare_core::common::message::MessageParser;
-    /// use flare_core::common::compression::CompressionAlgorithm;
-    /// use flare_core::common::encryption::EncryptionAlgorithm;
+    /// use flare_im_transport::common::message::MessageParser;
+    /// use flare_im_transport::common::compression::CompressionAlgorithm;
+    /// use flare_im_transport::common::encryption::EncryptionAlgorithm;
     ///
     /// // 创建使用自定义格式的解析器
     /// let parser = MessageParser::with_custom_format(

@@ -1,7 +1,7 @@
 //! Flare 聊天室客户端示例
 //!
 //! 演示如何使用 FlareClientBuilder 创建完整的聊天室客户端
-//! 使用所有 flare-core 的能力：
+//! 使用所有 flare-im-transport 的能力：
 //! - MessagePipeline（消息管道）
 //! - Middleware（中间件：日志、性能监控）
 //! - 协议竞速（WebSocket + QUIC）
@@ -49,16 +49,16 @@
 //! - 预期：两个客户端可以同时在线
 
 use async_trait::async_trait;
-use flare_core::client::*;
-use flare_core::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::encryption::{Aes256GcmEncryptor, EncryptionUtil};
-use flare_core::common::error::Result;
-use flare_core::common::message::{
+use flare_im_transport::client::*;
+use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::encryption::{Aes256GcmEncryptor, EncryptionUtil};
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::message::{
     ArcMessageMiddleware, LogLevel, LoggingMiddleware, MetricsMiddleware,
 };
-use flare_core::common::protocol::flare::core::commands::command::Type;
-use flare_core::common::protocol::{
+use flare_im_transport::common::protocol::flare::core::commands::command::Type;
+use flare_im_transport::common::protocol::{
     Frame, Reliability, frame_with_message_command, generate_message_id, send_message,
 };
 use std::sync::Arc;
@@ -108,12 +108,12 @@ async fn main() -> Result<()> {
     };
 
     if encryption_key.len() != 32 {
-        return Err(flare_core::common::error::TransportError::protocol_error(
-            format!(
+        return Err(
+            flare_im_transport::common::error::TransportError::protocol_error(format!(
                 "Encryption key must be exactly 32 bytes, got {} bytes",
                 encryption_key.len()
-            ),
-        ));
+            )),
+        );
     }
 
     let encryptor = Aes256GcmEncryptor::new(&encryption_key)?;
@@ -285,7 +285,7 @@ async fn main() -> Result<()> {
             #[cfg(not(feature = "tcp"))]
             {
                 let _ = builder;
-                return Err(flare_core::common::error::TransportError::operation_not_supported(
+                return Err(flare_im_transport::common::error::TransportError::operation_not_supported(
                     "TCP 协议需要编译时启用 feature：cargo run --example flare_chat_client --features tcp ..."
                         .to_string(),
                 ));
@@ -511,9 +511,9 @@ impl MessageListener for ChatListener {
 
     async fn on_disconnect(
         &self,
-        reason: &flare_core::client::link::DisconnectReason,
+        reason: &flare_im_transport::client::link::DisconnectReason,
     ) -> Result<()> {
-        use flare_core::client::link::DisconnectReason;
+        use flare_im_transport::client::link::DisconnectReason;
         match reason {
             // 设备冲突的断开原因就是类型化原因 DEVICE_CONFLICT；会话已结束，不要自动重连
             DisconnectReason::Kicked {

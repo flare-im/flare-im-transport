@@ -321,7 +321,7 @@ impl ConnectionHandlerObserverAdapter {
                 payload,
             )) = frame.command.as_ref().and_then(|cmd| cmd.r#type.as_ref())
         {
-            tracing::trace!(target: "flare_core::inbound_queue", connection_id = %conn_id, frame_id = %payload.message_id,
+            tracing::trace!(target: "flare_im_transport::inbound_queue", connection_id = %conn_id, frame_id = %payload.message_id,
                 queue_us = wait.as_micros() as u64, "inbound queue duration");
         }
 
@@ -524,7 +524,7 @@ impl ConnectionObserver for ConnectionHandlerObserverAdapter {
                 // 这里不能 spawn：同一连接的帧一旦并行，序列号分配就会乱序。
                 let frame = InboundFrame {
                     bytes: data.to_vec(),
-                    queued_at: tracing::enabled!(target: "flare_core::inbound_queue", tracing::Level::TRACE)
+                    queued_at: tracing::enabled!(target: "flare_im_transport::inbound_queue", tracing::Level::TRACE)
                         .then(std::time::Instant::now),
                 };
                 if let Err(e) = self.inbound.try_send(frame) {

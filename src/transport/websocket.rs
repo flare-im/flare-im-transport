@@ -591,8 +591,8 @@ mod tests {
         }
     }
 
-    /// 本机回环上建一对 WebSocket：服务端与 flare-core 服务端一样走 `from_tcp_stream`，
-    /// 客户端与 flare-core 客户端一样走 `new`。
+    /// 本机回环上建一对 WebSocket：服务端与 flare-im-transport 服务端一样走 `from_tcp_stream`，
+    /// 客户端与 flare-im-transport 客户端一样走 `new`。
     async fn websocket_pair() -> (WebSocketTransport, WebSocketTransport) {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let addr = listener.local_addr().expect("addr");

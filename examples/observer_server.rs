@@ -17,16 +17,16 @@
 //! 4. 完整的聊天室功能实现
 
 use async_trait::async_trait;
-use flare_core::common::config_types::TransportProtocol;
-use flare_core::common::error::Result;
-use flare_core::common::protocol::{
+use flare_im_transport::common::config_types::TransportProtocol;
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::protocol::{
     Frame, PayloadCommand, Reliability, SerializationFormat, frame_with_message_command,
     generate_message_id,
 };
-use flare_core::server::ObserverServerBuilder;
-use flare_core::server::connection::{ConnectionManager, ConnectionManagerTrait};
-use flare_core::server::events::handler::ServerEventHandler;
-use flare_core::server::handle::{DefaultServerHandle, ServerHandle};
+use flare_im_transport::server::ObserverServerBuilder;
+use flare_im_transport::server::connection::{ConnectionManager, ConnectionManagerTrait};
+use flare_im_transport::server::events::handler::ServerEventHandler;
+use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -117,7 +117,7 @@ impl ServerEventHandler for ChatRoomHandler {
             connection_id.as_bytes().to_vec(),
         );
 
-        let broadcast_msg = flare_core::common::protocol::send_message(
+        let broadcast_msg = flare_im_transport::common::protocol::send_message(
             generate_message_id(),
             format!("[{}] {}", username, message_text).into_bytes(),
             Some(broadcast_metadata),
@@ -199,7 +199,9 @@ async fn main() -> Result<()> {
         .with_protocol_address(TransportProtocol::QUIC, "0.0.0.0:8081".to_string())
         // 协商配置
         .with_default_format(SerializationFormat::Json)
-        .with_default_compression(flare_core::common::compression::CompressionAlgorithm::None)
+        .with_default_compression(
+            flare_im_transport::common::compression::CompressionAlgorithm::None,
+        )
         // 其他配置
         .with_max_connections(2000)
         .build()?;
@@ -209,9 +211,11 @@ async fn main() -> Result<()> {
         if let Some(manager_trait) = server.get_server_handle_components() {
             Arc::new(DefaultServerHandle::new(manager_trait))
         } else {
-            return Err(flare_core::common::error::TransportError::protocol_error(
-                "无法获取连接管理器".to_string(),
-            ));
+            return Err(
+                flare_im_transport::common::error::TransportError::protocol_error(
+                    "无法获取连接管理器".to_string(),
+                ),
+            );
         };
 
     // 设置服务器处理器到 handler

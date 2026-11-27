@@ -21,7 +21,7 @@ pub enum EncryptionAlgorithm {
     ///
     /// # 示例
     /// ```rust,ignore
-    /// use flare_core::common::encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
+    /// use flare_im_transport::common::encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
     /// use std::sync::Arc;
     ///
     /// // 注册自定义加密器
@@ -44,7 +44,7 @@ impl EncryptionAlgorithm {
     ///
     /// # 示例
     /// ```rust
-    /// use flare_core::common::encryption::EncryptionAlgorithm;
+    /// use flare_im_transport::common::encryption::EncryptionAlgorithm;
     ///
     /// assert_eq!(EncryptionAlgorithm::from_str("none"), Some(EncryptionAlgorithm::None));
     /// assert_eq!(EncryptionAlgorithm::from_str("aes256gcm"), Some(EncryptionAlgorithm::Aes256Gcm));
@@ -68,7 +68,7 @@ impl EncryptionAlgorithm {
     ///
     /// # 示例
     /// ```rust
-    /// use flare_core::common::encryption::EncryptionAlgorithm;
+    /// use flare_im_transport::common::encryption::EncryptionAlgorithm;
     ///
     /// assert_eq!(EncryptionAlgorithm::None.as_str(), "none");
     /// assert_eq!(EncryptionAlgorithm::Aes256Gcm.as_str(), "aes256gcm");

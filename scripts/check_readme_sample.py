@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """门禁：README 里的 Quick Start 样例，外部照着做能不能编过。
 
-为什么是 README 而不是别处：flare-core 的官网文档站在一个**私有仓**里、没有
+为什么是 README 而不是别处：flare-im-transport 的官网文档站在一个**私有仓**里、没有
 部署路径，外部使用者实际拿得到的只有 crates.io 与 docs.rs。也就是说
 **README.md 就是这个项目对外的门面文档**——crates.io 页面渲染的就是它。
 
@@ -10,7 +10,7 @@
   1. Quick Start 样例调 `server.run()`——这个方法在任何已发布版本上都不存在。
      真名是 `start()`，而且它启动后即返回、不阻塞，所以样例连「进程怎么活着」
      都是错的。照着做的人第一次 `cargo build` 就失败。
-  2. 六处依赖示例写 `flare-core = "1.0.1"`，而 registry 上已经是 1.1.1。
+  2. 六处依赖示例写 `flare-im-transport = "1.0.1"`，而 registry 上已经是 1.1.1。
      **这一条要说准**：cargo 的 `"1.0.1"` 是 `^1.0.1`，实际解析到的就是 1.1.1
      （已实测 Cargo.lock 确认），所以它不会让人装到旧版本。坏的是**文档本身**：
      README 是 crates.io 页面渲染的内容，上面白纸黑字写着一个早就不是当前版本
@@ -74,7 +74,7 @@ def extract_pair(text):
     return prior_toml[2], blocks[first_rust][2]
 
 
-CRATE = "flare-core"
+CRATE = "flare-im-transport"
 UA = "flare-core-readme-gate (https://github.com/flare-im/flare-im-transport)"
 
 

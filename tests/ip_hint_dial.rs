@@ -12,15 +12,15 @@
 ))]
 
 use async_trait::async_trait;
-use flare_core::client::builder::flare::{FlareClientBuilder, MessageListener};
-use flare_core::client::dial::{DohAnswer, DohCache, DohLookup};
-use flare_core::client::link::AttemptFailure;
-use flare_core::client::{Client, ClientConfig, QUICClient, WebSocketClient};
-use flare_core::common::cert::spki_sha256_pin;
-use flare_core::common::config_types::{TlsConfig, TransportProtocol};
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::error::TransportError;
-use flare_core::server::{FlareServerBuilder, ServerEventHandler};
+use flare_im_transport::client::builder::flare::{FlareClientBuilder, MessageListener};
+use flare_im_transport::client::dial::{DohAnswer, DohCache, DohLookup};
+use flare_im_transport::client::link::AttemptFailure;
+use flare_im_transport::client::{Client, ClientConfig, QUICClient, WebSocketClient};
+use flare_im_transport::common::cert::spki_sha256_pin;
+use flare_im_transport::common::config_types::{TlsConfig, TransportProtocol};
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::error::TransportError;
+use flare_im_transport::server::{FlareServerBuilder, ServerEventHandler};
 use quinn::crypto::rustls::{HandshakeData, QuicServerConfig};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use std::net::{IpAddr, Ipv4Addr};

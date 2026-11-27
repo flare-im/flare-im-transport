@@ -1,6 +1,6 @@
 //! 传输层以终止性错误结束一条连接之后，服务端要立即清掉这条连接。
 //!
-//! 本机回环起一个真实的 flare-core QUIC 服务端（平台互斥的设备管理器），客户端用裸 quinn 连接
+//! 本机回环起一个真实的 flare-im-transport QUIC 服务端（平台互斥的设备管理器），客户端用裸 quinn 连接
 //! 发 CONNECT，等连接登记完，然后不结束流、直接关掉整条 QUIC 连接——客户端进程被杀、网络切换时
 //! 服务端看到的就是这样。服务端读流拿到的是读错误，传输层上报终止性 `Error` 而不是
 //! `Disconnected`。修复前服务端只把它转给业务层的 `on_error`：连接留在连接表里、设备也不清，
@@ -14,14 +14,14 @@
 ))]
 
 use async_trait::async_trait;
-use flare_core::client::QUICClient;
-use flare_core::common::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
-use flare_core::common::config_types::{TlsConfig, TransportProtocol};
-use flare_core::common::message::parser::PRE_NEGOTIATION_PARSER;
-use flare_core::common::protocol::{
+use flare_im_transport::client::QUICClient;
+use flare_im_transport::common::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
+use flare_im_transport::common::config_types::{TlsConfig, TransportProtocol};
+use flare_im_transport::common::message::parser::PRE_NEGOTIATION_PARSER;
+use flare_im_transport::common::protocol::{
     Reliability, SerializationFormat, connect, frame_with_system_command,
 };
-use flare_core::server::{
+use flare_im_transport::server::{
     DeviceConflictStrategyBuilder, DeviceManager, DeviceOwner, FlareServer, FlareServerBuilder,
     ServerEventHandler,
 };
@@ -54,7 +54,7 @@ struct NoopHandler;
 #[async_trait]
 impl ServerEventHandler for NoopHandler {}
 
-/// `RUST_LOG=flare_core=debug` 时打印服务端日志，便于定位。
+/// `RUST_LOG=flare_im_transport=debug` 时打印服务端日志，便于定位。
 fn init_tracing() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())

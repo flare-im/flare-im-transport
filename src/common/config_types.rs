@@ -190,7 +190,7 @@ impl TlsConfig {
         !self.spki_sha256_pins.is_empty() || !self.certificate_sha256_pins.is_empty()
     }
 
-    /// 是否需要 flare-core 提供自定义 rustls 客户端配置。
+    /// 是否需要 flare-im-transport 提供自定义 rustls 客户端配置。
     pub fn requires_custom_client_tls(&self) -> bool {
         self.has_certificate_pins() || self.ca_cert_path.is_some() || self.ca_cert_data.is_some()
     }

@@ -20,9 +20,9 @@
 ## 完整示例
 
 ```rust
-use flare_core::server::ServerBuilder;
-use flare_core::common::protocol::flare::core::commands::command::Type;
-use flare_core::common::protocol::{
+use flare_im_transport::server::ServerBuilder;
+use flare_im_transport::common::protocol::flare::core::commands::command::Type;
+use flare_im_transport::common::protocol::{
     Reliability, frame_with_message_command, generate_message_id, send_message,
 };
 use std::collections::HashMap;

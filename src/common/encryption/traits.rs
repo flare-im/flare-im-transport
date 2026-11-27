@@ -12,8 +12,8 @@ use crate::common::error::Result;
 /// # 示例
 ///
 /// ```rust
-/// use flare_core::common::encryption::{Encryptor, EncryptionAlgorithm};
-/// use flare_core::common::error::Result;
+/// use flare_im_transport::common::encryption::{Encryptor, EncryptionAlgorithm};
+/// use flare_im_transport::common::error::Result;
 ///
 /// struct MyCustomEncryptor;
 ///

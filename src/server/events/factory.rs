@@ -28,7 +28,7 @@ pub struct ServerCoreRef {
 ///
 /// # 使用示例
 /// ```rust,ignore
-/// use flare_core::server::events::factory::ServerMessageObserverFactory;
+/// use flare_im_transport::server::events::factory::ServerMessageObserverFactory;
 ///
 /// struct MyCustomObserverFactory;
 ///
@@ -77,7 +77,7 @@ pub trait ServerMessageObserverFactory: Send + Sync {
 ///
 /// # 使用示例
 /// ```rust,ignore
-/// use flare_core::server::events::factory::DefaultServerMessageObserverFactory;
+/// use flare_im_transport::server::events::factory::DefaultServerMessageObserverFactory;
 ///
 /// // 使用默认工厂
 /// let factory = DefaultServerMessageObserverFactory::new();
@@ -185,7 +185,7 @@ impl ServerMessageObserverFactory for DefaultServerMessageObserverFactory {
 ///
 /// # 使用示例
 /// ```rust,ignore
-/// use flare_core::server::events::factory::{ChainedObserverFactory, ServerMessageObserverFactory};
+/// use flare_im_transport::server::events::factory::{ChainedObserverFactory, ServerMessageObserverFactory};
 ///
 /// let factory1 = Arc::new(MyObserverFactory1::new());
 /// let factory2 = Arc::new(MyObserverFactory2::new());

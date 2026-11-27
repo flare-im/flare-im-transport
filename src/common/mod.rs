@@ -1,4 +1,4 @@
-//! Shared protocol, codec, error, and runtime support for `flare-core`.
+//! Shared protocol, codec, error, and runtime support for `flare-im-transport`.
 //!
 //! This module is the stable foundation used by both client and server builds.
 //! It intentionally contains transport-neutral building blocks:

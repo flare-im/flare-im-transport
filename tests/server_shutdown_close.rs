@@ -1,7 +1,7 @@
 //! 服务端停机时先告诉在线连接原因与重连窗口，客户端据此断开，把类型化原因（带窗口）交给上层；
 //! 何时重连由上层按窗口决定，客户端自己不重连。
 //!
-//! 本机回环（只绑 127.0.0.1）起一个真实的 flare-core WebSocket 服务端。复现的是 W6-S2 的 F5：
+//! 本机回环（只绑 127.0.0.1）起一个真实的 flare-im-transport WebSocket 服务端。复现的是 W6-S2 的 F5：
 //! core 停机时 WebSocket 以 1005（没有状态码）关闭，关闭前没有带原因的系统帧，客户端分不清停机
 //! 与故障，只能按错误立即重试。
 
@@ -13,19 +13,21 @@
 ))]
 
 use async_trait::async_trait;
-use flare_core::client::builder::flare::{FlareClient, FlareClientBuilder, MessageListener};
-use flare_core::client::link::{CloseKind, DisconnectReason};
-use flare_core::common::config_types::TransportProtocol;
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::error::Result;
-use flare_core::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_core::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_core::common::protocol::{Frame, Reliability, frame_with_system_command, ping};
-use flare_core::common::shutdown::{
+use flare_im_transport::client::builder::flare::{
+    FlareClient, FlareClientBuilder, MessageListener,
+};
+use flare_im_transport::client::link::{CloseKind, DisconnectReason};
+use flare_im_transport::common::config_types::TransportProtocol;
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::common::protocol::{Frame, Reliability, frame_with_system_command, ping};
+use flare_im_transport::common::shutdown::{
     SERVER_SHUTDOWN_CLOSE_GRACE, SERVER_SHUTDOWN_REASON, SERVER_SHUTDOWN_RECONNECT_MAX,
     SERVER_SHUTDOWN_RECONNECT_MIN, is_server_shutdown_close, is_server_shutdown_reason,
 };
-use flare_core::server::{FlareServer, FlareServerBuilder, ServerEventHandler};
+use flare_im_transport::server::{FlareServer, FlareServerBuilder, ServerEventHandler};
 use futures_util::StreamExt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -38,7 +40,7 @@ struct NoopHandler;
 #[async_trait]
 impl ServerEventHandler for NoopHandler {}
 
-/// `RUST_LOG=flare_core=debug` 时打印客户端与服务端日志，便于定位。
+/// `RUST_LOG=flare_im_transport=debug` 时打印客户端与服务端日志，便于定位。
 fn init_tracing() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -213,7 +215,7 @@ async fn stop_tells_clients_why_and_when_to_come_back() {
         .expect_err("the client does not reconnect on its own");
     assert_eq!(
         error.code(),
-        Some(flare_core::common::error::ErrorCode::NotConnected),
+        Some(flare_im_transport::common::error::ErrorCode::NotConnected),
         "{error}"
     );
 

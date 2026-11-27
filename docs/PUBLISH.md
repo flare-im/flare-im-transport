@@ -1,6 +1,6 @@
 # 发布到 crates.io 指南
 
-本文档说明如何将 `flare-core` 发布到 crates.io。
+本文档说明如何将 `flare-im-transport` 发布到 crates.io。
 
 ## 发布前检查清单
 
@@ -116,8 +116,8 @@ cargo publish
 
 发布后，访问以下链接验证：
 
-- 包页面：`https://crates.io/crates/flare-core`
-- 文档：`https://docs.rs/flare-core/0.1.1`
+- 包页面：`https://crates.io/crates/flare-im-transport`
+- 文档：`https://docs.rs/flare-im-transport/0.1.1`
 
 ## 发布后操作
 

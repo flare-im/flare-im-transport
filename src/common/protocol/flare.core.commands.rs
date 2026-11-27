@@ -42,7 +42,7 @@ pub struct SystemCommand {
     /// 说明信息（ERROR、EVENT、CLOSE、KICKED）
     #[prost(string, tag = "3")]
     pub message: ::prost::alloc::string::String,
-    /// 附加参数（CONNECT、CONNECT_ACK、CLOSE、ERROR 等，键见 flare-core constants::metadata_keys）
+    /// 附加参数（CONNECT、CONNECT_ACK、CLOSE、ERROR 等，键见 flare-im-transport constants::metadata_keys）
     #[prost(map = "string, bytes", tag = "4")]
     pub metadata: ::std::collections::HashMap<
         ::prost::alloc::string::String,

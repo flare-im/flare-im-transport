@@ -55,7 +55,7 @@ impl SerializationRegistry {
     /// # 示例
     ///
     /// ```rust,ignore
-    /// use flare_core::common::serializer::{SerializationRegistry, Serializer};
+    /// use flare_im_transport::common::serializer::{SerializationRegistry, Serializer};
     /// use std::sync::Arc;
     ///
     /// struct MySerializer;
@@ -147,7 +147,7 @@ impl SerializationUtil {
     /// # 示例
     ///
     /// ```rust,ignore
-    /// use flare_core::common::serializer::{SerializationUtil, Serializer};
+    /// use flare_im_transport::common::serializer::{SerializationUtil, Serializer};
     /// use std::sync::Arc;
     ///
     /// struct MySerializer;

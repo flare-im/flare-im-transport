@@ -1,6 +1,6 @@
 //! 客户端断开后，服务端连接表要立即清掉这条连接。
 //!
-//! 本机回环起一个真实的 flare-core WebSocket 服务端（平台互斥的设备管理器），客户端走
+//! 本机回环起一个真实的 flare-im-transport WebSocket 服务端（平台互斥的设备管理器），客户端走
 //! `FlareClientBuilder` + 单协议 WebSocket。复现的是 W4-D 观察到的现象：同平台第二设备登录把
 //! 主客户端踢掉、随后登出，服务端的连接数与用户数仍为 1。被踢的旧连接由设备冲突处理同步移除，
 //! 而客户端自己断开的连接只通知了业务层，没有从连接表移除，要等心跳超时才被清掉；在此之前它
@@ -14,14 +14,16 @@
 ))]
 
 use async_trait::async_trait;
-use flare_core::client::builder::flare::{FlareClient, FlareClientBuilder, MessageListener};
-use flare_core::common::config_types::TransportProtocol;
-use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::error::Result;
-use flare_core::common::protocol::Frame;
-use flare_core::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_core::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_core::server::{
+use flare_im_transport::client::builder::flare::{
+    FlareClient, FlareClientBuilder, MessageListener,
+};
+use flare_im_transport::common::config_types::TransportProtocol;
+use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::protocol::Frame;
+use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::server::{
     DeviceConflictStrategyBuilder, DeviceManager, FlareServer, FlareServerBuilder,
     ServerEventHandler,
 };
@@ -34,7 +36,7 @@ struct NoopHandler;
 #[async_trait]
 impl ServerEventHandler for NoopHandler {}
 
-/// `RUST_LOG=flare_core=debug` 时打印客户端与服务端日志，便于定位。
+/// `RUST_LOG=flare_im_transport=debug` 时打印客户端与服务端日志，便于定位。
 fn init_tracing() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())

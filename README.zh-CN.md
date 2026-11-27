@@ -25,11 +25,11 @@
 > 边界详情见 [GOVERNANCE.md](.github/GOVERNANCE.md)。
 
 
-[![Crates.io](https://img.shields.io/crates/v/flare-core.svg)](https://crates.io/crates/flare-core)
-[![Documentation](https://docs.rs/flare-core/badge.svg)](https://docs.rs/flare-core)
+[![Crates.io](https://img.shields.io/crates/v/flare-im-transport.svg)](https://crates.io/crates/flare-im-transport)
+[![Documentation](https://docs.rs/flare-im-transport/badge.svg)](https://docs.rs/flare-im-transport)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.94%2B-orange.svg)](https://www.rust-lang.org/)
-[![GitHub](https://img.shields.io/github/stars/flare-im/flare-core?style=social&label=GitHub)](https://github.com/flare-im/flare-im-transport)
+[![GitHub](https://img.shields.io/github/stars/flare-im/flare-im-transport?style=social&label=GitHub)](https://github.com/flare-im/flare-im-transport)
 
 [![WebSocket](https://img.shields.io/badge/WebSocket-ws%2Fwss-4CAF50)](https://github.com/flare-im/flare-im-transport)
 [![QUIC](https://img.shields.io/badge/QUIC-UDP%2FTLS-2196F3)](https://github.com/flare-im/flare-im-transport)
@@ -38,14 +38,14 @@
 [![Protobuf](https://img.shields.io/badge/Protobuf-negotiation-9C27B0)](https://github.com/flare-im/flare-im-transport)
 [![WASM](https://img.shields.io/badge/WASM-web%20client-FF9800)](https://github.com/flare-im/flare-im-transport)
 
-`flare-core` 是一个面向生产的 Rust 长连接工具库。它为即时通讯网关、聊天室、
+`flare-im-transport` 是一个面向生产的 Rust 长连接工具库。它为即时通讯网关、聊天室、
 推送通道、协作工具、低延迟应用后端等实时系统提供传输层基座。
 
 该 crate 聚焦传输层关注点：WebSocket、QUIC、TCP、连接协商、心跳、重连、
 序列化、压缩、加密以及可扩展的消息管道。诸如序列号分配、收件箱同步、
 推送策略、业务规则等 IM 产品语义，应当放在更上层的 crate 或服务中。
 
-API 文档：[docs.rs/flare-core](https://docs.rs/flare-core)
+API 文档：[docs.rs/flare-im-transport](https://docs.rs/flare-im-transport)
 
 ## 亮点
 
@@ -61,13 +61,13 @@ API 文档：[docs.rs/flare-core](https://docs.rs/flare-core)
 
 ```toml
 [dependencies]
-flare-core = "1.1"
+flare-im-transport = "1.1"
 ```
 
 仅服务端网关：
 
 ```toml
-flare-core = { version = "1.1", default-features = false, features = [
+flare-im-transport = { version = "1.1", default-features = false, features = [
     "server",
     "websocket",
     "quic",
@@ -79,7 +79,7 @@ flare-core = { version = "1.1", default-features = false, features = [
 原生客户端：
 
 ```toml
-flare-core = { version = "1.1", default-features = false, features = [
+flare-im-transport = { version = "1.1", default-features = false, features = [
     "client",
     "websocket",
     "quic",
@@ -91,14 +91,14 @@ flare-core = { version = "1.1", default-features = false, features = [
 TCP 与完整特性集：
 
 ```toml
-flare-core = { version = "1.1", features = ["tcp"] }
-flare-core = { version = "1.1", features = ["full"] }
+flare-im-transport = { version = "1.1", features = ["tcp"] }
+flare-im-transport = { version = "1.1", features = ["full"] }
 ```
 
 WASM WebSocket 客户端：
 
 ```toml
-flare-core = { version = "1.1", default-features = false, features = ["wasm"] }
+flare-im-transport = { version = "1.1", default-features = false, features = ["wasm"] }
 ```
 
 ```bash
@@ -119,7 +119,7 @@ cargo build --target wasm32-unknown-unknown --no-default-features --features was
 | `encryption-aes-gcm` | yes | AES-256-GCM 加密支持。 |
 | `full` | no | 默认能力加上 TCP。 |
 
-运行时可用 `flare_core::common::FeatureSet::current()` 查看已编译的能力集合。
+运行时可用 `flare_im_transport::common::FeatureSet::current()` 查看已编译的能力集合。
 
 ## 架构
 
@@ -154,17 +154,17 @@ Transport     HybridServer | HybridClient | WebSocket | QUIC | TCP
 
 ```toml
 [dependencies]
-flare-core = "1.1"
+flare-im-transport = "1.1"
 tokio = { version = "1", features = ["full"] }
 async-trait = "0.1"
 ```
 
 ```rust
 use async_trait::async_trait;
-use flare_core::common::error::Result;
-use flare_core::common::protocol::{Frame, PayloadCommand};
-use flare_core::server::events::handler::ServerEventHandler;
-use flare_core::server::FlareServerBuilder;
+use flare_im_transport::common::error::Result;
+use flare_im_transport::common::protocol::{Frame, PayloadCommand};
+use flare_im_transport::server::events::handler::ServerEventHandler;
+use flare_im_transport::server::FlareServerBuilder;
 use std::sync::Arc;
 
 struct Handler;
@@ -278,7 +278,7 @@ crate 级文档为 crates.io 和 docs.rs 保持英文。
 
 | Resource | Link |
 |----------|------|
-| API reference | [docs.rs/flare-core](https://docs.rs/flare-core) |
+| API reference | [docs.rs/flare-im-transport](https://docs.rs/flare-im-transport) |
 | Examples | [examples/README.md](https://github.com/flare-im/flare-im-transport/blob/main/examples/README.md) |
 | Performance report | [docs/performance-baseline.md](https://github.com/flare-im/flare-im-transport/blob/main/docs/performance-baseline.md) |
 | Issues | [GitHub Issues](https://github.com/flare-im/flare-im-transport/issues) |

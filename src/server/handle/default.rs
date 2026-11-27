@@ -17,9 +17,9 @@ use std::sync::Arc;
 /// # 示例
 ///
 /// ```rust
-/// use flare_core::server::ServerHandle;
-/// use flare_core::common::error::Result;
-/// use flare_core::common::protocol::Frame;
+/// use flare_im_transport::server::ServerHandle;
+/// use flare_im_transport::common::error::Result;
+/// use flare_im_transport::common::protocol::Frame;
 /// use std::sync::Arc;
 ///
 /// struct MyHandler {
@@ -120,9 +120,9 @@ pub trait ServerHandle: Send + Sync {
 /// # 示例
 ///
 /// ```rust
-/// use flare_core::server::DefaultServerHandle;
-/// use flare_core::server::connection::ConnectionManager;
-/// use flare_core::server::ConnectionManagerTrait;
+/// use flare_im_transport::server::DefaultServerHandle;
+/// use flare_im_transport::server::connection::ConnectionManager;
+/// use flare_im_transport::server::ConnectionManagerTrait;
 /// use std::sync::Arc;
 ///
 /// let connection_manager = Arc::new(ConnectionManager::new());

@@ -136,8 +136,8 @@ impl FlareClientBuilder {
     /// ## 示例
     ///
     /// ```rust,no_run
-    /// use flare_core::client::builder::flare::FlareClientBuilder;
-    /// use flare_core::transport::events::{ConnectionObserver, ConnectionEvent};
+    /// use flare_im_transport::client::builder::flare::FlareClientBuilder;
+    /// use flare_im_transport::transport::events::{ConnectionObserver, ConnectionEvent};
     /// use std::sync::Arc;
     ///
     /// struct MyObserver;

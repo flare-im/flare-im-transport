@@ -1,4 +1,4 @@
-//! Browser WebAssembly demo: flare-core `FlareClientBuilder` + WebSocket transport.
+//! Browser WebAssembly demo: flare-im-transport `FlareClientBuilder` + WebSocket transport.
 //!
 //! Designed to work with Native `flare_chat_server` (WebSocket @ :8080).
 
@@ -7,13 +7,13 @@ mod wasm_utils;
 
 use std::sync::{Arc, OnceLock};
 
-use flare_core::client::builder::flare::FlareClient;
-use flare_core::common::platform::{
+use flare_im_transport::client::builder::flare::FlareClient;
+use flare_im_transport::common::platform::{
     clear_runtime_encryption_key, format_now_rfc3339, has_runtime_encryption_key,
     parse_encryption_key_hex, parse_encryption_key_utf8, register_aes256_encryption,
     runtime_instance_id, set_runtime_encryption_key, wall_clock_ms, AES256_KEY_LEN,
 };
-use flare_core::common::protocol::{
+use flare_im_transport::common::protocol::{
     frame_with_payload_command, generate_message_id, send_message, Reliability,
 };
 use tokio::sync::Mutex;
@@ -41,7 +41,7 @@ fn log(msg: &str) {
     }
 }
 
-fn map_platform_err(err: flare_core::common::error::TransportError) -> JsValue {
+fn map_platform_err(err: flare_im_transport::common::error::TransportError) -> JsValue {
     JsValue::from_str(&err.to_string())
 }
 
