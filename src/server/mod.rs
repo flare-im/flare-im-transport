@@ -54,6 +54,5 @@ pub use transports::{ConnectionHandler, HybridServer, Server};
 
 // Re-export server-oriented error types for ergonomic imports.
 pub use crate::common::error::Result;
-pub use crate::common::error::ServerError;
 
 pub use crate::common::config_types::TransportProtocol;

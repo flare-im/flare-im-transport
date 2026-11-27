@@ -2,8 +2,8 @@
 //!
 //! 在不同格式之间转换证书和私钥
 
-use crate::common::error::FlareError;
 use crate::common::error::Result;
+use crate::common::error::TransportError;
 
 // PEM 解析用 rustls-pki-types 而非 rustls-pemfile：后者已停止维护
 // （RUSTSEC-2025-0134，且无修复版本），其能力已并入 pki-types 本身。
@@ -16,11 +16,11 @@ pub fn pem_cert_to_der(pem_data: &[u8]) -> Result<Vec<u8>> {
 
     match CertificateDer::pem_slice_iter(pem_data).next() {
         Some(Ok(cert)) => Ok(cert.to_vec()),
-        Some(Err(e)) => Err(FlareError::protocol_error(format!(
+        Some(Err(e)) => Err(TransportError::protocol_error(format!(
             "Failed to parse PEM certificate: {}",
             e
         ))),
-        None => Err(FlareError::protocol_error(
+        None => Err(TransportError::protocol_error(
             "No certificates found in PEM data".to_string(),
         )),
     }
@@ -38,10 +38,10 @@ pub fn pem_key_to_der(pem_data: &[u8]) -> Result<Vec<u8>> {
     match PrivateKeyDer::from_pem_slice(pem_data) {
         Ok(PrivateKeyDer::Pkcs8(key)) => Ok(key.secret_pkcs8_der().to_vec()),
         Ok(PrivateKeyDer::Sec1(key)) => Ok(key.secret_sec1_der().to_vec()),
-        Ok(_) => Err(FlareError::protocol_error(
+        Ok(_) => Err(TransportError::protocol_error(
             "Unsupported private key encoding in PEM data (expected PKCS#8 or SEC1)".to_string(),
         )),
-        Err(e) => Err(FlareError::protocol_error(format!(
+        Err(e) => Err(TransportError::protocol_error(format!(
             "No private key found in PEM data: {}",
             e
         ))),

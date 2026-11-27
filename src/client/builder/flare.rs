@@ -827,7 +827,7 @@ mod tests {
     /// 就再也不会重连。
     #[tokio::test]
     async fn websocket_protocol_errors_reach_the_listener() {
-        let protocol_error = crate::common::error::FlareError::connection_failed(
+        let protocol_error = crate::common::error::TransportError::connection_failed(
             "WebSocket protocol error: Encountered invalid opcode: 3".to_string(),
         );
 

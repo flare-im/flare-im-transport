@@ -3,7 +3,7 @@
 //! 提供 WebSocket 和 QUIC 客户端共享的逻辑和辅助函数
 
 use crate::client::transports::ClientCore;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::protocol::Frame;
 use crate::transport::connection::Connection;
 use crate::transport::events::{ConnectionEvent, ConnectionObserver};
@@ -122,7 +122,7 @@ impl ClientConnectionHelper {
         frame: &Frame,
     ) -> Result<()> {
         if !core.can_send() {
-            return Err(FlareError::connection_failed(
+            return Err(TransportError::connection_failed(
                 "Cannot send: connection state is not ready".to_string(),
             ));
         }
@@ -151,8 +151,8 @@ impl ClientConnectionHelper {
         let data = parser.serialize(frame)?;
         drop(parser);
 
-        let conn =
-            connection.ok_or_else(|| FlareError::connection_failed("Not connected".to_string()))?;
+        let conn = connection
+            .ok_or_else(|| TransportError::connection_failed("Not connected".to_string()))?;
 
         let mut c = conn.lock().await;
         c.send(&data).await?;
@@ -243,7 +243,7 @@ mod tests {
         fn add_observer(&mut self, _observer: crate::transport::events::ArcObserver) {}
         fn remove_observer(&mut self, _observer: crate::transport::events::ArcObserver) {}
         async fn send(&mut self, _data: &[u8]) -> Result<()> {
-            Err(FlareError::connection_closed("closed".to_string()))
+            Err(TransportError::connection_closed("closed".to_string()))
         }
         async fn close(&mut self) -> Result<()> {
             Ok(())

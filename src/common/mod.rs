@@ -46,7 +46,7 @@ pub use device::{
     DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceInfo, DevicePlatform,
 };
 pub use encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
-pub use error::{ClientError, ErrorBuilder, ErrorCode, FlareError, Result, ServerError};
+pub use error::{ErrorBuilder, ErrorCode, Result, TransportError};
 pub use features::FeatureSet;
 pub use kick::{DEVICE_CONFLICT_REASON, TENANT_UNAVAILABLE_REASON};
 pub use link::{CloseKind, ConnectAckInfo, ServerClose, ServerRejection};

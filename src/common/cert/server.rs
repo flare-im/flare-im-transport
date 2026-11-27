@@ -8,8 +8,8 @@ use crate::common::cert::{
     load_cert_der_from_file, load_key_der_from_file, pem_cert_to_der, pem_key_to_der,
 };
 use crate::common::config_types::TlsConfig;
-use crate::common::error::FlareError;
 use crate::common::error::Result;
+use crate::common::error::TransportError;
 use lazy_static::lazy_static;
 use rustls::ClientConfig;
 use rustls::pki_types::CertificateDer;
@@ -40,7 +40,9 @@ fn injected_pem(name: &str, value: Option<&str>) -> Result<Option<Vec<u8>>> {
     base64::engine::general_purpose::STANDARD
         .decode(value)
         .map(Some)
-        .map_err(|_| FlareError::protocol_error(format!("{name} is neither PEM nor base64 PEM")))
+        .map_err(|_| {
+            TransportError::protocol_error(format!("{name} is neither PEM nor base64 PEM"))
+        })
 }
 
 /// DER certificate and key from the injected values; `None` when neither is set.
@@ -54,7 +56,7 @@ fn injected_server_identity(
     ) {
         (None, None) => Ok(None),
         (Some(cert), Some(key)) => Ok(Some((pem_cert_to_der(&cert)?, pem_key_to_der(&key)?))),
-        _ => Err(FlareError::protocol_error(format!(
+        _ => Err(TransportError::protocol_error(format!(
             "{SERVER_CERT_ENV} and {SERVER_KEY_ENV} must be set together"
         ))),
     }
@@ -112,7 +114,7 @@ fn ensure_certificates_exist() -> Result<()> {
         // 确保证书目录存在
         if let Some(parent) = cert_path.parent() {
             fs::create_dir_all(parent).map_err(|e| {
-                FlareError::protocol_error(format!("Failed to create certs directory: {}", e))
+                TransportError::protocol_error(format!("Failed to create certs directory: {}", e))
             })?;
         }
 
@@ -124,7 +126,7 @@ fn ensure_certificates_exist() -> Result<()> {
         ];
 
         let certified_key = rcgen::generate_simple_self_signed(subject_alt_names).map_err(|e| {
-            FlareError::protocol_error(format!("Failed to generate certificate: {}", e))
+            TransportError::protocol_error(format!("Failed to generate certificate: {}", e))
         })?;
 
         let cert_der = certified_key.cert.der().to_vec();
@@ -132,12 +134,12 @@ fn ensure_certificates_exist() -> Result<()> {
 
         // 保存证书
         fs::write(cert_path, &cert_der).map_err(|e| {
-            FlareError::protocol_error(format!("Failed to write certificate file: {}", e))
+            TransportError::protocol_error(format!("Failed to write certificate file: {}", e))
         })?;
 
         // 保存私钥
         fs::write(key_path, &key_der).map_err(|e| {
-            FlareError::protocol_error(format!("Failed to write private key file: {}", e))
+            TransportError::protocol_error(format!("Failed to write private key file: {}", e))
         })?;
 
         tracing::info!("自动生成证书: certs/server.crt 和 certs/server.key");
@@ -195,7 +197,7 @@ pub fn create_client_config_with_cert<P: AsRef<Path>>(cert_path: P) -> Result<Cl
 
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add(cert.clone()).map_err(|e| {
-        FlareError::protocol_error(format!("Failed to add certificate to root store: {}", e))
+        TransportError::protocol_error(format!("Failed to add certificate to root store: {}", e))
     })?;
 
     Ok(ClientConfig::builder()
@@ -212,7 +214,9 @@ pub fn create_client_config_with_tls(tls: &TlsConfig) -> Result<ClientConfig> {
         let verifier = rustls::client::WebPkiServerVerifier::builder(Arc::new(root_store))
             .build()
             .map_err(|e| {
-                FlareError::protocol_error(format!("Failed to build webpki server verifier: {e}"))
+                TransportError::protocol_error(format!(
+                    "Failed to build webpki server verifier: {e}"
+                ))
             })?;
         let policy = TlsPinningPolicy::from_tls_config(tls)?;
         let verifier = Arc::new(PinnedServerCertVerifier::new(verifier, policy));
@@ -253,7 +257,7 @@ fn load_existing_default_server_cert_der() -> Result<Option<Vec<u8>>> {
 fn add_root_certificate(root_store: &mut rustls::RootCertStore, cert_der: Vec<u8>) -> Result<()> {
     let cert = CertificateDer::from(cert_der);
     root_store.add(cert).map_err(|e| {
-        FlareError::protocol_error(format!("Failed to add certificate to root store: {}", e))
+        TransportError::protocol_error(format!("Failed to add certificate to root store: {}", e))
     })?;
     Ok(())
 }

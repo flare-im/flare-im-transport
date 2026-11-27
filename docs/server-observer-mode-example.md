@@ -217,7 +217,7 @@ async fn main() -> Result<()> {
         if let Some(manager_trait) = server.get_server_handle_components() {
             Arc::new(DefaultServerHandle::new(manager_trait))
         } else {
-            return Err(flare_core::common::error::FlareError::protocol_error(
+            return Err(flare_core::common::error::TransportError::protocol_error(
                 "无法获取连接管理器".to_string(),
             ));
         };

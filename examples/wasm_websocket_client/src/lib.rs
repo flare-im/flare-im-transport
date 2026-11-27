@@ -41,7 +41,7 @@ fn log(msg: &str) {
     }
 }
 
-fn map_platform_err(err: flare_core::common::error::FlareError) -> JsValue {
+fn map_platform_err(err: flare_core::common::error::TransportError) -> JsValue {
     JsValue::from_str(&err.to_string())
 }
 

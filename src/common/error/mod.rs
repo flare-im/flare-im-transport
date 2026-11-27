@@ -6,21 +6,21 @@
 //!
 //! - `code` - 错误代码和错误类别定义
 //! - `localized` - 国际化错误信息结构
-//! - `flare_error` - Flare IM 统一错误类型
+//! - `transport_error` - 传输层错误类型 `TransportError`
 //! - `builder` - 错误构建器（链式 API）
 //! - `conversions` - 错误类型转换实现
 
 pub mod builder;
 pub mod code;
 mod conversions;
-pub mod flare_error;
 pub mod localized;
+pub mod transport_error;
 
 // 重新导出公共类型和函数
 pub use builder::ErrorBuilder;
 pub use code::{ErrorCategory, ErrorCode};
-pub use flare_error::{ClientError, FlareError, Result, ServerError};
 pub use localized::LocalizedError;
+pub use transport_error::{Result, TransportError};
 
 #[cfg(test)]
 mod tests {
@@ -80,8 +80,8 @@ mod tests {
     }
 
     #[test]
-    fn test_flare_error() {
-        let error = FlareError::user_not_found("user123");
+    fn test_transport_error() {
+        let error = TransportError::user_not_found("user123");
 
         assert_eq!(error.code(), Some(ErrorCode::UserNotFound));
         assert_eq!(error.reason(), "用户不存在");
@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn test_error_conversion() {
         let io_err = std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "连接被拒绝");
-        let flare_err: FlareError = io_err.into();
+        let flare_err: TransportError = io_err.into();
         assert!(flare_err.reason().contains("连接被拒绝"));
     }
 }

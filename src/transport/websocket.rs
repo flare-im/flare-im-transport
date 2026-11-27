@@ -1,4 +1,4 @@
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::protocol::{Reliability, frame_with_system_command, pong};
 use crate::transport::connection::Connection;
 use crate::transport::events::{
@@ -122,7 +122,7 @@ impl WebSocketTransport {
             {
                 ConnectionEvent::Disconnected(format!("WebSocket peer disconnected: {}", err))
             }
-            other => ConnectionEvent::Error(FlareError::connection_failed(other.to_string())),
+            other => ConnectionEvent::Error(TransportError::connection_failed(other.to_string())),
         }
     }
 
@@ -332,11 +332,11 @@ impl WebSocketTransport {
         if let Some(frame) = frame {
             sink.send(Message::Close(Some(frame)))
                 .await
-                .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+                .map_err(|e| TransportError::connection_failed(e.to_string()))?;
         }
         sink.close()
             .await
-            .map_err(|e| FlareError::connection_failed(e.to_string()))
+            .map_err(|e| TransportError::connection_failed(e.to_string()))
     }
 
     /// 发送 WebSocket 协议层的 PONG 响应 (TLS)
@@ -348,7 +348,7 @@ impl WebSocketTransport {
         let mut sink = sink.lock().await;
         sink.send(Message::Pong(Bytes::from(data.to_vec())))
             .await
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
         Ok(())
     }
 
@@ -360,7 +360,7 @@ impl WebSocketTransport {
         let mut sink = sink.lock().await;
         sink.send(Message::Pong(Bytes::from(data.to_vec())))
             .await
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
         Ok(())
     }
 
@@ -373,7 +373,7 @@ impl WebSocketTransport {
         let mut buf = Vec::new();
         pong_frame
             .encode(&mut buf)
-            .map_err(|e| FlareError::encoding_error(e.to_string()))?;
+            .map_err(|e| TransportError::encoding_error(e.to_string()))?;
 
         Ok(buf)
     }
@@ -390,7 +390,7 @@ impl WebSocketTransport {
         let mut sink = sink.lock().await;
         sink.send(Message::Binary(Bytes::from(pong_data)))
             .await
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
 
         Ok(())
     }
@@ -406,7 +406,7 @@ impl WebSocketTransport {
         let mut sink = sink.lock().await;
         sink.send(Message::Binary(Bytes::from(pong_data)))
             .await
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
 
         Ok(())
     }
@@ -436,7 +436,7 @@ impl Connection for WebSocketTransport {
 
     async fn send(&mut self, data: &[u8]) -> Result<()> {
         if self.is_closed.load(Ordering::SeqCst) {
-            return Err(FlareError::connection_closed(
+            return Err(TransportError::connection_closed(
                 CONNECTION_CLOSED_REASON.to_string(),
             ));
         }
@@ -451,13 +451,13 @@ impl Connection for WebSocketTransport {
                 let mut s = sink.lock().await;
                 s.send(message)
                     .await
-                    .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+                    .map_err(|e| TransportError::connection_failed(e.to_string()))?;
             }
             WebSocketSink::Plain(sink) => {
                 let mut s = sink.lock().await;
                 s.send(message)
                     .await
-                    .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+                    .map_err(|e| TransportError::connection_failed(e.to_string()))?;
             }
         }
         Ok(())

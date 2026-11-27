@@ -185,7 +185,7 @@ impl MessageParser {
             } else {
                 format!("{:?}", format)
             };
-            crate::common::error::FlareError::deserialization_error(format!(
+            crate::common::error::TransportError::deserialization_error(format!(
                 "Serializer not found: {}",
                 format_info
             ))
@@ -228,7 +228,7 @@ impl MessageParser {
             } else {
                 format!("{:?}", format)
             };
-            crate::common::error::FlareError::encoding_error(format!(
+            crate::common::error::TransportError::encoding_error(format!(
                 "Serializer not found: {}",
                 format_info
             ))
@@ -326,7 +326,7 @@ impl MessageParser {
                 encryptor_name, registered
             );
             tracing::error!("{}", error_msg);
-            crate::common::error::FlareError::deserialization_error(error_msg)
+            crate::common::error::TransportError::deserialization_error(error_msg)
         })?;
 
         match encryptor.decrypt(data) {
@@ -340,7 +340,7 @@ impl MessageParser {
                     );
                     Ok(data.to_vec())
                 } else {
-                    Err(crate::common::error::FlareError::deserialization_error(
+                    Err(crate::common::error::TransportError::deserialization_error(
                         format!(
                             "解密失败: encryption={:?}, error={}, data_len={}",
                             self.default_encryption,
@@ -378,7 +378,7 @@ impl MessageParser {
                 encryptor_name, registered
             );
             tracing::error!("{}", error_msg);
-            crate::common::error::FlareError::encoding_error(error_msg)
+            crate::common::error::TransportError::encoding_error(error_msg)
         })?;
 
         // 加密数据
@@ -420,7 +420,7 @@ impl MessageParser {
                         Ok(data.to_vec())
                     } else {
                         // 严格模式：配置了压缩但数据未压缩，返回错误
-                        Err(crate::common::error::FlareError::deserialization_error(
+                        Err(crate::common::error::TransportError::deserialization_error(
                             format!(
                                 "解压缩失败（严格模式）: 配置了压缩 {:?} 但数据未压缩",
                                 self.default_compression
@@ -439,7 +439,7 @@ impl MessageParser {
                     Ok(data.to_vec())
                 } else {
                     // 严格模式：解压缩失败直接返回错误
-                    Err(crate::common::error::FlareError::deserialization_error(
+                    Err(crate::common::error::TransportError::deserialization_error(
                         format!(
                             "解压缩失败（严格模式）: compression={:?}, error={}",
                             self.default_compression, e
@@ -495,7 +495,7 @@ impl MessageParser {
                 } else {
                     format!("format {:?}", self.default_format)
                 };
-                crate::common::error::FlareError::deserialization_error(format!(
+                crate::common::error::TransportError::deserialization_error(format!(
                     "Serializer not found for {}",
                     format_info
                 ))
@@ -506,7 +506,7 @@ impl MessageParser {
                 } else {
                     format!("format {:?}", self.default_format)
                 };
-                crate::common::error::FlareError::deserialization_error(format!(
+                crate::common::error::TransportError::deserialization_error(format!(
                     "反序列化失败（严格模式）: {}, error={}",
                     format_info, e
                 ))
@@ -523,7 +523,7 @@ impl MessageParser {
                     .and_then(|serializer| serializer.deserialize(data).ok())
             })
             .ok_or_else(|| {
-                crate::common::error::FlareError::deserialization_error(
+                crate::common::error::TransportError::deserialization_error(
                     "Failed to parse message: no compatible serializer found".to_string(),
                 )
             })

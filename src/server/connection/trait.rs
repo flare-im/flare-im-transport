@@ -165,13 +165,13 @@ pub trait ConnectionManagerTrait: Send + Sync + std::any::Any {
                 }).unwrap_or(false);
 
                 if !is_system_command {
-                    return Err(crate::common::error::FlareError::authentication_failed(
+                    return Err(crate::common::error::TransportError::authentication_failed(
                         format!("连接 {} 未验证，无法发送消息", connection_id),
                     ));
                 }
             }
         } else {
-            return Err(crate::common::error::FlareError::connection_failed(
+            return Err(crate::common::error::TransportError::connection_failed(
                 format!("连接 {} 不存在", connection_id),
             ));
         }

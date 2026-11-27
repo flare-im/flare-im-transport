@@ -74,5 +74,4 @@ pub use transports::QUICClient;
 pub use transports::TCPClient;
 
 pub use crate::common::config_types::TransportProtocol;
-pub use crate::common::error::ClientError;
 pub use crate::common::error::Result;

@@ -10,7 +10,7 @@ use web_sys::{BinaryType, CloseEvent, ErrorEvent, MessageEvent, WebSocket};
 
 use crate::common::platform::{MonotonicInstant, monotonic_now, timeout, yield_to_event_loop};
 
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::transport::connection::Connection;
 use crate::transport::events::{
     ArcObserver, ConnectionEvent, deliver_to_observer,
@@ -30,20 +30,20 @@ impl SendWebSocket {
     fn new(url: &str) -> Result<Self> {
         WebSocket::new(url)
             .map(|ws| Self(ws))
-            .map_err(|_| FlareError::connection_failed(format!("WebSocket::new failed: {url}")))
+            .map_err(|_| TransportError::connection_failed(format!("WebSocket::new failed: {url}")))
     }
 
     fn send(&self, data: &[u8]) -> Result<()> {
         let ready_state = self.0.ready_state();
         if ready_state != WebSocket::OPEN {
-            return Err(FlareError::connection_failed(format!(
+            return Err(TransportError::connection_failed(format!(
                 "WebSocket send skipped: ready_state={ready_state}"
             )));
         }
 
         self.0
             .send_with_u8_array(data)
-            .map_err(|_| FlareError::connection_failed("WebSocket send failed".to_string()))
+            .map_err(|_| TransportError::connection_failed("WebSocket send failed".to_string()))
     }
 
     fn close(&self) {
@@ -144,7 +144,7 @@ impl WebSocketTransport {
                     event.reason()
                 };
                 if let Some(tx) = opening.lock().ok().and_then(|mut slot| slot.take()) {
-                    let _ = tx.send(Err(FlareError::connection_failed(reason)));
+                    let _ = tx.send(Err(TransportError::connection_failed(reason)));
                     return;
                 }
                 Self::dispatch_observers_and_clear(
@@ -160,14 +160,14 @@ impl WebSocketTransport {
             let observers = Arc::clone(&observers);
             let onerror = Closure::wrap(Box::new(move |_event: ErrorEvent| {
                 if let Some(tx) = opening.lock().ok().and_then(|mut slot| slot.take()) {
-                    let _ = tx.send(Err(FlareError::connection_failed(
+                    let _ = tx.send(Err(TransportError::connection_failed(
                         "WebSocket error before opening".to_string(),
                     )));
                     return;
                 }
                 Self::dispatch_observers_and_clear(
                     &observers,
-                    &ConnectionEvent::Error(FlareError::connection_failed(
+                    &ConnectionEvent::Error(TransportError::connection_failed(
                         "WebSocket error".to_string(),
                     )),
                 );
@@ -178,10 +178,10 @@ impl WebSocketTransport {
 
         let result = timeout(std::time::Duration::from_secs(30), open_rx)
             .await
-            .map_err(|_| FlareError::connection_timeout("WebSocket open timeout".to_string()))
+            .map_err(|_| TransportError::connection_timeout("WebSocket open timeout".to_string()))
             .and_then(|result| {
                 result.map_err(|_| {
-                    FlareError::connection_failed("WebSocket open channel closed".to_string())
+                    TransportError::connection_failed("WebSocket open channel closed".to_string())
                 })
             })
             .and_then(|result| result);

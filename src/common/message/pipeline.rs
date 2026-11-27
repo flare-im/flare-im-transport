@@ -3,7 +3,7 @@
 //! 提供统一的消息处理流程，支持中间件、观察者、自动序列化/压缩
 
 use crate::common::MessageParser;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::protocol::Frame;
 use crate::transport::events::ConnectionEvent;
 use async_trait::async_trait;
@@ -206,7 +206,7 @@ impl MessagePipeline {
         // 1. 解析消息（自动解压、反序列化）
         let parser = self.parser.lock().await;
         let frame = parser.parse(data).map_err(|e| {
-            FlareError::deserialization_error(format!("Failed to parse message: {}", e))
+            TransportError::deserialization_error(format!("Failed to parse message: {}", e))
         })?;
         let parser_snapshot = parser.clone();
         drop(parser);
@@ -219,7 +219,7 @@ impl MessagePipeline {
         // 3. 序列化响应（如果有）
         if let Some(response_frame) = response {
             let response_data = parser_snapshot.serialize(&response_frame).map_err(|e| {
-                FlareError::encoding_error(format!("Failed to serialize response: {}", e))
+                TransportError::encoding_error(format!("Failed to serialize response: {}", e))
             })?;
             Ok(Some(response_data))
         } else {

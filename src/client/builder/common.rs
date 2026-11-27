@@ -15,8 +15,8 @@ use crate::client::HybridClient;
 use crate::client::WebSocketClient;
 
 /// 未连接（或还没协商完成）时发送返回的错误。客户端不自己重连：重连由上层新建客户端完成。
-fn not_connected() -> crate::common::error::FlareError {
-    crate::common::error::FlareError::localized(
+fn not_connected() -> crate::common::error::TransportError {
+    crate::common::error::TransportError::localized(
         crate::common::error::ErrorCode::NotConnected,
         "not connected; reconnecting is left to the caller",
     )
@@ -24,8 +24,8 @@ fn not_connected() -> crate::common::error::FlareError {
 
 /// 服务端以结束会话的原因（设备冲突、租户不可用）踢掉这个客户端之后，发送返回的错误：
 /// 不是可重试的连接错误，恢复要由应用重新登录后显式建连。
-fn session_ended_by_server_error(reason: &str) -> crate::common::error::FlareError {
-    crate::common::error::FlareError::localized(
+fn session_ended_by_server_error(reason: &str) -> crate::common::error::TransportError {
+    crate::common::error::TransportError::localized(
         crate::common::error::ErrorCode::NotConnected,
         format!("{reason}: the server ended this session; not reconnecting"),
     )

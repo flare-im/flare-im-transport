@@ -359,7 +359,7 @@ impl ServerMessageWrapper {
             connection_id,
             message_id
         );
-        Err(crate::common::error::FlareError::general_error(
+        Err(crate::common::error::TransportError::general_error(
             "Unknown message type",
         ))
     }

@@ -3,7 +3,7 @@
 //! 提供常用的序列化格式实现
 
 use super::traits::Serializer;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::protobuf_decoder::safe_protobuf_decode;
 use crate::common::protocol::{Frame, SerializationFormat};
 
@@ -14,14 +14,15 @@ impl Serializer for ProtobufSerializer {
     fn serialize(&self, frame: &Frame) -> Result<Vec<u8>> {
         let mut buf = Vec::new();
         prost::Message::encode(frame, &mut buf)
-            .map_err(|e| FlareError::encoding_error(format!("Protobuf encode error: {}", e)))?;
+            .map_err(|e| TransportError::encoding_error(format!("Protobuf encode error: {}", e)))?;
         Ok(buf)
     }
 
     fn deserialize(&self, data: &[u8]) -> Result<Frame> {
         // 使用安全的protobuf解码函数
-        safe_protobuf_decode::<Frame>(data)
-            .map_err(|e| FlareError::deserialization_error(format!("Protobuf decode error: {}", e)))
+        safe_protobuf_decode::<Frame>(data).map_err(|e| {
+            TransportError::deserialization_error(format!("Protobuf decode error: {}", e))
+        })
     }
 
     fn format(&self) -> SerializationFormat {
@@ -45,12 +46,12 @@ pub struct JsonSerializer;
 impl Serializer for JsonSerializer {
     fn serialize(&self, frame: &Frame) -> Result<Vec<u8>> {
         serde_json::to_vec(frame)
-            .map_err(|e| FlareError::serialization_error(format!("JSON encode error: {}", e)))
+            .map_err(|e| TransportError::serialization_error(format!("JSON encode error: {}", e)))
     }
 
     fn deserialize(&self, data: &[u8]) -> Result<Frame> {
         serde_json::from_slice(data)
-            .map_err(|e| FlareError::deserialization_error(format!("JSON decode error: {}", e)))
+            .map_err(|e| TransportError::deserialization_error(format!("JSON decode error: {}", e)))
     }
 
     fn format(&self) -> SerializationFormat {

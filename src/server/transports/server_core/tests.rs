@@ -270,7 +270,7 @@ fn upgrade_details_are_not_invented_when_the_floor_is_unreadable() {
         Some((20302, Some("https://example.com/download".to_string())))
     );
     let with_params =
-        |params: Option<HashMap<String, String>>| crate::common::error::FlareError::Localized {
+        |params: Option<HashMap<String, String>>| crate::common::error::TransportError::Localized {
             code: crate::common::error::ErrorCode::UpgradeRequired,
             reason: "UPGRADE_REQUIRED".to_string(),
             details: None,
@@ -553,7 +553,7 @@ impl Authenticator for BrokenAuthenticator {
         _device_info: Option<&crate::common::device::DeviceInfo>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
-        Err(crate::common::error::FlareError::System(
+        Err(crate::common::error::TransportError::System(
             "tenant db pool timed out".to_string(),
         ))
     }
@@ -696,7 +696,7 @@ fn only_typed_reasons_reach_the_client() {
 }
 
 /// `on_connect` 总是按给定错误失败，模拟业务层登记会话时被拒（如租户刚停用）。
-struct FailingConnect(crate::common::error::FlareError);
+struct FailingConnect(crate::common::error::TransportError);
 
 #[async_trait]
 impl ServerEventHandler for FailingConnect {
@@ -710,17 +710,17 @@ impl ServerEventHandler for FailingConnect {
 /// 错误码时原样下发，否则只给错误码本身，内部错误文本不下发。
 #[tokio::test]
 async fn connect_failing_after_the_ack_tells_the_client_why_before_the_close() {
-    use crate::common::error::{ErrorCode, FlareError};
+    use crate::common::error::{ErrorCode, TransportError};
     use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
     use crate::common::protocol::flare::core::commands::{command, system_command};
     for (error, reason, code) in [
         (
-            FlareError::localized(ErrorCode::PermissionDenied, "TENANT_UNAVAILABLE"),
+            TransportError::localized(ErrorCode::PermissionDenied, "TENANT_UNAVAILABLE"),
             "TENANT_UNAVAILABLE",
             "PERMISSION_DENIED",
         ),
         (
-            FlareError::localized(
+            TransportError::localized(
                 ErrorCode::ServiceUnavailable,
                 "Signaling login failed: online unreachable",
             ),
@@ -728,7 +728,7 @@ async fn connect_failing_after_the_ack_tells_the_client_why_before_the_close() {
             "SERVICE_UNAVAILABLE",
         ),
         (
-            FlareError::System("internal state".to_string()),
+            TransportError::System("internal state".to_string()),
             "CONNECTION_FAILED",
             "CONNECTION_FAILED",
         ),

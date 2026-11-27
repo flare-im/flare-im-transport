@@ -8,7 +8,7 @@
 //! [`TENANT_ID_METADATA_KEY`]（认证结果写入），没有租户的连接归入默认租户
 //! [`DEFAULT_TENANT_ID`](crate::server::device::DEFAULT_TENANT_ID)。
 
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::server::auth::TENANT_ID_METADATA_KEY;
 use crate::server::connection::r#trait::{
     ConnectionManagerTrait, ConnectionStats as TraitConnectionStats,
@@ -134,7 +134,7 @@ impl ConnectionWriteQueue {
         }
 
         let handle = tokio::runtime::Handle::try_current().map_err(|_| {
-            FlareError::connection_failed("Connection write queue requires a Tokio runtime")
+            TransportError::connection_failed("Connection write queue requires a Tokio runtime")
         })?;
 
         if self
@@ -152,7 +152,7 @@ impl ConnectionWriteQueue {
             .and_then(|mut receiver| receiver.take())
         else {
             self.closed.store(true, Ordering::Release);
-            return Err(FlareError::connection_closed(
+            return Err(TransportError::connection_closed(
                 "Connection write queue receiver is unavailable",
             ));
         };
@@ -171,7 +171,7 @@ impl ConnectionWriteQueue {
 
     fn try_enqueue(&self, data: &[u8]) -> Result<()> {
         if self.closed.load(Ordering::Acquire) {
-            return Err(FlareError::connection_closed(
+            return Err(TransportError::connection_closed(
                 "Connection write queue is closed",
             ));
         }
@@ -183,10 +183,10 @@ impl ConnectionWriteQueue {
             })
             .map_err(|err| match err {
                 mpsc::error::TrySendError::Full(_) => {
-                    FlareError::connection_timeout("Connection write queue is full")
+                    TransportError::connection_timeout("Connection write queue is full")
                 }
                 mpsc::error::TrySendError::Closed(_) => {
-                    FlareError::connection_closed("Connection write queue is closed")
+                    TransportError::connection_closed("Connection write queue is closed")
                 }
             })
     }

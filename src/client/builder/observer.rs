@@ -174,7 +174,7 @@ impl ObserverClientBuilder {
     /// 拒绝的类别，或各协议的失败汇总（类型化的结果见 [`HybridClient::connect_with_race`]）。
     pub async fn build_with_race(self) -> Result<ObserverClient> {
         let observer = self.observer.ok_or_else(|| {
-            crate::common::error::FlareError::general_error("Observer is required")
+            crate::common::error::TransportError::general_error("Observer is required")
         })?;
 
         let mut client = HybridClient::new(self.base.config)?;
@@ -195,7 +195,7 @@ impl ObserverClientBuilder {
     /// 构建客户端
     pub fn build(self) -> Result<ObserverClient> {
         let observer = self.observer.ok_or_else(|| {
-            crate::common::error::FlareError::general_error("Observer is required")
+            crate::common::error::TransportError::general_error("Observer is required")
         })?;
 
         let mut client = HybridClient::new(self.base.config)?;

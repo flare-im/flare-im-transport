@@ -46,13 +46,13 @@ pub fn example_json_serialization() -> String {
 /// 示例：从 Protobuf 反序列化
 pub fn example_protobuf_deserialization(data: &[u8]) -> Result<Frame> {
     Frame::decode(data)
-        .map_err(|e| crate::common::error::FlareError::deserialization_error(e.to_string()))
+        .map_err(|e| crate::common::error::TransportError::deserialization_error(e.to_string()))
 }
 
 /// 示例：从 JSON 反序列化
 pub fn example_json_deserialization(data: &str) -> Result<Frame> {
     serde_json::from_str(data)
-        .map_err(|e| crate::common::error::FlareError::deserialization_error(e.to_string()))
+        .map_err(|e| crate::common::error::TransportError::deserialization_error(e.to_string()))
 }
 
 #[cfg(test)]

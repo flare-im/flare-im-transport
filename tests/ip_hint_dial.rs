@@ -19,7 +19,7 @@ use flare_core::client::{Client, ClientConfig, QUICClient, WebSocketClient};
 use flare_core::common::cert::spki_sha256_pin;
 use flare_core::common::config_types::{TlsConfig, TransportProtocol};
 use flare_core::common::device::{DeviceInfo, DevicePlatform};
-use flare_core::common::error::FlareError;
+use flare_core::common::error::TransportError;
 use flare_core::server::{FlareServerBuilder, ServerEventHandler};
 use quinn::crypto::rustls::{HandshakeData, QuicServerConfig};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
@@ -82,11 +82,11 @@ fn right_pin(identity: &Identity) -> String {
     spki_sha256_pin(&identity.cert).expect("SPKI pin")
 }
 
-fn failure(error: &FlareError) -> AttemptFailure {
+fn failure(error: &TransportError) -> AttemptFailure {
     AttemptFailure::from_establish_error(error)
 }
 
-fn is_tls(error: &FlareError) -> bool {
+fn is_tls(error: &TransportError) -> bool {
     matches!(failure(error), AttemptFailure::Tls { .. })
 }
 

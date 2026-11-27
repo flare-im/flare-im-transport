@@ -8,7 +8,7 @@ use crate::client::link::AttemptFailure;
 use crate::client::transports::common::{ClientConnectionHelper, ClientMessageObserver};
 use crate::client::transports::{Client, ClientCore};
 use crate::common::config_types::TlsConfig;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::generate_id;
 use crate::common::platform::timeout;
 use crate::common::protocol::Frame;
@@ -117,18 +117,18 @@ impl QUICClient {
             create_client_config()
         }
         .map_err(|e| {
-            FlareError::protocol_error(format!("Failed to create client TLS config: {}", e))
+            TransportError::protocol_error(format!("Failed to create client TLS config: {}", e))
         })?;
 
         let rustls_config_arc = Arc::new(rustls_config);
         let quic_crypto_config = QuicClientConfig::try_from(rustls_config_arc).map_err(|e| {
-            FlareError::protocol_error(format!("Failed to create QUIC client config: {}", e))
+            TransportError::protocol_error(format!("Failed to create QUIC client config: {}", e))
         })?;
 
         let client_config = quinn::ClientConfig::new(Arc::new(quic_crypto_config));
 
         let mut endpoint = Endpoint::client("[::]:0".parse().unwrap()).map_err(|e| {
-            FlareError::connection_failed(format!("Failed to create endpoint: {}", e))
+            TransportError::connection_failed(format!("Failed to create endpoint: {}", e))
         })?;
 
         endpoint.set_default_client_config(client_config.clone());
@@ -189,10 +189,9 @@ impl QUICClient {
         let (addresses, hostname) = self.parse_server_address().await?;
 
         // 获取 endpoint
-        let endpoint = self
-            .endpoint
-            .as_ref()
-            .ok_or_else(|| FlareError::connection_failed("Endpoint not initialized".to_string()))?;
+        let endpoint = self.endpoint.as_ref().ok_or_else(|| {
+            TransportError::connection_failed("Endpoint not initialized".to_string())
+        })?;
 
         // 建立连接：IP 提示只换拨到的地址，握手的 SNI 与证书校验始终按 hostname
         let attempts = async {
@@ -214,8 +213,9 @@ impl QUICClient {
                     }
                 }
             }
-            Err(last_error
-                .unwrap_or_else(|| FlareError::connection_failed("No address to dial".to_string())))
+            Err(last_error.unwrap_or_else(|| {
+                TransportError::connection_failed("No address to dial".to_string())
+            }))
         };
         // 解析已经用掉一部分时限：按剩下的算，否则竞速的时限先到。
         dial::watch_dial(
@@ -236,18 +236,18 @@ impl QUICClient {
     ) -> Result<Box<dyn Connection>> {
         let connecting = endpoint
             .connect(address, hostname)
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
 
         let quinn_connection = timeout(limit, connecting)
             .await
-            .map_err(|_| FlareError::connection_timeout("Connection timeout".to_string()))?
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|_| TransportError::connection_timeout("Connection timeout".to_string()))?
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
 
         // 打开双向流
         let (send, recv) = quinn_connection
             .open_bi()
             .await
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
 
         let transport = QUICTransport::new(send, recv);
         Ok(Box::new(transport))
@@ -287,7 +287,7 @@ impl QUICClient {
             .rsplit_once(':')
             .and_then(|(host, port)| Some((host, port.parse::<u16>().ok()?)))
             .ok_or_else(|| {
-                FlareError::protocol_error(format!(
+                TransportError::protocol_error(format!(
                     "DNS lookup failed: invalid socket address {address_str}"
                 ))
             })?;
@@ -299,7 +299,7 @@ impl QUICClient {
             self.config.connect_timeout,
         )
         .await
-        .map_err(|e| FlareError::protocol_error(format!("DNS lookup failed: {}", e)))?;
+        .map_err(|e| TransportError::protocol_error(format!("DNS lookup failed: {}", e)))?;
         chosen.addresses.truncate(dial::MAX_HANDSHAKE_ADDRESSES);
         Ok(chosen.addresses)
     }
@@ -341,7 +341,7 @@ impl QUICClient {
 impl Client for QUICClient {
     async fn connect(&mut self) -> Result<()> {
         if !self.core.can_connect() {
-            return Err(FlareError::protocol_error(
+            return Err(TransportError::protocol_error(
                 "Cannot connect: connection state is not ready".to_string(),
             ));
         }

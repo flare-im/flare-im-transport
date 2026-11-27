@@ -3,7 +3,7 @@
 //! 提供常用的压缩算法实现
 
 use super::traits::Compressor;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 
 /// 压缩算法类型枚举
 ///
@@ -143,17 +143,17 @@ impl Compressor for GzipCompressor {
 
             let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
             encoder.write_all(data).map_err(|e| {
-                FlareError::encoding_error(format!("Gzip compression failed: {}", e))
+                TransportError::encoding_error(format!("Gzip compression failed: {}", e))
             })?;
             encoder.finish().map_err(|e| {
-                FlareError::encoding_error(format!("Gzip compression finish failed: {}", e))
+                TransportError::encoding_error(format!("Gzip compression finish failed: {}", e))
             })
         }
 
         #[cfg(not(feature = "compression-gzip"))]
         {
             let _ = data;
-            Err(FlareError::operation_not_supported(
+            Err(TransportError::operation_not_supported(
                 "gzip compression feature is disabled",
             ))
         }
@@ -169,10 +169,10 @@ impl Compressor for GzipCompressor {
             let mut decoder = GzDecoder::new(data).take(MAX_GZIP_DECOMPRESSED_LEN + 1);
             let mut decompressed = Vec::new();
             decoder.read_to_end(&mut decompressed).map_err(|e| {
-                FlareError::encoding_error(format!("Gzip decompression failed: {}", e))
+                TransportError::encoding_error(format!("Gzip decompression failed: {}", e))
             })?;
             if decompressed.len() as u64 > MAX_GZIP_DECOMPRESSED_LEN {
-                return Err(FlareError::encoding_error(format!(
+                return Err(TransportError::encoding_error(format!(
                     "Gzip decompressed payload exceeds limit ({MAX_GZIP_DECOMPRESSED_LEN} bytes)"
                 )));
             }
@@ -182,7 +182,7 @@ impl Compressor for GzipCompressor {
         #[cfg(not(feature = "compression-gzip"))]
         {
             let _ = data;
-            Err(FlareError::operation_not_supported(
+            Err(TransportError::operation_not_supported(
                 "gzip compression feature is disabled",
             ))
         }

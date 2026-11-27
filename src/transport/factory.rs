@@ -1,4 +1,4 @@
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::transport::connection::Connection;
 #[cfg(feature = "quic")]
 use crate::transport::quic::QUICTransport;
@@ -53,7 +53,7 @@ impl TransportFactory {
                 Ok(Box::new(TCPTransport::new(tcp_stream)))
             }
             #[allow(unreachable_patterns)]
-            _ => Err(FlareError::protocol_error(
+            _ => Err(TransportError::protocol_error(
                 "Mismatched transport type and stream",
             )),
         }

@@ -29,10 +29,10 @@ impl ConnectionManager {
         let mut shard = self
             .connection_shard(connection_id)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock connection shard"))?;
 
         let (_, _, info) = shard.get_mut(connection_id).ok_or_else(|| {
-            FlareError::protocol_error(format!("Connection {} not found", connection_id))
+            TransportError::protocol_error(format!("Connection {} not found", connection_id))
         })?;
 
         let before = info.owner();
@@ -47,7 +47,7 @@ impl ConnectionManager {
         let mut shard = self
             .connection_shard(connection_id)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock connection shard"))?;
 
         if let Some((_, _, info)) = shard.get_mut(connection_id) {
             info.update_active();
@@ -55,7 +55,7 @@ impl ConnectionManager {
             Ok(())
         } else {
             drop(shard);
-            Err(FlareError::protocol_error(format!(
+            Err(TransportError::protocol_error(format!(
                 "Connection {} not found",
                 connection_id
             )))
@@ -302,10 +302,10 @@ impl ConnectionManager {
         let mut shard = self
             .connection_shard(connection_id)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock connection shard"))?;
 
         let (_, _, info) = shard.get_mut(connection_id).ok_or_else(|| {
-            FlareError::protocol_error(format!("Connection {} not found", connection_id))
+            TransportError::protocol_error(format!("Connection {} not found", connection_id))
         })?;
 
         let before = info.owner();
@@ -333,10 +333,10 @@ impl ConnectionManager {
         let mut shard = self
             .connection_shard(connection_id)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock connection shard"))?;
 
         let (_, _, info) = shard.get_mut(connection_id).ok_or_else(|| {
-            FlareError::protocol_error(format!("Connection {} not found", connection_id))
+            TransportError::protocol_error(format!("Connection {} not found", connection_id))
         })?;
 
         // 合并元数据前记下旧的（租户，用户）：元数据里的租户变了，用户索引也要换键
@@ -384,10 +384,10 @@ impl ConnectionManager {
         let mut shard = self
             .connection_shard(connection_id)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock connection shard"))?;
 
         let (_, _, info) = shard.get_mut(connection_id).ok_or_else(|| {
-            FlareError::protocol_error(format!("Connection {} not found", connection_id))
+            TransportError::protocol_error(format!("Connection {} not found", connection_id))
         })?;
 
         let before = info.owner();
@@ -423,14 +423,14 @@ impl ConnectionManager {
         let mut shard = self
             .connection_shard(connection_id)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock connection shard"))?;
 
         let (_, _, info) = shard.get_mut(connection_id).ok_or_else(|| {
-            FlareError::protocol_error(format!("Connection {} not found", connection_id))
+            TransportError::protocol_error(format!("Connection {} not found", connection_id))
         })?;
 
         if !info.negotiation_completed {
-            return Err(FlareError::protocol_error(format!(
+            return Err(TransportError::protocol_error(format!(
                 "Cannot confirm negotiation for connection {}: negotiation not completed",
                 connection_id
             )));
@@ -569,7 +569,7 @@ impl ConnectionManager {
             return Ok(());
         }
 
-        Err(FlareError::authentication_failed(format!(
+        Err(TransportError::authentication_failed(format!(
             "连接 {} 未验证，无法发送消息",
             connection_id
         )))
@@ -626,7 +626,7 @@ impl ConnectionManager {
     ) -> Result<String> {
         let (connection_id, connection, authenticated) = snapshot;
         if !authenticated && !Self::frame_allowed_before_auth(frame) {
-            return Err(FlareError::authentication_failed(format!(
+            return Err(TransportError::authentication_failed(format!(
                 "连接 {} 未验证，无法发送消息",
                 connection_id
             )));

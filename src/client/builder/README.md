@@ -441,7 +441,7 @@ FlareClientBuilder::new("ws://127.0.0.1:8080")
         ValidationMiddleware::new("ClientValidation", |frame| {
             // 自定义验证逻辑
             if frame.message_id.is_empty() {
-                Err(FlareError::message_format_error("Message ID is empty".to_string()))
+                Err(TransportError::message_format_error("Message ID is empty".to_string()))
             } else {
                 Ok(())
             }

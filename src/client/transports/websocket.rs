@@ -9,7 +9,7 @@ use crate::client::transports::common::{ClientConnectionHelper, ClientMessageObs
 use crate::client::transports::{Client, ClientCore};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::common::cert::create_client_config_with_tls;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::generate_id;
 use crate::common::platform::timeout;
 use crate::common::protocol::Frame;
@@ -137,7 +137,7 @@ impl WebSocketClient {
                 self.dial_websocket(&url_str, ws_config, tls_connector),
             )
             .await
-            .map_err(|_| FlareError::connection_timeout("Connection timeout".to_string()))??;
+            .map_err(|_| TransportError::connection_timeout("Connection timeout".to_string()))??;
 
             let transport = WebSocketTransport::new(ws_stream);
             Ok(Box::new(transport))
@@ -150,7 +150,7 @@ impl WebSocketClient {
                 WebSocketTransport::connect(&url_str),
             )
             .await
-            .map_err(|_| FlareError::connection_timeout("Connection timeout".to_string()))??;
+            .map_err(|_| TransportError::connection_timeout("Connection timeout".to_string()))??;
             Ok(Box::new(transport))
         }
     }
@@ -169,7 +169,7 @@ impl WebSocketClient {
 
         let request = url
             .into_client_request()
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
         let (host, port) = dial_endpoint(&request)?;
         let deadline = Instant::now() + self.config.connect_timeout;
         let dial = async {
@@ -182,12 +182,12 @@ impl WebSocketClient {
             )
             .await
             .map_err(|e| match e.kind() {
-                std::io::ErrorKind::TimedOut => FlareError::connection_timeout(e.to_string()),
-                _ => FlareError::connection_failed(e.to_string()),
+                std::io::ErrorKind::TimedOut => TransportError::connection_timeout(e.to_string()),
+                _ => TransportError::connection_failed(e.to_string()),
             })?
             .addresses;
             let count = addresses.len().min(dial::MAX_HANDSHAKE_ADDRESSES);
-            let mut last = FlareError::connection_failed("No address to dial");
+            let mut last = TransportError::connection_failed("No address to dial");
             for (index, address) in addresses.into_iter().take(count).enumerate() {
                 let attempt = async {
                     let stream = TcpStream::connect(address).await?;
@@ -203,10 +203,10 @@ impl WebSocketClient {
                     Ok(Ok((stream, _))) => return Ok(stream),
                     // An HTTP response means the endpoint received the upgrade.
                     Ok(Err(error @ tungstenite::Error::Http(_))) => {
-                        return Err(FlareError::connection_failed(error.to_string()));
+                        return Err(TransportError::connection_failed(error.to_string()));
                     }
                     Ok(Err(error)) => {
-                        last = FlareError::connection_failed(error.to_string());
+                        last = TransportError::connection_failed(error.to_string());
                         if let Some(doh) = &self.config.doh
                             && matches!(
                                 AttemptFailure::from_establish_error(&last),
@@ -216,7 +216,7 @@ impl WebSocketClient {
                             doh.tls_failed(&host);
                         }
                     }
-                    Err(_) => last = FlareError::connection_timeout("Connection timeout"),
+                    Err(_) => last = TransportError::connection_timeout("Connection timeout"),
                 }
             }
             Err(last)
@@ -272,12 +272,12 @@ impl WebSocketClient {
             return Ok(None);
         }
         if !url.starts_with("wss://") {
-            return Err(FlareError::connection_failed(format!(
+            return Err(TransportError::connection_failed(format!(
                 "WebSocket URL must start with ws:// or wss://, got: {url}"
             )));
         }
         let tls_config = create_client_config_with_tls(&self.config.tls)
-            .map_err(|error| FlareError::connection_failed(error.to_string()))?;
+            .map_err(|error| TransportError::connection_failed(error.to_string()))?;
         Ok(Some(Connector::Rustls(Arc::new(tls_config))))
     }
 
@@ -288,7 +288,7 @@ impl WebSocketClient {
         timeout_duration: std::time::Duration,
     ) -> Result<Frame> {
         if frame.message_id.is_empty() {
-            return Err(FlareError::protocol_error(
+            return Err(TransportError::protocol_error(
                 "message_id is empty".to_string(),
             ));
         }
@@ -300,13 +300,13 @@ impl WebSocketClient {
             Ok(Ok(resp)) => Ok(resp),
             Ok(Err(_)) => {
                 self.core.cancel_pending_response(&frame.message_id).await;
-                Err(FlareError::protocol_error(
+                Err(TransportError::protocol_error(
                     "Response channel closed".to_string(),
                 ))
             }
             Err(_) => {
                 self.core.cancel_pending_response(&frame.message_id).await;
-                Err(FlareError::protocol_error(format!(
+                Err(TransportError::protocol_error(format!(
                     "Response timeout for message_id {}",
                     frame.message_id
                 )))
@@ -319,7 +319,7 @@ impl WebSocketClient {
 #[cfg(not(target_arch = "wasm32"))]
 fn dial_endpoint(request: &Request) -> Result<(String, u16)> {
     let url_error =
-        |error| FlareError::connection_failed(tungstenite::Error::Url(error).to_string());
+        |error| TransportError::connection_failed(tungstenite::Error::Url(error).to_string());
     let uri = request.uri();
     let host = uri.host().ok_or_else(|| url_error(UrlError::NoHostName))?;
     let host = host
@@ -486,7 +486,7 @@ mod tests {
 impl Client for WebSocketClient {
     async fn connect(&mut self) -> Result<()> {
         if !self.core.can_connect() {
-            return Err(FlareError::protocol_error(
+            return Err(TransportError::protocol_error(
                 "Cannot connect: state is unavailable".to_string(),
             ));
         }

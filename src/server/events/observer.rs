@@ -688,7 +688,7 @@ mod ordering_tests {
 mod terminal_error_tests {
     use super::*;
     use crate::common::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
-    use crate::common::error::{FlareError, Result};
+    use crate::common::error::{Result, TransportError};
     use crate::server::device::{DeviceManager, DeviceOwner};
     use crate::server::events::handler::ServerEventHandler;
     use crate::transport::connection::Connection;
@@ -818,7 +818,7 @@ mod terminal_error_tests {
         let (manager, devices, recorder, adapter) = registered_connection().await;
         assert!(!cleaned_up(&manager, &devices).await);
 
-        adapter.on_event(&ConnectionEvent::Error(FlareError::io(
+        adapter.on_event(&ConnectionEvent::Error(TransportError::io(
             "connection lost: closed by peer",
         )));
 

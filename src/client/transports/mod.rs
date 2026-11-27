@@ -30,9 +30,11 @@ pub trait Client: Send + Sync {
     /// 在这条传输上发 CONNECT。交错竞速用它把「传输建好」与「发 CONNECT」分开，保证同一时刻只有
     /// 一条连接在发 CONNECT。默认不支持。
     async fn establish(&mut self) -> Result<()> {
-        Err(crate::common::error::FlareError::operation_not_supported(
-            "this client cannot establish a transport without sending CONNECT",
-        ))
+        Err(
+            crate::common::error::TransportError::operation_not_supported(
+                "this client cannot establish a transport without sending CONNECT",
+            ),
+        )
     }
 }
 

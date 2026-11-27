@@ -158,7 +158,7 @@ impl ServerEventHandler for SimpleEventHandlerAdapter {
         let context = if let Some(ref handle) = handle {
             MessageContext::new(connection_id.to_string(), Arc::clone(handle))
         } else {
-            return Err(crate::common::error::FlareError::general_error(
+            return Err(crate::common::error::TransportError::general_error(
                 "Server handle is not available",
             ));
         };
@@ -193,7 +193,7 @@ impl ServerEventHandler for SimpleEventHandlerAdapter {
         let context = if let Some(ref handle) = handle {
             MessageContext::new(connection_id.to_string(), Arc::clone(handle))
         } else {
-            return Err(crate::common::error::FlareError::general_error(
+            return Err(crate::common::error::TransportError::general_error(
                 "Server handle is not available",
             ));
         };
@@ -214,7 +214,7 @@ impl ServerEventHandler for SimpleEventHandlerAdapter {
         let context = if let Some(ref handle) = handle {
             MessageContext::new(connection_id.to_string(), Arc::clone(handle))
         } else {
-            return Err(crate::common::error::FlareError::general_error(
+            return Err(crate::common::error::TransportError::general_error(
                 "Server handle is not available",
             ));
         };
@@ -541,7 +541,7 @@ impl ServerBuilder {
 
         // 创建 ServerHandle（通过 ServerWrapper）
         let handle = wrapper.get_server_handle().ok_or_else(|| {
-            crate::common::error::FlareError::general_error("Failed to create ServerHandle")
+            crate::common::error::TransportError::general_error("Failed to create ServerHandle")
         })?;
 
         Ok(SimpleServer {

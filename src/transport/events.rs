@@ -2,7 +2,7 @@
 //!
 //! 定义连接事件类型和观察者模式接口，用于在传输层和上层之间传递事件
 
-use crate::common::error::FlareError;
+use crate::common::error::TransportError;
 use std::sync::{Arc, Mutex};
 
 /// 连接事件
@@ -24,7 +24,7 @@ pub enum ConnectionEvent {
     ///
     /// 与 `Disconnected` 一样是终止事件：传输先标记关闭、取走全部观察者再上报，此后不再上报
     /// 任何事件，也不会再补一个 `Disconnected`。观察者要按断开处理（服务端会移出连接表、清设备）。
-    Error(FlareError),
+    Error(TransportError),
 }
 
 impl ConnectionEvent {
@@ -65,7 +65,7 @@ impl ConnectionEvent {
     }
 
     /// 获取错误（如果是错误事件）
-    pub fn error(&self) -> Option<&FlareError> {
+    pub fn error(&self) -> Option<&TransportError> {
         match self {
             Self::Error(err) => Some(err),
             _ => None,

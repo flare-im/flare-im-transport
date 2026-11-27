@@ -1,57 +1,57 @@
 //! 错误类型转换
 
-use super::flare_error::FlareError;
+use super::transport_error::TransportError;
 
 // ============================================================
 // 从其他错误类型转换
 // ============================================================
 
-impl From<&str> for FlareError {
+impl From<&str> for TransportError {
     fn from(err: &str) -> Self {
-        FlareError::general_error(err)
+        TransportError::general_error(err)
     }
 }
 
-impl From<String> for FlareError {
+impl From<String> for TransportError {
     fn from(err: String) -> Self {
-        FlareError::general_error(err)
+        TransportError::general_error(err)
     }
 }
 
-impl From<std::io::Error> for FlareError {
+impl From<std::io::Error> for TransportError {
     fn from(err: std::io::Error) -> Self {
-        FlareError::io(err.to_string())
+        TransportError::io(err.to_string())
     }
 }
 
-impl From<serde_json::Error> for FlareError {
+impl From<serde_json::Error> for TransportError {
     fn from(err: serde_json::Error) -> Self {
-        FlareError::deserialization_error(err.to_string())
+        TransportError::deserialization_error(err.to_string())
     }
 }
 
-impl From<prost::DecodeError> for FlareError {
+impl From<prost::DecodeError> for TransportError {
     fn from(err: prost::DecodeError) -> Self {
-        FlareError::deserialization_error(err.to_string())
+        TransportError::deserialization_error(err.to_string())
     }
 }
 
-impl From<prost::EncodeError> for FlareError {
+impl From<prost::EncodeError> for TransportError {
     fn from(err: prost::EncodeError) -> Self {
-        FlareError::encoding_error(err.to_string())
+        TransportError::encoding_error(err.to_string())
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl From<tokio::time::error::Elapsed> for FlareError {
+impl From<tokio::time::error::Elapsed> for TransportError {
     fn from(_: tokio::time::error::Elapsed) -> Self {
-        FlareError::timeout("操作超时")
+        TransportError::timeout("操作超时")
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-impl From<wasmtimer::tokio::error::Elapsed> for FlareError {
+impl From<wasmtimer::tokio::error::Elapsed> for TransportError {
     fn from(_: wasmtimer::tokio::error::Elapsed) -> Self {
-        FlareError::timeout("操作超时")
+        TransportError::timeout("操作超时")
     }
 }

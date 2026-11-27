@@ -3,7 +3,7 @@
 //! 提供常用的加密算法实现
 
 use super::traits::Encryptor;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 
 /// 加密算法类型枚举
 ///
@@ -143,7 +143,7 @@ impl Aes256GcmEncryptor {
         #[cfg(not(feature = "encryption-aes-gcm"))]
         {
             let _ = key;
-            return Err(FlareError::operation_not_supported(
+            return Err(TransportError::operation_not_supported(
                 "aes-256-gcm encryption feature is disabled",
             ));
         }
@@ -151,7 +151,7 @@ impl Aes256GcmEncryptor {
         #[cfg(feature = "encryption-aes-gcm")]
         {
             if key.len() != 32 {
-                return Err(FlareError::protocol_error(format!(
+                return Err(TransportError::protocol_error(format!(
                     "AES-256-GCM requires a 32-byte key, got {} bytes",
                     key.len()
                 )));
@@ -176,7 +176,7 @@ impl Aes256GcmEncryptor {
         #[cfg(not(feature = "encryption-aes-gcm"))]
         {
             let _ = (password, salt);
-            return Err(FlareError::operation_not_supported(
+            return Err(TransportError::operation_not_supported(
                 "aes-256-gcm encryption feature is disabled",
             ));
         }
@@ -202,7 +202,7 @@ impl Encryptor for Aes256GcmEncryptor {
         #[cfg(not(feature = "encryption-aes-gcm"))]
         {
             let _ = data;
-            return Err(FlareError::operation_not_supported(
+            return Err(TransportError::operation_not_supported(
                 "aes-256-gcm encryption feature is disabled",
             ));
         }
@@ -216,7 +216,7 @@ impl Encryptor for Aes256GcmEncryptor {
             tracing::debug!("Encrypting data: {:?}", data);
             // 创建加密器
             let cipher = AesGcm::new_from_slice(&self.key).map_err(|e| {
-                FlareError::encoding_error(format!("Failed to create AES-GCM cipher: {}", e))
+                TransportError::encoding_error(format!("Failed to create AES-GCM cipher: {}", e))
             })?;
 
             // 生成随机 nonce（12 字节）
@@ -224,7 +224,7 @@ impl Encryptor for Aes256GcmEncryptor {
 
             // 加密数据
             let ciphertext = cipher.encrypt(&nonce, data).map_err(|e| {
-                FlareError::encoding_error(format!("AES-GCM encryption failed: {}", e))
+                TransportError::encoding_error(format!("AES-GCM encryption failed: {}", e))
             })?;
 
             // 组合 nonce 和 ciphertext: [nonce (12 bytes)][ciphertext]
@@ -243,7 +243,7 @@ impl Encryptor for Aes256GcmEncryptor {
         #[cfg(not(feature = "encryption-aes-gcm"))]
         {
             let _ = data;
-            return Err(FlareError::operation_not_supported(
+            return Err(TransportError::operation_not_supported(
                 "aes-256-gcm encryption feature is disabled",
             ));
         }
@@ -258,7 +258,7 @@ impl Encryptor for Aes256GcmEncryptor {
             tracing::debug!("Decrypting data: {:?}", data);
             // 检查数据长度（至少需要 12 字节 nonce）
             if data.len() < 12 {
-                return Err(FlareError::deserialization_error(format!(
+                return Err(TransportError::deserialization_error(format!(
                     "Encrypted data too short: expected at least 12 bytes, got {}",
                     data.len()
                 )));
@@ -269,7 +269,7 @@ impl Encryptor for Aes256GcmEncryptor {
 
             // 将 nonce_bytes 转换为固定大小数组
             let nonce_array: [u8; 12] = nonce_bytes.try_into().map_err(|_| {
-                FlareError::deserialization_error(
+                TransportError::deserialization_error(
                     "Failed to convert nonce bytes to array".to_string(),
                 )
             })?;
@@ -279,12 +279,12 @@ impl Encryptor for Aes256GcmEncryptor {
 
             // 创建解密器
             let cipher = AesGcm::new_from_slice(&self.key).map_err(|e| {
-                FlareError::encoding_error(format!("Failed to create AES-GCM cipher: {}", e))
+                TransportError::encoding_error(format!("Failed to create AES-GCM cipher: {}", e))
             })?;
 
             // 解密数据
             let plaintext = cipher.decrypt(&nonce, ciphertext).map_err(|e| {
-                FlareError::deserialization_error(format!("AES-GCM decryption failed: {}", e))
+                TransportError::deserialization_error(format!("AES-GCM decryption failed: {}", e))
             })?;
 
             Ok(plaintext)

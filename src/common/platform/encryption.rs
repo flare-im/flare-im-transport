@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::common::encryption::{Aes256GcmEncryptor, EncryptionUtil};
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 
 use super::env::optional_env;
 
@@ -19,14 +19,14 @@ fn encryption_key_slot() -> &'static Mutex<Option<Vec<u8>>> {
 /// Set encryption key at runtime (WASM/JS 注入；Native 测试亦可用).
 pub fn set_runtime_encryption_key(key: Vec<u8>) -> Result<()> {
     if key.len() != AES256_KEY_LEN {
-        return Err(FlareError::protocol_error(format!(
+        return Err(TransportError::protocol_error(format!(
             "encryption key must be exactly {AES256_KEY_LEN} bytes, got {}",
             key.len()
         )));
     }
     *encryption_key_slot()
         .lock()
-        .map_err(|_| FlareError::general_error("encryption key lock poisoned"))? = Some(key);
+        .map_err(|_| TransportError::general_error("encryption key lock poisoned"))? = Some(key);
     Ok(())
 }
 
@@ -50,7 +50,7 @@ pub fn has_runtime_encryption_key() -> bool {
 pub fn parse_encryption_key_utf8(key: &str) -> Result<Vec<u8>> {
     let bytes = key.as_bytes();
     if bytes.len() != AES256_KEY_LEN {
-        return Err(FlareError::protocol_error(format!(
+        return Err(TransportError::protocol_error(format!(
             "encryption key string must be exactly {AES256_KEY_LEN} UTF-8 bytes, got {}",
             bytes.len()
         )));
@@ -61,10 +61,10 @@ pub fn parse_encryption_key_utf8(key: &str) -> Result<Vec<u8>> {
 /// Parse hex-encoded 32-byte key (64 hex chars).
 pub fn parse_encryption_key_hex(hex: &str) -> Result<Vec<u8>> {
     let bytes = crate::common::utils::hex_to_bytes(hex).map_err(|error| {
-        FlareError::protocol_error(format!("invalid encryption key hex: {error}"))
+        TransportError::protocol_error(format!("invalid encryption key hex: {error}"))
     })?;
     if bytes.len() != AES256_KEY_LEN {
-        return Err(FlareError::protocol_error(format!(
+        return Err(TransportError::protocol_error(format!(
             "encryption key hex must decode to {AES256_KEY_LEN} bytes, got {}",
             bytes.len()
         )));
@@ -89,7 +89,7 @@ pub fn resolve_encryption_key_bytes(default_demo_key: Option<&[u8; AES256_KEY_LE
 pub fn register_aes256_encryption(default_demo_key: Option<&[u8; AES256_KEY_LEN]>) -> Result<()> {
     let key = resolve_encryption_key_bytes(default_demo_key);
     if key.len() != AES256_KEY_LEN {
-        return Err(FlareError::protocol_error(format!(
+        return Err(TransportError::protocol_error(format!(
             "encryption key must be exactly {AES256_KEY_LEN} bytes, got {} (set flare_set_encryption_key or ENCRYPTION_KEY)",
             key.len()
         )));

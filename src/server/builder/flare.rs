@@ -334,7 +334,7 @@ impl FlareServerBuilder {
     ///
     /// # 返回
     /// - `Ok(FlareServer)` - 成功构建的服务端实例
-    /// - `Err(FlareError)` - 构建失败的错误信息
+    /// - `Err(TransportError)` - 构建失败的错误信息
     ///
     /// Flare 模式使用 `ServerMessageWrapper` 作为消息处理器，它：
     /// - 集成了 `ServerEventHandler` 的所有功能，自动路由消息到对应的处理方法

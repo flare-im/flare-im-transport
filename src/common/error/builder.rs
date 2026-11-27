@@ -1,8 +1,8 @@
 //! 错误构建器
 
 use super::code::ErrorCode;
-use super::flare_error::FlareError;
 use super::localized::LocalizedError;
+use super::transport_error::TransportError;
 use std::collections::HashMap;
 
 /// 错误构建器 - 提供链式 API 构建复杂错误
@@ -51,8 +51,8 @@ impl ErrorBuilder {
     }
 
     /// 构建错误
-    pub fn build(self) -> FlareError {
-        FlareError::Localized {
+    pub fn build(self) -> TransportError {
+        TransportError::Localized {
             code: self.code,
             reason: self.reason,
             details: self.details,

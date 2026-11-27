@@ -88,7 +88,7 @@ async fn main() -> Result<()> {
     };
 
     if encryption_key.len() != 32 {
-        return Err(flare_core::common::error::FlareError::protocol_error(
+        return Err(flare_core::common::error::TransportError::protocol_error(
             format!(
                 "Encryption key must be exactly 32 bytes, got {} bytes",
                 encryption_key.len()

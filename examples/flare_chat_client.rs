@@ -108,7 +108,7 @@ async fn main() -> Result<()> {
     };
 
     if encryption_key.len() != 32 {
-        return Err(flare_core::common::error::FlareError::protocol_error(
+        return Err(flare_core::common::error::TransportError::protocol_error(
             format!(
                 "Encryption key must be exactly 32 bytes, got {} bytes",
                 encryption_key.len()
@@ -285,7 +285,7 @@ async fn main() -> Result<()> {
             #[cfg(not(feature = "tcp"))]
             {
                 let _ = builder;
-                return Err(flare_core::common::error::FlareError::operation_not_supported(
+                return Err(flare_core::common::error::TransportError::operation_not_supported(
                     "TCP 协议需要编译时启用 feature：cargo run --example flare_chat_client --features tcp ..."
                         .to_string(),
                 ));

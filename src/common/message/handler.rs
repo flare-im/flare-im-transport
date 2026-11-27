@@ -132,7 +132,7 @@ impl MessageHandler {
         let event = Self::parse_frame_to_event(frame.clone())?;
 
         let observers = self.observers.lock().map_err(|_| {
-            crate::common::error::FlareError::general_error("Failed to lock observers")
+            crate::common::error::TransportError::general_error("Failed to lock observers")
         })?;
 
         match &event {
@@ -193,7 +193,7 @@ impl MessageHandler {
     /// 将 Frame 解析为 MessageEvent
     fn parse_frame_to_event(frame: Frame) -> Result<MessageEvent> {
         let command = frame.command.as_ref().ok_or_else(|| {
-            crate::common::error::FlareError::protocol_error("Frame missing command")
+            crate::common::error::TransportError::protocol_error("Frame missing command")
         })?;
 
         match &command.r#type {
@@ -211,7 +211,7 @@ impl MessageHandler {
                     6 => SystemType::Error,
                     7 => SystemType::Event,
                     _ => {
-                        return Err(crate::common::error::FlareError::protocol_error(
+                        return Err(crate::common::error::TransportError::protocol_error(
                             "Invalid system command type",
                         ));
                     }
@@ -232,7 +232,7 @@ impl MessageHandler {
                     3 => PayloadType::Ack,
                     4 => PayloadType::Data,
                     _ => {
-                        return Err(crate::common::error::FlareError::protocol_error(
+                        return Err(crate::common::error::TransportError::protocol_error(
                             "Invalid payload command type",
                         ));
                     }
@@ -253,7 +253,7 @@ impl MessageHandler {
                     3 => NotificationType::User,
                     4 => NotificationType::Connection,
                     _ => {
-                        return Err(crate::common::error::FlareError::protocol_error(
+                        return Err(crate::common::error::TransportError::protocol_error(
                             "Invalid notification command type",
                         ));
                     }

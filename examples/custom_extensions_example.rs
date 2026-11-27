@@ -24,7 +24,7 @@ use async_trait::async_trait;
 use flare_core::client::{FlareClientBuilder, MessageListener};
 use flare_core::common::compression::{CompressionAlgorithm, CompressionUtil, Compressor};
 use flare_core::common::encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
-use flare_core::common::error::{FlareError, Result};
+use flare_core::common::error::{Result, TransportError};
 use flare_core::common::protocol::{Frame, SerializationFormat};
 use flare_core::common::serializer::{SerializationUtil, Serializer};
 use flare_core::server::*;
@@ -112,7 +112,7 @@ impl Compressor for RleCompressor {
         }
 
         if !data.len().is_multiple_of(2) {
-            return Err(FlareError::deserialization_error(
+            return Err(TransportError::deserialization_error(
                 "Invalid RLE data: length must be even".to_string(),
             ));
         }
@@ -157,8 +157,10 @@ impl Serializer for MessagePackSerializer {
         // 注意：这里使用 JSON 作为占位符
         // 实际实现应该使用 rmp-serde 进行 MessagePack 序列化
         // 为了示例完整性，这里使用 JSON
-        let json_serializer = SerializationUtil::get_serializer_by_name("json")
-            .ok_or_else(|| FlareError::encoding_error("JSON serializer not found".to_string()))?;
+        let json_serializer =
+            SerializationUtil::get_serializer_by_name("json").ok_or_else(|| {
+                TransportError::encoding_error("JSON serializer not found".to_string())
+            })?;
         json_serializer.serialize(frame)
     }
 
@@ -167,7 +169,7 @@ impl Serializer for MessagePackSerializer {
         // 实际实现应该使用 rmp-serde 进行 MessagePack 反序列化
         let json_serializer =
             SerializationUtil::get_serializer_by_name("json").ok_or_else(|| {
-                FlareError::deserialization_error("JSON serializer not found".to_string())
+                TransportError::deserialization_error("JSON serializer not found".to_string())
             })?;
         json_serializer.deserialize(data)
     }

@@ -7,7 +7,7 @@ use crate::client::connection::ConnectionStateManager;
 use crate::client::heartbeat::HeartbeatManager;
 use crate::client::link::{DisconnectReason, DisconnectReasonCell};
 use crate::client::router::MessageRouter;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::link::{ConnectAckInfo, ServerClose, ServerRejection};
 use crate::common::protocol::Frame;
 use crate::common::protocol::flare::core::commands::command::Type;
@@ -46,19 +46,19 @@ pub use crate::common::kick::TENANT_UNAVAILABLE_REASON;
 /// 映射成客户端错误，归类规则见 [`ServerRejection::classify`]。
 ///
 /// 错误文本以类型化原因开头，上层可以据此分辨。
-pub fn connect_rejection_error(reason: &str, code: Option<&str>) -> FlareError {
+pub fn connect_rejection_error(reason: &str, code: Option<&str>) -> TransportError {
     ServerRejection::classify(reason, code).to_error()
 }
 
 /// 连接在 CONNECT_ACK 之前被关掉、服务端又没给原因时的错误：这是连接失败，不能猜成令牌被拒。
-fn closed_before_connect_ack_error(detail: &str) -> FlareError {
-    FlareError::connection_failed(format!(
+fn closed_before_connect_ack_error(detail: &str) -> TransportError {
+    TransportError::connection_failed(format!(
         "server closed the connection before CONNECT_ACK without a reason ({detail})"
     ))
 }
 
-fn negotiation_timeout_error(timeout: std::time::Duration) -> FlareError {
-    FlareError::connection_timeout(format!(
+fn negotiation_timeout_error(timeout: std::time::Duration) -> TransportError {
+    TransportError::connection_timeout(format!(
         "Negotiation timeout after {:?} (CONNECT_ACK not received). {}",
         timeout, NEGOTIATION_TIMEOUT_HINT
     ))
@@ -67,7 +67,7 @@ fn negotiation_timeout_error(timeout: std::time::Duration) -> FlareError {
 #[cfg(not(target_arch = "wasm32"))]
 async fn wait_for_negotiation_notify(
     flag: Arc<AtomicBool>,
-    failure: Arc<StdMutex<Option<FlareError>>>,
+    failure: Arc<StdMutex<Option<TransportError>>>,
     notify: Arc<Notify>,
     timeout: std::time::Duration,
 ) -> Result<()> {
@@ -129,7 +129,7 @@ pub struct ClientCore {
     pub(crate) negotiation_notify: Arc<Notify>,
     /// CONNECT_ACK 之前的失败（服务端拒绝、连接被关、CONNECT_ACK 无效）；
     /// `wait_for_negotiation` 立即返回它
-    negotiation_failure: Arc<StdMutex<Option<FlareError>>>,
+    negotiation_failure: Arc<StdMutex<Option<TransportError>>>,
     /// 我方已请求断开（disconnect_internal 中置位）：若随后读循环仍收到 KICK，不向观察者通知「被踢」，避免重复登录/协议竞速时误报
     disconnect_requested: Arc<AtomicBool>,
     /// CONNECT_ACK 带回的接入信息；新连接建立时清除。
@@ -1218,7 +1218,7 @@ impl ClientCore {
     /// CONNECT_ACK 无效或协商失败：立即唤醒 `wait_for_negotiation` 并上报连接错误。
     async fn fail_negotiation(&self, reason: String) {
         tracing::warn!("[ClientCore] 协商失败: {}", reason);
-        let error = FlareError::protocol_error(reason);
+        let error = TransportError::protocol_error(reason);
         if let Ok(mut stored) = self.negotiation_failure.lock() {
             *stored = Some(error.clone());
         }
@@ -1228,7 +1228,7 @@ impl ClientCore {
         self.handle_connection_event(&ConnectionEvent::Error(error));
     }
 
-    fn negotiation_failure_error(&self) -> Option<FlareError> {
+    fn negotiation_failure_error(&self) -> Option<TransportError> {
         self.negotiation_failure
             .lock()
             .ok()
@@ -1919,7 +1919,7 @@ mod client_core_tests {
         );
 
         core.handle_connection_event(&ConnectionEvent::Connected);
-        core.handle_connection_event(&ConnectionEvent::Error(FlareError::connection_failed(
+        core.handle_connection_event(&ConnectionEvent::Error(TransportError::connection_failed(
             "read failed",
         )));
         assert!(matches!(
@@ -2204,7 +2204,9 @@ mod negotiation_rejection_tests {
     fn read_error_before_connect_ack_fails_negotiation_at_once() {
         let core = core();
         core.handle_connection_event(&ConnectionEvent::Connected);
-        core.handle_connection_event(&ConnectionEvent::Error(FlareError::io("connection lost")));
+        core.handle_connection_event(&ConnectionEvent::Error(TransportError::io(
+            "connection lost",
+        )));
         let err = core.negotiation_failure_error().expect("must fail at once");
         assert_eq!(err.code(), Some(ErrorCode::ConnectionFailed), "{err}");
     }
@@ -2574,7 +2576,9 @@ mod kick_tests {
         harness.peer_closes();
         harness
             .core
-            .handle_connection_event(&ConnectionEvent::Error(FlareError::io("connection lost")));
+            .handle_connection_event(&ConnectionEvent::Error(TransportError::io(
+                "connection lost",
+            )));
 
         assert_eq!(harness.disconnects(), vec![DEVICE_CONFLICT_REASON]);
         assert!(
@@ -2706,7 +2710,9 @@ mod kick_tests {
         harness.core.handle_received_message(data, true).await;
         harness
             .core
-            .handle_connection_event(&ConnectionEvent::Error(FlareError::io("connection lost")));
+            .handle_connection_event(&ConnectionEvent::Error(TransportError::io(
+                "connection lost",
+            )));
 
         assert_eq!(harness.disconnects(), vec![DEVICE_CONFLICT_REASON]);
         assert!(

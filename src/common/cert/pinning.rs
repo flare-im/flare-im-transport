@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use x509_parser::prelude::{FromDer, X509Certificate};
 
 use crate::common::config_types::TlsConfig;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 
 #[derive(Clone, Debug, Default)]
 pub struct TlsPinningPolicy {
@@ -157,8 +157,9 @@ fn normalize_pin_list(raw_pins: &[String], label: &str) -> Result<Vec<Vec<u8>>> 
     raw_pins
         .iter()
         .map(|pin| {
-            normalize_sha256_pin(pin)
-                .ok_or_else(|| FlareError::protocol_error(format!("invalid {label} pin: {pin}")))
+            normalize_sha256_pin(pin).ok_or_else(|| {
+                TransportError::protocol_error(format!("invalid {label} pin: {pin}"))
+            })
         })
         .collect()
 }

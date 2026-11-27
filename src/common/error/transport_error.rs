@@ -1,13 +1,13 @@
-//! Flare IM 统一错误类型
+//! 传输层错误类型
 
 use super::code::ErrorCode;
 use super::localized::LocalizedError;
 use std::collections::HashMap;
 use thiserror::Error;
 
-/// Flare IM 统一错误类型
+/// 传输层错误类型：连接、帧、编解码失败；上层各自定义 `<Ctx>Error` 并 `From<TransportError>`。
 #[derive(Error, Debug, Clone)]
-pub enum FlareError {
+pub enum TransportError {
     /// 本地化错误（用于暴露给用户）
     #[error("错误 [{code}] {reason}", code = .code.as_str())]
     Localized {
@@ -27,10 +27,10 @@ pub enum FlareError {
     Io(String),
 }
 
-impl FlareError {
+impl TransportError {
     /// 创建本地化错误
     pub fn localized(code: ErrorCode, reason: impl Into<String>) -> Self {
-        FlareError::Localized {
+        TransportError::Localized {
             code,
             reason: reason.into(),
             details: None,
@@ -41,12 +41,12 @@ impl FlareError {
 
     /// 创建系统错误
     pub fn system(msg: impl Into<String>) -> Self {
-        FlareError::System(msg.into())
+        TransportError::System(msg.into())
     }
 
     /// 创建 IO 错误
     pub fn io(msg: impl Into<String>) -> Self {
-        FlareError::Io(msg.into())
+        TransportError::Io(msg.into())
     }
 
     // ============================================================
@@ -187,7 +187,7 @@ impl FlareError {
     /// 获取本地化错误信息（如果有）
     pub fn as_localized(&self) -> Option<LocalizedError> {
         match self {
-            FlareError::Localized {
+            TransportError::Localized {
                 code,
                 reason,
                 details,
@@ -207,7 +207,7 @@ impl FlareError {
     /// 获取错误代码
     pub fn code(&self) -> Option<ErrorCode> {
         match self {
-            FlareError::Localized { code, .. } => Some(*code),
+            TransportError::Localized { code, .. } => Some(*code),
             _ => None,
         }
     }
@@ -215,16 +215,16 @@ impl FlareError {
     /// 获取错误原因
     pub fn reason(&self) -> &str {
         match self {
-            FlareError::Localized { reason, .. } => reason,
-            FlareError::System(msg) => msg,
-            FlareError::Io(msg) => msg,
+            TransportError::Localized { reason, .. } => reason,
+            TransportError::System(msg) => msg,
+            TransportError::Io(msg) => msg,
         }
     }
 
     /// 转换为本地化错误
     pub fn to_localized(self) -> LocalizedError {
         match self {
-            FlareError::Localized {
+            TransportError::Localized {
                 code,
                 reason,
                 details,
@@ -237,8 +237,8 @@ impl FlareError {
                 params,
                 timestamp,
             },
-            FlareError::System(msg) => LocalizedError::new(ErrorCode::InternalError, msg),
-            FlareError::Io(msg) => LocalizedError::new(ErrorCode::NetworkError, msg),
+            TransportError::System(msg) => LocalizedError::new(ErrorCode::InternalError, msg),
+            TransportError::Io(msg) => LocalizedError::new(ErrorCode::NetworkError, msg),
         }
     }
 
@@ -248,11 +248,5 @@ impl FlareError {
     }
 }
 
-/// 客户端错误类型别名
-pub type ClientError = FlareError;
-
-/// 服务端错误类型别名
-pub type ServerError = FlareError;
-
 /// 结果类型别名
-pub type Result<T> = std::result::Result<T, FlareError>;
+pub type Result<T> = std::result::Result<T, TransportError>;

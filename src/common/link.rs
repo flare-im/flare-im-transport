@@ -10,7 +10,7 @@
 //! 不改帧结构，认不得这些键的一端照常工作。客户端与服务端共用这一份编解码，两边不会各写一套。
 
 use crate::common::constants::metadata_keys;
-use crate::common::error::{ErrorCode, FlareError};
+use crate::common::error::{ErrorCode, TransportError};
 use crate::common::kick::TENANT_UNAVAILABLE_REASON;
 use crate::common::protocol::SystemCommand;
 use crate::common::protocol::builder::{close, error};
@@ -328,7 +328,7 @@ impl ServerRejection {
     }
 
     /// 转成本地化错误：文本以类型化原因开头（`<原因>: server rejected CONNECT`），附加字段进 `params`。
-    pub fn to_error(&self) -> FlareError {
+    pub fn to_error(&self) -> TransportError {
         let mut params = HashMap::new();
         if let Some(retry_after_ms) = self.retry_after_ms {
             params.insert(
@@ -342,7 +342,7 @@ impl ServerRejection {
         if let Some(hint) = &self.release_hint {
             params.insert(metadata_keys::RELEASE_HINT.to_string(), hint.clone());
         }
-        FlareError::Localized {
+        TransportError::Localized {
             code: self.code,
             reason: format!("{}: server rejected CONNECT", self.reason),
             details: None,

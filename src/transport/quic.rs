@@ -1,4 +1,4 @@
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::transport::connection::Connection;
 use crate::transport::events::{
     ArcObserver, ConnectionEvent, attach_observer, notify_observers as notify_connection_observers,
@@ -32,7 +32,7 @@ enum ReadFailure {
     /// 本端已关闭连接，或对端重置了这条流：这是断开，带上可读的原因。
     Closed(String),
     /// 真正的错误：本端或对端检测到的协议违例、版本不符、帧长度非法、读到一半流就结束等。
-    Error(FlareError),
+    Error(TransportError),
 }
 
 /// 对端以传输层 CONNECTION_CLOSE 结束连接时，这个错误码是否只是断开。
@@ -187,8 +187,8 @@ impl QUICTransport {
         }
     }
 
-    fn closed_error() -> FlareError {
-        FlareError::connection_closed(STREAM_CLOSED_REASON.to_string())
+    fn closed_error() -> TransportError {
+        TransportError::connection_closed(STREAM_CLOSED_REASON.to_string())
     }
 
     /// 从流中读取完整消息（使用长度前缀）
@@ -211,7 +211,7 @@ impl QUICTransport {
                         return Ok(Vec::new());
                     } else {
                         // 部分读取了长度前缀，这是错误
-                        return Err(ReadFailure::Error(FlareError::io(
+                        return Err(ReadFailure::Error(TransportError::io(
                             "Stream closed while reading length prefix".to_string(),
                         )));
                     }
@@ -234,7 +234,7 @@ impl QUICTransport {
 
         if length > 10 * 1024 * 1024 {
             // 限制最大消息大小为 10MB
-            return Err(ReadFailure::Error(FlareError::io(format!(
+            return Err(ReadFailure::Error(TransportError::io(format!(
                 "Message too large: {} bytes",
                 length
             ))));
@@ -248,7 +248,7 @@ impl QUICTransport {
             match recv.read(&mut buf[bytes_read..]).await {
                 Ok(Some(0)) | Ok(None) => {
                     // EOF，但还没读完所有数据
-                    return Err(ReadFailure::Error(FlareError::io(format!(
+                    return Err(ReadFailure::Error(TransportError::io(format!(
                         "Stream closed while reading message: expected {} bytes, got {}",
                         length, bytes_read
                     ))));
@@ -290,7 +290,7 @@ impl QUICTransport {
                 if peer_transport_close_is_disconnect(close.error_code) {
                     ReadFailure::Closed(format!("QUIC connection closed by peer: {close}"))
                 } else {
-                    ReadFailure::Error(FlareError::protocol_error(format!(
+                    ReadFailure::Error(TransportError::protocol_error(format!(
                         "QUIC connection closed by peer with a protocol error: {close}"
                     )))
                 }
@@ -304,9 +304,9 @@ impl QUICTransport {
                 ReadFailure::Closed(format!("QUIC stream reset by peer (code {code})"))
             }
             ReadError::ConnectionLost(lost) => {
-                ReadFailure::Error(FlareError::io(format!("connection lost: {lost}")))
+                ReadFailure::Error(TransportError::io(format!("connection lost: {lost}")))
             }
-            _ => ReadFailure::Error(FlareError::io(error.to_string())),
+            _ => ReadFailure::Error(TransportError::io(error.to_string())),
         }
     }
 
@@ -367,12 +367,12 @@ impl Connection for QUICTransport {
         // 先发送长度前缀
         send.write_all(&length_bytes)
             .await
-            .map_err(|e| FlareError::io(e.to_string()))?;
+            .map_err(|e| TransportError::io(e.to_string()))?;
 
         // 再发送消息数据
         send.write_all(data)
             .await
-            .map_err(|e| FlareError::io(e.to_string()))?;
+            .map_err(|e| TransportError::io(e.to_string()))?;
         Ok(())
     }
 
@@ -392,7 +392,7 @@ impl Connection for QUICTransport {
             match send.finish() {
                 Ok(()) => Ok(()),
                 Err(_) if was_closed => Ok(()),
-                Err(e) => Err(FlareError::io(e.to_string())),
+                Err(e) => Err(TransportError::io(e.to_string())),
             }
         };
 

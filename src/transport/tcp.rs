@@ -10,7 +10,7 @@
 //! - **Native only**: browser clients use WebSocket (`websocket_wasm`).
 //! - Use cases: embedded gateways, internal mesh, custom load balancers, protocol tests.
 
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::transport::connection::Connection;
 use crate::transport::events::{
     ArcObserver, ConnectionEvent, attach_observer, notify_observers as notify_connection_observers,
@@ -165,7 +165,7 @@ impl Connection for TCPTransport {
 
     async fn send(&mut self, data: &[u8]) -> Result<()> {
         if self.is_closed.load(Ordering::SeqCst) {
-            return Err(FlareError::connection_closed(
+            return Err(TransportError::connection_closed(
                 CONNECTION_CLOSED_REASON.to_string(),
             ));
         }
@@ -178,7 +178,7 @@ impl Connection for TCPTransport {
         writer
             .flush()
             .await
-            .map_err(|e| FlareError::io(e.to_string()))?;
+            .map_err(|e| TransportError::io(e.to_string()))?;
         Ok(())
     }
 
@@ -198,7 +198,7 @@ impl Connection for TCPTransport {
             .await
             .shutdown()
             .await
-            .map_err(|e| FlareError::connection_closed(e.to_string()));
+            .map_err(|e| TransportError::connection_closed(e.to_string()));
 
         Self::notify_observers_and_clear(
             &self.observers,

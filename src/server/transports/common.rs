@@ -28,7 +28,7 @@ impl ServerConnectionHelper {
         manager: Arc<ConnectionManager>,
         config: &ServerConfig,
         core: Arc<ServerCore>,
-    ) -> Result<String, crate::common::error::FlareError> {
+    ) -> Result<String, crate::common::error::TransportError> {
         // 生成连接 ID
         let connection_id = generate_id();
 
@@ -41,7 +41,7 @@ impl ServerConnectionHelper {
                 "connection limit reached; rejecting with OVERLOADED"
             );
             reject_overloaded(connection, config).await;
-            return Err(crate::common::error::FlareError::localized(
+            return Err(crate::common::error::TransportError::localized(
                 crate::common::error::ErrorCode::Overloaded,
                 "connection limit reached",
             ));
@@ -60,7 +60,7 @@ impl ServerConnectionHelper {
                 config.max_connections,
             )
             .map_err(|e| {
-                crate::common::error::FlareError::connection_failed(format!(
+                crate::common::error::TransportError::connection_failed(format!(
                     "Failed to add connection: {}",
                     e
                 ))
@@ -74,7 +74,7 @@ impl ServerConnectionHelper {
             let mut c = conn.lock().await;
             c.add_observer(observer);
         } else {
-            return Err(crate::common::error::FlareError::connection_failed(
+            return Err(crate::common::error::TransportError::connection_failed(
                 "Failed to get connection after adding".to_string(),
             ));
         }
@@ -88,7 +88,7 @@ impl ServerConnectionHelper {
     pub async fn stop_server(
         core: &ServerCore,
         is_running: &Arc<Mutex<bool>>,
-    ) -> Result<(), crate::common::error::FlareError> {
+    ) -> Result<(), crate::common::error::TransportError> {
         *is_running.lock().await = false;
 
         // 停止心跳检测

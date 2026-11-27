@@ -70,11 +70,14 @@ impl Server for WebSocketServer {
             .config
             .get_protocol_address(&crate::common::config_types::TransportProtocol::WebSocket);
         let addr = bind_address.parse::<std::net::SocketAddr>().map_err(|e| {
-            crate::common::error::FlareError::protocol_error(format!("Invalid address: {}", e))
+            crate::common::error::TransportError::protocol_error(format!("Invalid address: {}", e))
         })?;
 
         let listener = TcpListener::bind(addr).await.map_err(|e| {
-            crate::common::error::FlareError::connection_failed(format!("Failed to bind: {}", e))
+            crate::common::error::TransportError::connection_failed(format!(
+                "Failed to bind: {}",
+                e
+            ))
         })?;
 
         *self.is_running.lock().await = true;
@@ -168,7 +171,7 @@ impl Server for WebSocketServer {
         ServerConnectionHelper::stop_server(&self.core, &self.is_running)
             .await
             .map_err(|e| {
-                crate::common::error::FlareError::connection_failed(format!(
+                crate::common::error::TransportError::connection_failed(format!(
                     "停止服务器失败: {}",
                     e
                 ))

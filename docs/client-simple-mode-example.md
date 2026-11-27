@@ -226,7 +226,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     - `Connected` - 连接成功建立
     - `Disconnected(reason: String)` - 连接断开（包含原因）
     - `Message(data: Vec<u8>)` - 收到消息数据
-    - `Error(error: FlareError)` - 连接错误
+    - `Error(error: TransportError)` - 连接错误
 
 ### 2. 配置选项
 

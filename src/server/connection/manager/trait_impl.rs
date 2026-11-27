@@ -29,13 +29,15 @@ impl ConnectionManagerTrait for ConnectionManager {
             Ok(shard) => shard,
             Err(_) => {
                 self.release_connection_slot();
-                return Err(FlareError::general_error("Failed to lock connection shard"));
+                return Err(TransportError::general_error(
+                    "Failed to lock connection shard",
+                ));
             }
         };
 
         if shard.contains_key(&connection_id) {
             self.release_connection_slot();
-            return Err(FlareError::protocol_error(format!(
+            return Err(TransportError::protocol_error(format!(
                 "Connection {} already exists",
                 connection_id
             )));
@@ -155,7 +157,7 @@ impl ConnectionManagerTrait for ConnectionManager {
 
     async fn send_to_connection(&self, connection_id: &str, data: &[u8]) -> Result<()> {
         let (_, connection, _) = self.get_connection_snapshot(connection_id).ok_or_else(|| {
-            FlareError::protocol_error(format!("Connection {} not found", connection_id))
+            TransportError::protocol_error(format!("Connection {} not found", connection_id))
         })?;
 
         self.send_to_connection_handle(connection_id, connection, data)
@@ -238,7 +240,7 @@ impl ConnectionManagerTrait for ConnectionManager {
         parser: Option<&crate::common::MessageParser>,
     ) -> Result<()> {
         let snapshot = self.get_connection_snapshot(connection_id).ok_or_else(|| {
-            FlareError::connection_failed(format!("连接 {} 不存在", connection_id))
+            TransportError::connection_failed(format!("连接 {} 不存在", connection_id))
         })?;
 
         self.send_frame_to_snapshot(snapshot, frame, parser).await

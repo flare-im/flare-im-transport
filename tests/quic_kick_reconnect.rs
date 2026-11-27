@@ -393,7 +393,7 @@ async fn rejected_connect_surfaces_the_typed_reason() {
         };
         let rejection = failure.rejection().expect("a typed rejection").clone();
         assert_eq!(rejection.code, expected_code, "{failure}");
-        let error = flare_core::common::error::FlareError::from(failure);
+        let error = flare_core::common::error::TransportError::from(failure);
         assert_eq!(error.code(), Some(expected_code), "{error}");
         assert!(error.to_string().contains(expected_text), "{error}");
         assert_eq!(expected_code.is_retryable(), retryable, "{error}");

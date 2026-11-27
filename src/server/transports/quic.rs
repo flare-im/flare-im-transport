@@ -96,10 +96,16 @@ impl QUICServer {
 
         // 加载证书和私钥
         let cert_der = get_server_cert_der().map_err(|e| {
-            crate::common::error::FlareError::protocol_error(format!("加载服务器证书失败: {}", e))
+            crate::common::error::TransportError::protocol_error(format!(
+                "加载服务器证书失败: {}",
+                e
+            ))
         })?;
         let key_der = get_server_key_der().map_err(|e| {
-            crate::common::error::FlareError::protocol_error(format!("加载服务器私钥失败: {}", e))
+            crate::common::error::TransportError::protocol_error(format!(
+                "加载服务器私钥失败: {}",
+                e
+            ))
         })?;
 
         debug!("[QUIC Server] 使用证书: certs/server.crt");
@@ -110,7 +116,7 @@ impl QUICServer {
 
         // 转换私钥格式
         if key_der.is_empty() {
-            return Err(crate::common::error::FlareError::protocol_error(
+            return Err(crate::common::error::TransportError::protocol_error(
                 "私钥为空".to_string(),
             ));
         }
@@ -122,7 +128,7 @@ impl QUICServer {
         // 构建服务端配置
         let server_config =
             QuinnServerConfig::with_single_cert(certs, private_key).map_err(|e| {
-                crate::common::error::FlareError::protocol_error(format!(
+                crate::common::error::TransportError::protocol_error(format!(
                     "创建 QUIC 服务端配置失败: {}",
                     e
                 ))
@@ -132,12 +138,12 @@ impl QUICServer {
         let bind_address =
             config.get_protocol_address(&crate::common::config_types::TransportProtocol::QUIC);
         let addr = bind_address.parse::<SocketAddr>().map_err(|e| {
-            crate::common::error::FlareError::protocol_error(format!("无效地址: {}", e))
+            crate::common::error::TransportError::protocol_error(format!("无效地址: {}", e))
         })?;
 
         // 创建端点
         Endpoint::server(server_config, addr).map_err(|e| {
-            crate::common::error::FlareError::connection_failed(format!(
+            crate::common::error::TransportError::connection_failed(format!(
                 "创建 QUIC 端点失败: {}",
                 e
             ))
@@ -154,7 +160,7 @@ impl Server for QUICServer {
         self.core.start_heartbeat(&self.config);
 
         let endpoint = self.endpoint.take().ok_or_else(|| {
-            crate::common::error::FlareError::connection_failed("端点未初始化".to_string())
+            crate::common::error::TransportError::connection_failed("端点未初始化".to_string())
         })?;
         self.running_endpoint = Some(endpoint.clone());
         self.accept_gate = AcceptGate::new();
@@ -247,7 +253,7 @@ impl Server for QUICServer {
         let result = ServerConnectionHelper::stop_server(&self.core, &self.is_running)
             .await
             .map_err(|e| {
-                crate::common::error::FlareError::connection_failed(format!(
+                crate::common::error::TransportError::connection_failed(format!(
                     "停止服务器失败: {}",
                     e
                 ))

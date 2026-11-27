@@ -75,7 +75,7 @@ pub fn hex_to_bytes(hex: &str) -> Result<Vec<u8>> {
         .step_by(2)
         .map(|i| {
             u8::from_str_radix(&hex[i..i + 2], 16).map_err(|e| {
-                crate::common::error::FlareError::protocol_error(format!(
+                crate::common::error::TransportError::protocol_error(format!(
                     "Invalid hex string: {}",
                     e
                 ))

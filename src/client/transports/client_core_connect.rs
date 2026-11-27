@@ -1,7 +1,7 @@
 //! CONNECT 协商与 NEGOTIATION_READY 发送
 
 use super::ClientCore;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::protocol::flare::core::commands::command::Type;
 use crate::common::protocol::flare::core::commands::system_command::Type as SystemCommandType;
 use crate::common::protocol::{Frame, Reliability, connect, frame_with_system_command};
@@ -228,13 +228,16 @@ impl ClientCore {
                     None
                 }
             })
-            .ok_or_else(|| FlareError::protocol_error("Not a CONNECT_ACK message".to_string()))?;
+            .ok_or_else(|| {
+                TransportError::protocol_error("Not a CONNECT_ACK message".to_string())
+            })?;
 
-        let cmd_type = SystemCommandType::try_from(cmd.r#type)
-            .map_err(|_| FlareError::protocol_error("Invalid system command type".to_string()))?;
+        let cmd_type = SystemCommandType::try_from(cmd.r#type).map_err(|_| {
+            TransportError::protocol_error("Invalid system command type".to_string())
+        })?;
 
         if cmd_type != SystemCommandType::ConnectAck {
-            return Err(FlareError::protocol_error(
+            return Err(TransportError::protocol_error(
                 "Not a CONNECT_ACK message".to_string(),
             ));
         }
@@ -295,7 +298,7 @@ impl ClientCore {
             if let Ok(conn_guard) = self.client_connection.lock() {
                 conn_guard.clone()
             } else {
-                return Err(FlareError::connection_failed(
+                return Err(TransportError::connection_failed(
                     "Client connection not available".to_string(),
                 ));
             }
@@ -307,7 +310,7 @@ impl ClientCore {
             tracing::debug!("[ClientCore] 已发送 NEGOTIATION_READY 命令");
             Ok(())
         } else {
-            Err(FlareError::connection_failed(
+            Err(TransportError::connection_failed(
                 "Client connection not set".to_string(),
             ))
         }

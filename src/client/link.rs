@@ -9,7 +9,7 @@
 //! - 连接结束：[`DisconnectReason`]。
 
 use crate::common::config_types::TransportProtocol;
-use crate::common::error::{ErrorCode, FlareError};
+use crate::common::error::{ErrorCode, TransportError};
 use std::fmt;
 use std::time::Duration;
 
@@ -90,7 +90,7 @@ impl AttemptFailure {
     /// 各传输把底层错误压成了文本，这里按错误码与文本归类：超时码 → [`Self::Timeout`]；
     /// 证书、TLS、加密握手相关 → [`Self::Tls`]；地址与特性问题 → [`Self::Unsupported`]；
     /// 其余都是不可达。
-    pub fn from_establish_error(error: &FlareError) -> Self {
+    pub fn from_establish_error(error: &TransportError) -> Self {
         if matches!(
             error.code(),
             Some(ErrorCode::ConnectionTimeout | ErrorCode::NetworkTimeout)
@@ -217,7 +217,7 @@ impl ConnectFailure {
 
     /// 转成本地化错误：有服务端拒绝时用拒绝的类别（附加字段进 `params`）；全部超时为
     /// `CONNECTION_TIMEOUT`；其余为 `CONNECTION_FAILED`。文本列出每个协议的失败。
-    pub fn to_error(&self) -> FlareError {
+    pub fn to_error(&self) -> TransportError {
         if let Some(rejection) = self.rejection() {
             return rejection.to_error();
         }
@@ -233,7 +233,7 @@ impl ConnectFailure {
         } else {
             ErrorCode::ConnectionFailed
         };
-        FlareError::localized(code, self.to_string())
+        TransportError::localized(code, self.to_string())
     }
 }
 
@@ -259,7 +259,7 @@ impl fmt::Display for ConnectFailure {
 
 impl std::error::Error for ConnectFailure {}
 
-impl From<ConnectFailure> for FlareError {
+impl From<ConnectFailure> for TransportError {
     fn from(failure: ConnectFailure) -> Self {
         failure.to_error()
     }
@@ -386,31 +386,31 @@ mod tests {
     #[test]
     fn establish_errors_are_classified() {
         assert_eq!(
-            AttemptFailure::from_establish_error(&FlareError::connection_timeout(
+            AttemptFailure::from_establish_error(&TransportError::connection_timeout(
                 "Connection timeout"
             )),
             AttemptFailure::Timeout
         );
         assert!(matches!(
-            AttemptFailure::from_establish_error(&FlareError::connection_failed(
+            AttemptFailure::from_establish_error(&TransportError::connection_failed(
                 "IO error: invalid peer certificate: UnknownIssuer"
             )),
             AttemptFailure::Tls { .. }
         ));
         assert!(matches!(
-            AttemptFailure::from_establish_error(&FlareError::connection_failed(
+            AttemptFailure::from_establish_error(&TransportError::connection_failed(
                 "the cryptographic handshake failed: error 42"
             )),
             AttemptFailure::Tls { .. }
         ));
         assert!(matches!(
-            AttemptFailure::from_establish_error(&FlareError::connection_failed(
+            AttemptFailure::from_establish_error(&TransportError::connection_failed(
                 "IO error: Connection refused (os error 61)"
             )),
             AttemptFailure::Unreachable { .. }
         ));
         assert!(matches!(
-            AttemptFailure::from_establish_error(&FlareError::operation_not_supported(
+            AttemptFailure::from_establish_error(&TransportError::operation_not_supported(
                 "QUIC transport feature is disabled"
             )),
             AttemptFailure::Unsupported { .. }
@@ -458,7 +458,7 @@ mod tests {
             skipped: Vec::new(),
             elapsed: Duration::from_millis(40),
         };
-        let error = FlareError::from(rejected.clone());
+        let error = TransportError::from(rejected.clone());
         assert_eq!(error.code(), Some(ErrorCode::PermissionDenied));
         assert!(error.to_string().contains("TENANT_UNAVAILABLE"), "{error}");
         assert!(matches!(

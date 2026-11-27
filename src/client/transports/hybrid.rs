@@ -9,7 +9,7 @@ use crate::client::transports::attempt::TransportAttempt;
 use crate::client::transports::client_core::LinkBinding;
 use crate::client::transports::{Client, ClientCore};
 use crate::common::config_types::TransportProtocol;
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::platform::timeout as platform_timeout;
 use crate::common::protocol::Frame;
 use crate::transport::events::{ArcObserver, observer_snapshot};
@@ -163,8 +163,10 @@ impl HybridClient {
     }
 
     #[allow(dead_code)]
-    fn transport_feature_disabled(protocol: TransportProtocol) -> FlareError {
-        FlareError::operation_not_supported(format!("{protocol:?} transport feature is disabled"))
+    fn transport_feature_disabled(protocol: TransportProtocol) -> TransportError {
+        TransportError::operation_not_supported(format!(
+            "{protocol:?} transport feature is disabled"
+        ))
     }
 
     /// 获取当前使用的协议
@@ -271,7 +273,7 @@ impl HybridClient {
     /// 发送消息并等待服务端响应（按 Frame.message_id 匹配）
     pub async fn send_frame_and_wait(&mut self, frame: &Frame, timeout: Duration) -> Result<Frame> {
         if frame.message_id.is_empty() {
-            return Err(FlareError::protocol_error(
+            return Err(TransportError::protocol_error(
                 "message_id is empty".to_string(),
             ));
         }
@@ -291,7 +293,7 @@ impl HybridClient {
             Ok(Err(_)) => {
                 // 发送失败（通道已关闭），清理等待项
                 self.core.cancel_pending_response(&frame.message_id).await;
-                Err(FlareError::protocol_error(
+                Err(TransportError::protocol_error(
                     "Response channel closed".to_string(),
                 ))
             }
@@ -302,7 +304,7 @@ impl HybridClient {
                     frame.message_id
                 );
                 self.core.cancel_pending_response(&frame.message_id).await;
-                Err(FlareError::protocol_error(format!(
+                Err(TransportError::protocol_error(format!(
                     "Response timeout for message_id {}",
                     frame.message_id
                 )))

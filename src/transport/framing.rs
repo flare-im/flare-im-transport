@@ -3,7 +3,7 @@
 //! Wire format: `4-byte big-endian u32 length` + `payload`.
 //! Maximum frame size defaults to 10 MiB (aligned with QUIC transport).
 
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::transport::events::ConnectionEvent;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
@@ -19,7 +19,7 @@ pub fn event_from_io_error(err: &std::io::Error) -> ConnectionEvent {
         | std::io::ErrorKind::UnexpectedEof => {
             ConnectionEvent::Disconnected(format!("TCP peer disconnected: {err}"))
         }
-        _ => ConnectionEvent::Error(FlareError::io(err.to_string())),
+        _ => ConnectionEvent::Error(TransportError::io(err.to_string())),
     }
 }
 
@@ -31,7 +31,7 @@ pub async fn read_length_prefixed<R: AsyncRead + Unpin>(reader: &mut R) -> Resul
     match reader.read_exact(&mut length_buf).await {
         Ok(_) => {}
         Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(Vec::new()),
-        Err(e) => return Err(FlareError::io(e.to_string())),
+        Err(e) => return Err(TransportError::io(e.to_string())),
     }
 
     let length = u32::from_be_bytes(length_buf) as usize;
@@ -39,7 +39,7 @@ pub async fn read_length_prefixed<R: AsyncRead + Unpin>(reader: &mut R) -> Resul
         return Ok(Vec::new());
     }
     if length > MAX_FRAME_LENGTH {
-        return Err(FlareError::io(format!(
+        return Err(TransportError::io(format!(
             "Frame too large: {length} bytes (max {MAX_FRAME_LENGTH})"
         )));
     }
@@ -48,7 +48,7 @@ pub async fn read_length_prefixed<R: AsyncRead + Unpin>(reader: &mut R) -> Resul
     reader
         .read_exact(&mut payload)
         .await
-        .map_err(|e| FlareError::io(e.to_string()))?;
+        .map_err(|e| TransportError::io(e.to_string()))?;
     Ok(payload)
 }
 
@@ -59,7 +59,7 @@ pub async fn write_length_prefixed<W: AsyncWrite + Unpin>(
 ) -> Result<()> {
     let length = data.len();
     if length > MAX_FRAME_LENGTH {
-        return Err(FlareError::io(format!(
+        return Err(TransportError::io(format!(
             "Frame too large: {length} bytes (max {MAX_FRAME_LENGTH})"
         )));
     }
@@ -68,11 +68,11 @@ pub async fn write_length_prefixed<W: AsyncWrite + Unpin>(
     writer
         .write_all(&length_bytes)
         .await
-        .map_err(|e| FlareError::io(e.to_string()))?;
+        .map_err(|e| TransportError::io(e.to_string()))?;
     writer
         .write_all(data)
         .await
-        .map_err(|e| FlareError::io(e.to_string()))?;
+        .map_err(|e| TransportError::io(e.to_string()))?;
     Ok(())
 }
 

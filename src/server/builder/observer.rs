@@ -217,7 +217,7 @@ impl ObserverServerBuilder {
     ///
     /// # 返回
     /// - `Ok(ObserverServer)` - 成功构建的服务端实例
-    /// - `Err(FlareError)` - 构建失败的错误信息
+    /// - `Err(TransportError)` - 构建失败的错误信息
     pub fn build(self) -> Result<ObserverServer> {
         // 验证配置（使用公共验证逻辑）
         crate::server::builder::common::validate_auth_config(

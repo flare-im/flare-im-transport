@@ -273,7 +273,7 @@ impl ServerCore {
     /// 创建的观察者实例；若 `event_handler` 未设置则返回配置错误
     ///
     /// # Errors
-    /// 如果 `event_handler` 未设置，返回 [`FlareError::configuration_error`]
+    /// 如果 `event_handler` 未设置，返回 [`TransportError::configuration_error`]
     pub fn create_observer_with_core(
         &self,
         connection_id: String,
@@ -286,7 +286,7 @@ impl ServerCore {
         });
 
         let event_handler = self.event_handler.clone().ok_or_else(|| {
-            crate::common::error::FlareError::configuration_error(
+            crate::common::error::TransportError::configuration_error(
                 "ServerEventHandler is required for creating observer but was not configured",
             )
         })?;
@@ -518,7 +518,7 @@ impl ServerCore {
                 version,
                 crate::common::constants::SUPPORTED_PROTOCOL_VERSIONS
             );
-            return Err(crate::common::error::FlareError::localized(
+            return Err(crate::common::error::TransportError::localized(
                 crate::common::error::ErrorCode::ProtocolVersionMismatch,
                 crate::common::error::ErrorCode::ProtocolVersionMismatch.as_str(),
             ));
@@ -603,7 +603,7 @@ impl ServerCore {
     /// 处理成功返回 `Ok(())`，失败返回错误
     ///
     /// # Errors
-    /// 如果 `event_handler` 未设置，返回 [`FlareError::configuration_error`]
+    /// 如果 `event_handler` 未设置，返回 [`TransportError::configuration_error`]
     pub async fn handle_connect_complete(
         &self,
         frame: &Frame,
@@ -695,7 +695,7 @@ impl ServerCore {
         // 4. 通知连接建立（在协商完成后）
         // 使用 ServerEventHandler.on_connect
         let event_handler = self.event_handler.as_ref().ok_or_else(|| {
-            crate::common::error::FlareError::configuration_error(
+            crate::common::error::TransportError::configuration_error(
                 "ServerEventHandler is required to complete connection but was not configured",
             )
         })?;
@@ -735,7 +735,7 @@ impl ServerCore {
         connection: &Arc<tokio::sync::Mutex<Box<dyn crate::transport::connection::Connection>>>,
         connection_id: &str,
         parser: &MessageParser,
-        error: &crate::common::error::FlareError,
+        error: &crate::common::error::TransportError,
     ) {
         let code = error
             .code()
@@ -1127,7 +1127,7 @@ impl ServerCore {
 
         let Some(token) = token else {
             error!("[ServerCore] 未提供 token: connection_id={}", connection_id);
-            return Err(crate::common::error::FlareError::authentication_failed(
+            return Err(crate::common::error::TransportError::authentication_failed(
                 "未提供 token".to_string(),
             ));
         };
@@ -1161,7 +1161,7 @@ impl ServerCore {
                         "[ServerCore] 认证器返回已通过但没有 user_id，拒绝连接: connection_id={}",
                         connection_id
                     );
-                    Err(crate::common::error::FlareError::authentication_failed(
+                    Err(crate::common::error::TransportError::authentication_failed(
                         "认证结果缺少用户".to_string(),
                     ))
                 } else if auth_result.authenticated {
@@ -1195,7 +1195,7 @@ impl ServerCore {
                         "[ServerCore] 认证暂不可用，按可重试拒绝: connection_id={}, error={}",
                         connection_id, error_msg
                     );
-                    Err(crate::common::error::FlareError::localized(
+                    Err(crate::common::error::TransportError::localized(
                         crate::common::error::ErrorCode::ServiceUnavailable,
                         error_msg,
                     ))
@@ -1212,7 +1212,7 @@ impl ServerCore {
                         "[ServerCore] Token 验证失败: connection_id={}, error={}",
                         connection_id, error_msg
                     );
-                    Err(crate::common::error::FlareError::authentication_failed(
+                    Err(crate::common::error::TransportError::authentication_failed(
                         error_msg,
                     ))
                 }
@@ -1225,7 +1225,7 @@ impl ServerCore {
                     "[ServerCore] 认证过程出错，按可重试拒绝: connection_id={}, error={}",
                     connection_id, e
                 );
-                Err(crate::common::error::FlareError::localized(
+                Err(crate::common::error::TransportError::localized(
                     crate::common::error::ErrorCode::ServiceUnavailable,
                     format!("认证过程出错: {}", e),
                 ))
@@ -1432,7 +1432,7 @@ const CONNECT_REJECTION_SEND_TIMEOUT: Duration = Duration::from_secs(1);
 /// 发拒绝帧时再从里面取回（见 [`upgrade_required_details`]）。
 fn upgrade_required_error(
     upgrade: &crate::server::auth::UpgradeRequired,
-) -> crate::common::error::FlareError {
+) -> crate::common::error::TransportError {
     use crate::common::constants::metadata_keys;
     let mut params = HashMap::from([(
         metadata_keys::MIN_BUILD.to_string(),
@@ -1441,7 +1441,7 @@ fn upgrade_required_error(
     if let Some(hint) = &upgrade.release_hint {
         params.insert(metadata_keys::RELEASE_HINT.to_string(), hint.clone());
     }
-    crate::common::error::FlareError::Localized {
+    crate::common::error::TransportError::Localized {
         code: crate::common::error::ErrorCode::UpgradeRequired,
         reason: crate::common::error::ErrorCode::UpgradeRequired
             .as_str()
@@ -1455,10 +1455,10 @@ fn upgrade_required_error(
 /// 从 [`upgrade_required_error`] 造出的错误里取回最低构建号与升级说明。没有参数、缺最低构建号或
 /// 它不是十进制整数时返回 `None`（不静默当成 0）。
 fn upgrade_required_details(
-    error: &crate::common::error::FlareError,
+    error: &crate::common::error::TransportError,
 ) -> Option<(u64, Option<String>)> {
     use crate::common::constants::metadata_keys;
-    let crate::common::error::FlareError::Localized {
+    let crate::common::error::TransportError::Localized {
         params: Some(params),
         ..
     } = error

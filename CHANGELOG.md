@@ -3,6 +3,14 @@
 本文件只记录**已发布到 crates.io 的版本**。版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 2.0.0 — 未发布
+
+### 不兼容变更
+
+- 错误类型 `FlareError` 改名为 `TransportError`（模块 `common::error::flare_error` 改为 `transport_error`），
+  删除别名 `ClientError`、`ServerError`。上层 crate 各自定义 `<Ctx>Error` 并实现 `From<TransportError>`。
+- 依赖方的版本要求同步改为 `2.0.0`。
+
 ## 1.1.1 — 未发布
 
 安全修复版本。1.1.0 发布于 2026-08-03，此后修掉的公告都在这里。

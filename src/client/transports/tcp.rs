@@ -5,7 +5,7 @@
 use crate::client::config::ClientConfig;
 use crate::client::transports::common::{ClientConnectionHelper, ClientMessageObserver};
 use crate::client::transports::{Client, ClientCore};
-use crate::common::error::{FlareError, Result};
+use crate::common::error::{Result, TransportError};
 use crate::common::generate_id;
 use crate::common::platform::timeout;
 use crate::common::protocol::Frame;
@@ -94,8 +94,8 @@ impl TCPClient {
         let addr = self.parse_server_address().await?;
         let stream = timeout(self.config.connect_timeout, TcpStream::connect(addr))
             .await
-            .map_err(|_| FlareError::connection_timeout("Connection timeout".to_string()))?
-            .map_err(|e| FlareError::connection_failed(e.to_string()))?;
+            .map_err(|_| TransportError::connection_timeout("Connection timeout".to_string()))?
+            .map_err(|e| TransportError::connection_failed(e.to_string()))?;
 
         Ok(Box::new(TCPTransport::new(stream)))
     }
@@ -111,10 +111,10 @@ impl TCPClient {
             Ok(addr) => Ok(addr),
             Err(_) => lookup_host(&address_str)
                 .await
-                .map_err(|e| FlareError::protocol_error(format!("DNS lookup failed: {e}")))?
+                .map_err(|e| TransportError::protocol_error(format!("DNS lookup failed: {e}")))?
                 .next()
                 .ok_or_else(|| {
-                    FlareError::protocol_error(format!("No address found for {address_str}"))
+                    TransportError::protocol_error(format!("No address found for {address_str}"))
                 }),
         }
     }
@@ -149,7 +149,7 @@ impl TCPClient {
 impl Client for TCPClient {
     async fn connect(&mut self) -> Result<()> {
         if !self.core.can_connect() {
-            return Err(FlareError::protocol_error(
+            return Err(TransportError::protocol_error(
                 "Cannot connect: state is unavailable".to_string(),
             ));
         }

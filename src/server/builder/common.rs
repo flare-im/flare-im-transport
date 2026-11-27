@@ -153,7 +153,7 @@ pub fn validate_auth_config(
     authenticator: &Option<Arc<dyn crate::server::auth::Authenticator>>,
 ) -> Result<()> {
     if config.auth_enabled && authenticator.is_none() {
-        return Err(crate::common::error::FlareError::localized(
+        return Err(crate::common::error::TransportError::localized(
             crate::common::error::ErrorCode::ConfigurationError,
             "认证已启用但未提供认证器，请使用 with_authenticator() 设置认证器",
         ));

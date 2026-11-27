@@ -96,7 +96,7 @@ impl ConnectionManager {
         loop {
             let current = self.connection_count.load(Ordering::Relaxed);
             if current >= max_connections {
-                return Err(FlareError::connection_failed(format!(
+                return Err(TransportError::connection_failed(format!(
                     "Connection limit exceeded: {}",
                     max_connections
                 )));
@@ -124,7 +124,7 @@ impl ConnectionManager {
         let mut user_connections = self
             .user_connection_shard(&owner)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock user_connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock user_connection shard"))?;
         if Self::insert_user_connection_index(&mut user_connections, owner, connection_id) {
             self.user_count.fetch_add(1, Ordering::Relaxed);
         }
@@ -139,7 +139,7 @@ impl ConnectionManager {
         let mut user_connections = self
             .user_connection_shard(owner)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock user_connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock user_connection shard"))?;
         if Self::remove_user_connection_index(&mut user_connections, owner, connection_id) {
             self.user_count.fetch_sub(1, Ordering::Relaxed);
         }
@@ -243,13 +243,15 @@ impl ConnectionManager {
             Ok(shard) => shard,
             Err(_) => {
                 self.release_connection_slot();
-                return Err(FlareError::general_error("Failed to lock connection shard"));
+                return Err(TransportError::general_error(
+                    "Failed to lock connection shard",
+                ));
             }
         };
 
         if shard.contains_key(&connection_id) {
             self.release_connection_slot();
-            return Err(FlareError::protocol_error(format!(
+            return Err(TransportError::protocol_error(format!(
                 "Connection {} already exists",
                 connection_id
             )));
@@ -286,10 +288,10 @@ impl ConnectionManager {
         let mut shard = self
             .connection_shard(connection_id)
             .write()
-            .map_err(|_| FlareError::general_error("Failed to lock connection shard"))?;
+            .map_err(|_| TransportError::general_error("Failed to lock connection shard"))?;
 
         let (_, writer, info) = shard.remove(connection_id).ok_or_else(|| {
-            FlareError::protocol_error(format!("Connection {} not found", connection_id))
+            TransportError::protocol_error(format!("Connection {} not found", connection_id))
         })?;
         writer.close_underlying_in_background();
         self.release_connection_slot();
