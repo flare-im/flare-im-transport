@@ -75,7 +75,3 @@ pub use transports::TCPClient;
 
 pub use crate::config_types::TransportProtocol;
 pub use crate::error::Result;
-
-// shortcut: old names kept while dependents move over; removed in 3.0.0.
-pub use connection::ConnectionStateTracker as ConnectionStateManager;
-pub use heartbeat::HeartbeatMonitor as HeartbeatManager;

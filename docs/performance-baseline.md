@@ -51,7 +51,7 @@
 ## 四、传输层（flare-im-transport）
 
 本节覆盖 `flare-im-transport` 传输地基本身：帧序列化/解析、消息管线分发、连接管理器
-注册与活跃时间更新、以及经 `ConnectionManagerTrait` 的内存扇出。它**刻意不含**
+注册与活跃时间更新、以及经 `ConnectionRegistryPort` 的内存扇出。它**刻意不含**
 IM 域语义（`seq`、同步游标、离线存储、业务层权限 hook、推送 worker、读模型）——
 那些属于 `flare-im-core`、`flare-im-server-runtime`、`flare-im` 的基准。
 
@@ -231,7 +231,7 @@ JSON 约慢 7 倍，Protobuf+Gzip 1KiB 约慢 25 倍，单连接生命周期 < 1
    现改为存绝对墙钟毫秒并上报真实耗时。
 2. `MessagePipeline` 改用中间件/处理器列表的写时复制快照；在途中间件不再跨
    `await` 持有注册表锁，一条原始消息用单一 parser 快照完成请求处理与响应序列化。
-3. `ConnectionManager` 扇出在异步写前先快照连接句柄；字节级广播避免了旧的
+3. `ConnectionRegistry` 扇出在异步写前先快照连接句柄；字节级广播避免了旧的
    ID 列表 + 逐发分片查找模式，帧扇出复用可用的每连接缓存 parser。
 4. 带显式 parser 的帧扇出现在只序列化一次帧，使用轻量鉴权快照，并在扇出后按
    分片批量更新成功的 `last_active`。

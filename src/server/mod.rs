@@ -58,6 +58,3 @@ pub use transports::{ConnectionHandler, HybridServer, Server};
 pub use crate::error::Result;
 
 pub use crate::config_types::TransportProtocol;
-
-// shortcut: old names kept while dependents move over; removed in 3.0.0.
-pub use connection::{ConnectionInfo, ConnectionManager, ConnectionManagerTrait};

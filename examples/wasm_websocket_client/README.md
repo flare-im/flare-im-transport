@@ -117,7 +117,7 @@ cd examples/wasm_websocket_client
 
 ## WASM 平台工具（flare-im-transport 库内）
 
-业务代码可使用 `flare_im_transport::common::platform`：
+业务代码可使用 `flare_im_transport::platform`：
 
 - **time**：`wall_clock_ms`、`monotonic_now`、`format_now_rfc3339`
 - **env**：`runtime_instance_id`、`optional_env`、`web_device_info`、`default_local_ws_url`

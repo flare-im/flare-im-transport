@@ -23,13 +23,13 @@
 
 ```rust
 use async_trait::async_trait;
-use flare_im_transport::common::config_types::TransportProtocol;
-use flare_im_transport::common::error::Result;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::config_types::TransportProtocol;
+use flare_im_transport::error::Result;
+use flare_im_transport::protocol::{
     Frame, PayloadCommand, Reliability, SerializationFormat,
     frame_with_message_command, generate_message_id,
 };
-use flare_im_transport::server::connection::{ConnectionManager, ConnectionManagerTrait};
+use flare_im_transport::server::connection::{ConnectionRegistry, ConnectionRegistryPort};
 use flare_im_transport::server::events::handler::ServerEventHandler;
 use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
 use flare_im_transport::server::ObserverServerBuilder;
@@ -42,7 +42,7 @@ use tracing::{debug, error, info};
 struct ChatRoomHandler {
     usernames: Arc<Mutex<HashMap<String, String>>>, // connection_id -> username
     server_handle: Arc<Mutex<Option<Arc<dyn ServerHandle>>>>,
-    connection_manager: Arc<Mutex<Option<Arc<dyn ConnectionManagerTrait>>>>,
+    connection_manager: Arc<Mutex<Option<Arc<dyn ConnectionRegistryPort>>>>,
 }
 
 impl ChatRoomHandler {
@@ -58,7 +58,7 @@ impl ChatRoomHandler {
         *self.server_handle.lock().await = Some(handle);
     }
 
-    async fn set_connection_manager(&self, manager: Arc<dyn ConnectionManagerTrait>) {
+    async fn set_connection_manager(&self, manager: Arc<dyn ConnectionRegistryPort>) {
         *self.connection_manager.lock().await = Some(manager);
     }
 
@@ -112,7 +112,7 @@ impl ServerEventHandler for ChatRoomHandler {
             connection_id.as_bytes().to_vec(),
         );
 
-        let broadcast_msg = flare_im_transport::common::protocol::send_message(
+        let broadcast_msg = flare_im_transport::protocol::send_message(
             generate_message_id(),
             format!("[{}] {}", username, message_text).into_bytes(),
             Some(broadcast_metadata),
@@ -183,9 +183,9 @@ async fn main() -> Result<()> {
     info!("使用 ObserverServerBuilder 构建，支持多协议和共享连接管理");
 
     // ============================================================
-    // 创建一个共享的 ConnectionManager（可选，用于多实例共享状态）
+    // 创建一个共享的 ConnectionRegistry（可选，用于多实例共享状态）
     // ============================================================
-    let connection_manager = Arc::new(ConnectionManager::new());
+    let connection_manager = Arc::new(ConnectionRegistry::new());
 
     // ============================================================
     // 创建 handler
@@ -205,7 +205,7 @@ async fn main() -> Result<()> {
         .with_protocol_address(TransportProtocol::QUIC, "0.0.0.0:8081".to_string())
         // 协商配置：设置服务端默认格式和压缩方式
         .with_default_format(SerializationFormat::Json) // 默认 JSON，可选 Protobuf
-        .with_default_compression(flare_im_transport::common::compression::CompressionAlgorithm::None) // 默认不压缩
+        .with_default_compression(flare_im_transport::compression::CompressionAlgorithm::None) // 默认不压缩
         // 其他配置
         .with_max_connections(2000)
         .build()?;
@@ -217,7 +217,7 @@ async fn main() -> Result<()> {
         if let Some(manager_trait) = server.get_server_handle_components() {
             Arc::new(DefaultServerHandle::new(manager_trait))
         } else {
-            return Err(flare_im_transport::common::error::TransportError::protocol_error(
+            return Err(flare_im_transport::error::TransportError::protocol_error(
                 "无法获取连接管理器".to_string(),
             ));
         };

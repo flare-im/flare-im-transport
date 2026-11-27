@@ -1,6 +1,6 @@
 # 服务端 Flare 模式示例
 
-Flare 模式提供完整功能，包含所有 `common` 和 `server` 模块的能力，是最强大的构建模式。
+Flare 模式提供完整功能，包含全部共享模块和 `server` 模块的能力，是最强大的构建模式。
 
 ## 特点
 
@@ -29,16 +29,16 @@ Flare 模式提供完整功能，包含所有 `common` 和 `server` 模块的能
 
 ```rust
 use async_trait::async_trait;
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_im_transport::common::device::{DeviceConflictStrategyBuilder, DeviceManager};
-use flare_im_transport::common::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
-use flare_im_transport::common::error::Result;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::device::{DeviceConflictStrategyBuilder, DeviceSessions};
+use flare_im_transport::encryption::{self, Aes256GcmEncryptor, EncryptionAlgorithm};
+use flare_im_transport::error::Result;
+use flare_im_transport::protocol::{
     Frame, PayloadCommand, Reliability, SerializationFormat,
     frame_with_payload_command, generate_message_id,
 };
-use flare_im_transport::server::connection::{ConnectionManager, ConnectionManagerTrait};
+use flare_im_transport::server::connection::{ConnectionRegistry, ConnectionRegistryPort};
 use flare_im_transport::server::events::handler::ServerEventHandler;
 use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
 use flare_im_transport::server::FlareServerBuilder;
@@ -51,7 +51,7 @@ use tracing::{debug, error, info};
 struct ChatRoomHandler {
     usernames: Arc<Mutex<HashMap<String, String>>>,
     server_handle: Arc<Mutex<Option<Arc<dyn ServerHandle>>>>,
-    connection_manager: Arc<Mutex<Option<Arc<dyn ConnectionManagerTrait>>>>,
+    connection_manager: Arc<Mutex<Option<Arc<dyn ConnectionRegistryPort>>>>,
 }
 
 impl ChatRoomHandler {
@@ -67,7 +67,7 @@ impl ChatRoomHandler {
         *self.server_handle.lock().await = Some(handle);
     }
 
-    async fn set_connection_manager(&self, manager: Arc<dyn ConnectionManagerTrait>) {
+    async fn set_connection_manager(&self, manager: Arc<dyn ConnectionRegistryPort>) {
         *self.connection_manager.lock().await = Some(manager);
     }
 
@@ -119,7 +119,7 @@ impl ServerEventHandler for ChatRoomHandler {
             connection_id.as_bytes().to_vec(),
         );
 
-        let broadcast_msg = flare_im_transport::common::protocol::send_message(
+        let broadcast_msg = flare_im_transport::protocol::send_message(
             generate_message_id(),
             format!("[{}] {}", username, message_text).into_bytes(),
             Some(broadcast_metadata),
@@ -194,13 +194,13 @@ async fn main() -> Result<()> {
     // 注意：在生产环境中，密钥应该从安全配置中读取，不要硬编码
     let encryption_key = b"01234567890123456789012345678901"; // 32 bytes for AES-256
     let encryptor = Aes256GcmEncryptor::new(encryption_key)?;
-    EncryptionUtil::register_custom(Arc::new(encryptor));
+    encryption::register_custom(Arc::new(encryptor));
     info!(" 已注册 AES-256-GCM 加密器");
 
     // ============================================================
     // 2. 创建连接管理器（可选，用于共享连接状态）
     // ============================================================
-    let connection_manager = Arc::new(ConnectionManager::new());
+    let connection_manager = Arc::new(ConnectionRegistry::new());
 
     // ============================================================
     // 3. 创建聊天室事件处理器
@@ -214,7 +214,7 @@ async fn main() -> Result<()> {
     // ============================================================
     // 4. 创建设备管理器（用于设备冲突管理）
     // ============================================================
-    let device_manager = Arc::new(DeviceManager::new(
+    let device_manager = Arc::new(DeviceSessions::new(
         DeviceConflictStrategyBuilder::new()
             .platform_exclusive() // 平台互斥：同一用户同一平台只能有一个设备在线
             // 其他策略选项：
@@ -323,7 +323,7 @@ DeviceConflictStrategyBuilder::new()
 // 注册加密器（必须与服务端和客户端使用相同的密钥）
 let encryption_key = b"01234567890123456789012345678901"; // 32 bytes for AES-256
 let encryptor = Aes256GcmEncryptor::new(encryption_key)?;
-EncryptionUtil::register_custom(Arc::new(encryptor));
+encryption::register_custom(Arc::new(encryptor));
 
 // 在构建器中启用加密
 .with_default_encryption(EncryptionAlgorithm::Aes256Gcm)
@@ -354,7 +354,7 @@ impl Authenticator for MyAuthenticator {
         &self,
         token: &str,
         connection_id: &str,
-        device_info: Option<&DeviceInfo>,
+        device_info: Option<&DeviceDescriptor>,
         metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<AuthResult> {
         // 实现认证逻辑

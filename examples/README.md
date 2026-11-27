@@ -51,7 +51,7 @@ RUST_LOG=info cargo run --example simple_client
 - 使用 `ObserverServerBuilder`
 - 实现 `ServerEventHandler` trait 处理消息和连接事件
 - 支持多协议（WebSocket + QUIC）
-- 共享 ConnectionManager 统一管理连接
+- 共享 ConnectionRegistry 统一管理连接
 - WebSocket: ws://0.0.0.0:8080
 - QUIC: quic://0.0.0.0:8081
 

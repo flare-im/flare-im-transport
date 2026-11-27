@@ -445,9 +445,6 @@ fn put_text(metadata: &mut HashMap<String, Vec<u8>>, key: &str, value: Option<&s
     }
 }
 
-// shortcut: old names kept while dependents move over; removed in 3.0.0.
-pub use self::ConnectAckMetadata as ConnectAckInfo;
-
 #[cfg(test)]
 mod tests {
     use super::*;

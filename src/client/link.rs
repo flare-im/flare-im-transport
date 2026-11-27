@@ -13,9 +13,7 @@ use crate::error::{ErrorCode, TransportError};
 use std::fmt;
 use std::time::Duration;
 
-pub use crate::link::{
-    CloseKind, ConnectAckInfo, ConnectAckMetadata, ServerClose, ServerRejection,
-};
+pub use crate::link::{CloseKind, ConnectAckMetadata, ServerClose, ServerRejection};
 
 /// 一个协议的一次尝试为什么失败。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

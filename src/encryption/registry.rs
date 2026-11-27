@@ -192,15 +192,6 @@ pub fn list_registered() -> Vec<String> {
     EncryptionRegistry::global().list_registered()
 }
 
-// shortcut: old names kept while dependents move over; removed in 3.0.0.
-pub struct EncryptionUtil;
-
-impl EncryptionUtil {
-    pub fn register_custom(encryptor: Arc<dyn Encryptor>) {
-        register_custom(encryptor)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

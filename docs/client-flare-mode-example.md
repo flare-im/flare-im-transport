@@ -1,6 +1,6 @@
 # 客户端 Flare 模式示例
 
-Flare 模式提供完整功能，包含所有 `common` 和 `client` 模块的能力，是最强大的构建模式。
+Flare 模式提供完整功能，包含全部共享模块和 `client` 模块的能力，是最强大的构建模式。
 
 ## 特点
 
@@ -28,16 +28,16 @@ Flare 模式提供完整功能，包含所有 `common` 和 `client` 模块的能
 use async_trait::async_trait;
 use flare_im_transport::client::*;
 use flare_im_transport::client::builder::flare::MessageListener;
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
-use flare_im_transport::common::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
-use flare_im_transport::common::error::Result;
-use flare_im_transport::common::message::{
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
+use flare_im_transport::encryption::{self, Aes256GcmEncryptor, EncryptionAlgorithm};
+use flare_im_transport::error::Result;
+use flare_im_transport::message::{
     ArcMessageMiddleware, LogLevel, LoggingMiddleware, MetricsMiddleware,
 };
-use flare_im_transport::common::protocol::flare::core::commands::command::Type;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::protocol::flare::core::commands::command::Type;
+use flare_im_transport::protocol::{
     Frame, Reliability, SerializationFormat, frame_with_message_command, generate_message_id,
     send_message,
 };
@@ -93,7 +93,7 @@ async fn main() -> Result<()> {
     // 这里使用与服务端相同的示例密钥（32 字节）
     let encryption_key = b"01234567890123456789012345678901"; // 32 bytes for AES-256
     let encryptor = Aes256GcmEncryptor::new(encryption_key)?;
-    EncryptionUtil::register_custom(Arc::new(encryptor));
+    encryption::register_custom(Arc::new(encryptor));
     println!(" 已注册 AES-256-GCM 加密器");
 
     // ============================================================
@@ -113,7 +113,7 @@ async fn main() -> Result<()> {
         .parse::<DevicePlatform>()
         .unwrap_or(DevicePlatform::Pc);
 
-    let device_info = DeviceInfo {
+    let device_info = DeviceDescriptor {
         device_id: format!("device-{}", std::process::id()),
         platform: device_platform,
         model: Some("Example Device".to_string()),
@@ -303,7 +303,7 @@ let middleware: Vec<ArcMessageMiddleware> = vec![
 可以指定设备信息，用于设备冲突管理：
 
 ```rust
-let device_info = DeviceInfo {
+let device_info = DeviceDescriptor {
     device_id: "device-001".to_string(),
     platform: DevicePlatform::Pc, // 或 Android, Ios, Web, HarmonyOs
     model: Some("Example Device".to_string()),
@@ -322,7 +322,7 @@ let device_info = DeviceInfo {
 // 注册加密器（必须与服务端使用相同的密钥）
 let encryption_key = b"01234567890123456789012345678901"; // 32 bytes for AES-256
 let encryptor = Aes256GcmEncryptor::new(encryption_key)?;
-EncryptionUtil::register_custom(Arc::new(encryptor));
+encryption::register_custom(Arc::new(encryptor));
 
 // 在构建器中启用加密
 .with_encryption(EncryptionAlgorithm::Aes256Gcm)

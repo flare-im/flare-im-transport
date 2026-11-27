@@ -38,7 +38,7 @@ Flare Core 提供三种不同抽象级别的服务端构建器，从简单到复
 ┌─────────────────────────────────────────────────────────┐
 │      ObserverServerBuilder (基本装修)                    │
 │  ┌──────────────────────────────────────────────────┐  │
-│  │  ConnectionHandler + DeviceManager + EventHandler  │  │
+│  │  ConnectionHandler + DeviceSessions + EventHandler  │  │
 │  │  自定义观察器 + 设备管理 + 事件处理                 │  │
 │  └──────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────┘
@@ -88,8 +88,8 @@ Flare Core 提供三种不同抽象级别的服务端构建器，从简单到复
 
 ```rust
 use flare_im_transport::server::builder::ServerBuilder;
-use flare_im_transport::common::protocol::{Frame, frame_with_message_command, generate_message_id, Reliability};
-use flare_im_transport::common::error::Result;
+use flare_im_transport::protocol::{Frame, frame_with_message_command, generate_message_id, Reliability};
+use flare_im_transport::error::Result;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -196,8 +196,8 @@ ServerBuilder::new("0.0.0.0:8080")
 
 ```rust
 use flare_im_transport::server::{ConnectionHandler, ObserverServerBuilder};
-use flare_im_transport::common::protocol::Frame;
-use flare_im_transport::common::error::Result;
+use flare_im_transport::protocol::Frame;
+use flare_im_transport::error::Result;
 use std::sync::Arc;
 use async_trait::async_trait;
 
@@ -228,7 +228,7 @@ impl ConnectionHandler for MyConnectionHandler {
 #[tokio::main]
 async fn main() -> Result<()> {
     // 创建设备管理器
-    let device_manager = Arc::new(DeviceManager::new(
+    let device_manager = Arc::new(DeviceSessions::new(
         DeviceConflictStrategyBuilder::new()
             .platform_exclusive()
             .build()
@@ -257,9 +257,9 @@ async fn main() -> Result<()> {
 #### 设备管理
 
 ```rust
-use flare_im_transport::common::device::{DeviceManager, DeviceConflictStrategyBuilder};
+use flare_im_transport::device::{DeviceSessions, DeviceConflictStrategyBuilder};
 
-let device_manager = Arc::new(DeviceManager::new(
+let device_manager = Arc::new(DeviceSessions::new(
     DeviceConflictStrategyBuilder::new()
         .platform_exclusive()  // 同平台互斥
         // 或
@@ -307,10 +307,10 @@ ObserverServerBuilder::new("0.0.0.0:8080")
 #### 共享连接管理器
 
 ```rust
-use flare_im_transport::server::connection::ConnectionManager;
+use flare_im_transport::server::connection::ConnectionRegistry;
 
 // 创建共享的连接管理器
-let connection_manager = Arc::new(ConnectionManager::new());
+let connection_manager = Arc::new(ConnectionRegistry::new());
 
 // 多个服务器实例共享同一个连接管理器
 let server1 = ObserverServerBuilder::new("0.0.0.0:8080")
@@ -363,7 +363,7 @@ ObserverServerBuilder::new("0.0.0.0:8080")
 
 ### 概述
 
-提供完整功能，包含所有 `common` 和 `server` 模块的能力。用户只需简单配置即可使用，也可以自定义中间件、处理器等扩展功能。
+提供完整功能，包含全部共享模块和 `server` 模块的能力。用户只需简单配置即可使用，也可以自定义中间件、处理器等扩展功能。
 
 ### 特点
 
@@ -391,8 +391,8 @@ ObserverServerBuilder::new("0.0.0.0:8080")
 
 ```rust
 use flare_im_transport::server::builder::{FlareServerBuilder, MessageListener};
-use flare_im_transport::common::protocol::Frame;
-use flare_im_transport::common::error::Result;
+use flare_im_transport::protocol::Frame;
+use flare_im_transport::error::Result;
 use std::sync::Arc;
 use async_trait::async_trait;
 
@@ -438,7 +438,7 @@ async fn main() -> Result<()> {
 ### 中间件使用
 
 ```rust
-use flare_im_transport::common::message::{
+use flare_im_transport::message::{
     LoggingMiddleware, MetricsMiddleware, ValidationMiddleware, LogLevel
 };
 
@@ -470,7 +470,7 @@ FlareServerBuilder::new("0.0.0.0:8080")
 ### 自定义处理器
 
 ```rust
-use flare_im_transport::common::message::{MessageProcessor, MessageContext, FunctionProcessor};
+use flare_im_transport::message::{MessageProcessor, MessageContext, FunctionProcessor};
 
 // 使用函数处理器
 let echo_processor = Arc::new(FunctionProcessor::new("EchoProcessor", |ctx| async move {
@@ -487,13 +487,13 @@ FlareServerBuilder::new("0.0.0.0:8080")
 ### 完整配置示例
 
 ```rust
-use flare_im_transport::common::device::{DeviceManager, DeviceConflictStrategyBuilder};
-use flare_im_transport::common::message::{LoggingMiddleware, MetricsMiddleware, LogLevel};
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::protocol::SerializationFormat;
-use flare_im_transport::common::config_types::{TransportProtocol, HeartbeatConfig};
+use flare_im_transport::device::{DeviceSessions, DeviceConflictStrategyBuilder};
+use flare_im_transport::message::{LoggingMiddleware, MetricsMiddleware, LogLevel};
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::protocol::SerializationFormat;
+use flare_im_transport::config_types::{TransportProtocol, HeartbeatConfig};
 
-let device_manager = Arc::new(DeviceManager::new(
+let device_manager = Arc::new(DeviceSessions::new(
     DeviceConflictStrategyBuilder::new()
         .platform_exclusive()
         .build()
@@ -553,7 +553,7 @@ let server = FlareServerBuilder::new("0.0.0.0:8080")
 #### 自定义中间件
 
 ```rust
-use flare_im_transport::common::message::{MessageMiddleware, MessageContext};
+use flare_im_transport::message::{MessageMiddleware, MessageContext};
 
 struct MyCustomMiddleware {
     name: String,
@@ -584,7 +584,7 @@ FlareServerBuilder::new("0.0.0.0:8080")
 #### 自定义处理器
 
 ```rust
-use flare_im_transport::common::message::{MessageProcessor, MessageContext};
+use flare_im_transport::message::{MessageProcessor, MessageContext};
 
 struct MyCustomProcessor {
     name: String,

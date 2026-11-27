@@ -132,7 +132,7 @@ cargo build --target wasm32-unknown-unknown --no-default-features --features was
 | `encryption-aes-gcm` | yes | AES-256-GCM encryption support. |
 | `full` | no | Default capabilities plus TCP. |
 
-At runtime, use `flare_im_transport::common::FeatureSet::current()` to inspect the
+At runtime, use `flare_im_transport::FeatureSet::current()` to inspect the
 compiled capability set.
 
 ## Architecture
@@ -140,7 +140,7 @@ compiled capability set.
 ```text
 Application   ServerEventHandler | MessageListener | Authenticator
       |
-Core          ServerCore | ClientCore | ConnectionManager | MessagePipeline
+Core          ServerCore | ClientCore | ConnectionRegistry | MessagePipeline
       |
 Transport     HybridServer | HybridClient | WebSocket | QUIC | TCP
 ```
@@ -176,8 +176,8 @@ async-trait = "0.1"
 
 ```rust
 use async_trait::async_trait;
-use flare_im_transport::common::error::Result;
-use flare_im_transport::common::protocol::{Frame, PayloadCommand};
+use flare_im_transport::error::Result;
+use flare_im_transport::protocol::{Frame, PayloadCommand};
 use flare_im_transport::server::events::handler::ServerEventHandler;
 use flare_im_transport::server::FlareServerBuilder;
 use std::sync::Arc;

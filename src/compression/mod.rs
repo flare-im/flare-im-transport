@@ -8,7 +8,7 @@ pub mod traits;
 
 pub use algorithms::{CompressionAlgorithm, GzipCompressor, NoCompressor};
 pub use registry::{
-    CompressionRegistry, CompressionUtil, auto_decompress, compress, decompress, get_compressor,
+    CompressionRegistry, auto_decompress, compress, decompress, get_compressor,
     get_compressor_by_name, is_registered, register_custom,
 };
 pub use traits::Compressor;

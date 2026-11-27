@@ -21,9 +21,9 @@
 
 ```rust
 use flare_im_transport::client::ObserverClientBuilder;
-use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_im_transport::common::protocol::flare::core::commands::command::Type;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::protocol::flare::core::commands::command::Type;
+use flare_im_transport::protocol::{
     Reliability, frame_with_message_command, generate_message_id, send_message,
 };
 use flare_im_transport::transport::events::{ConnectionEvent, ConnectionObserver};
@@ -68,7 +68,7 @@ impl ConnectionObserver for ChatObserver {
             }
             ConnectionEvent::Message(data) => {
                 // 解析接收到的消息（默认使用JSON，parse()会自动检测实际格式）
-                if let Ok(frame) = flare_im_transport::common::MessageParser::json().parse(data) {
+                if let Ok(frame) = flare_im_transport::MessageParser::json().parse(data) {
                     if let Some(cmd) = &frame.command {
                         if let Some(Type::Message(msg_cmd)) = &cmd.r#type {
                             // 提取消息内容
@@ -240,7 +240,7 @@ impl ConnectionObserver for MyObserver {
             }
             ConnectionEvent::Message(data) => {
                 // 收到消息数据（Vec<u8>，需要手动解析）
-                if let Ok(frame) = flare_im_transport::common::MessageParser::json().parse(data) {
+                if let Ok(frame) = flare_im_transport::MessageParser::json().parse(data) {
                     // 处理 frame
                 }
             }
@@ -270,7 +270,7 @@ impl ConnectionObserver for MyObserver {
 ```rust
 ConnectionEvent::Message(data) => {
     // 使用 MessageParser 解析消息
-    if let Ok(frame) = flare_im_transport::common::MessageParser::json().parse(data) {
+    if let Ok(frame) = flare_im_transport::MessageParser::json().parse(data) {
         // 处理 frame
         if let Some(cmd) = &frame.command {
             if let Some(Type::Message(msg_cmd)) = &cmd.r#type {

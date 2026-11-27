@@ -91,7 +91,6 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod cert;
-pub mod common;
 pub mod compression;
 pub mod config_types;
 pub mod constants;
@@ -144,14 +143,14 @@ pub use client::{
 };
 
 // Commonly used types at the crate root.
-pub use compression::{CompressionAlgorithm, CompressionUtil, Compressor};
+pub use compression::{CompressionAlgorithm, Compressor};
 pub use config_types::{HeartbeatAppState, HeartbeatConfig, TlsConfig, TransportProtocol};
 pub use constants::*;
 pub use conversation::*;
 pub use device::{
     DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceDescriptor, DevicePlatform,
 };
-pub use encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
+pub use encryption::{EncryptionAlgorithm, Encryptor};
 pub use error::{ErrorBuilder, ErrorCode, Result, TransportError};
 pub use features::FeatureSet;
 pub use kick::{DEVICE_CONFLICT_REASON, TENANT_UNAVAILABLE_REASON};

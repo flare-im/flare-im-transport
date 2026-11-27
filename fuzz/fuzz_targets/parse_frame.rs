@@ -8,10 +8,10 @@
 //! 格式检查的输入，走到属性测试的随机字节到不了的深处。
 #![no_main]
 
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::encryption::EncryptionAlgorithm;
-use flare_im_transport::common::message::MessageParser;
-use flare_im_transport::common::protocol::SerializationFormat;
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::encryption::EncryptionAlgorithm;
+use flare_im_transport::message::MessageParser;
+use flare_im_transport::protocol::SerializationFormat;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

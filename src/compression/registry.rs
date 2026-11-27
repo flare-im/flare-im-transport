@@ -192,15 +192,6 @@ pub fn register_custom(compressor: Arc<dyn Compressor>) {
     CompressionRegistry::global().register(compressor.name(), compressor);
 }
 
-// shortcut: old names kept while dependents move over; removed in 3.0.0.
-pub struct CompressionUtil;
-
-impl CompressionUtil {
-    pub fn auto_decompress(data: &[u8]) -> Result<(Vec<u8>, CompressionAlgorithm)> {
-        auto_decompress(data)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

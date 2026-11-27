@@ -336,9 +336,6 @@ impl Default for DeviceConflictStrategyBuilder {
     }
 }
 
-// shortcut: old names kept while dependents move over; removed in 3.0.0.
-pub use self::DeviceDescriptor as DeviceInfo;
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -88,8 +88,8 @@ Flare Core 提供三种不同抽象级别的客户端构建器，从简单到复
 
 ```rust
 use flare_im_transport::client::builder::ClientBuilder;
-use flare_im_transport::common::protocol::{Frame, frame_with_message_command, generate_message_id, Reliability};
-use flare_im_transport::common::error::Result;
+use flare_im_transport::protocol::{Frame, frame_with_message_command, generate_message_id, Reliability};
+use flare_im_transport::error::Result;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -192,7 +192,7 @@ ClientBuilder::new("ws://127.0.0.1:8080")
 ```rust
 use flare_im_transport::client::{ConnectionObserver, ObserverClientBuilder};
 use flare_im_transport::transport::events::ConnectionEvent;
-use flare_im_transport::common::error::Result;
+use flare_im_transport::error::Result;
 use std::sync::Arc;
 
 // 实现自定义观察器
@@ -309,7 +309,7 @@ ObserverClientBuilder::new("ws://127.0.0.1:8080")
     .with_compression(CompressionAlgorithm::Gzip)
 
     // 设备信息
-    .with_device_info(DeviceInfo::new("device_id", DevicePlatform::PC))
+    .with_device_info(DeviceDescriptor::new("device_id", DevicePlatform::PC))
 
     // 其他配置（同 ClientBuilder）
     .with_heartbeat(HeartbeatConfig::default())
@@ -344,7 +344,7 @@ let mut client = ObserverClientBuilder::new("ws://127.0.0.1:8080")
 
 ### 概述
 
-提供完整功能，包含所有 `common` 和 `client` 模块的能力。用户只需简单配置即可使用，也可以自定义中间件、处理器等扩展功能。
+提供完整功能，包含全部共享模块和 `client` 模块的能力。用户只需简单配置即可使用，也可以自定义中间件、处理器等扩展功能。
 
 ### 特点
 
@@ -371,8 +371,8 @@ let mut client = ObserverClientBuilder::new("ws://127.0.0.1:8080")
 
 ```rust
 use flare_im_transport::client::builder::{FlareClientBuilder, MessageListener};
-use flare_im_transport::common::protocol::Frame;
-use flare_im_transport::common::error::Result;
+use flare_im_transport::protocol::Frame;
+use flare_im_transport::error::Result;
 use std::sync::Arc;
 use async_trait::async_trait;
 
@@ -422,7 +422,7 @@ async fn main() -> Result<()> {
 ### 中间件使用
 
 ```rust
-use flare_im_transport::common::message::{
+use flare_im_transport::message::{
     LoggingMiddleware, MetricsMiddleware, ValidationMiddleware, LogLevel
 };
 
@@ -455,7 +455,7 @@ FlareClientBuilder::new("ws://127.0.0.1:8080")
 ### 自定义处理器
 
 ```rust
-use flare_im_transport::common::message::{MessageProcessor, MessageContext, FunctionProcessor};
+use flare_im_transport::message::{MessageProcessor, MessageContext, FunctionProcessor};
 
 // 使用函数处理器
 let echo_processor = Arc::new(FunctionProcessor::new("EchoProcessor", |ctx| async move {
@@ -473,13 +473,13 @@ FlareClientBuilder::new("ws://127.0.0.1:8080")
 ### 完整配置示例
 
 ```rust
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
-use flare_im_transport::common::message::{LoggingMiddleware, MetricsMiddleware, LogLevel};
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::protocol::SerializationFormat;
-use flare_im_transport::common::config_types::{TransportProtocol, HeartbeatConfig};
+use flare_im_transport::device::{DeviceDescriptor, DevicePlatform};
+use flare_im_transport::message::{LoggingMiddleware, MetricsMiddleware, LogLevel};
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::protocol::SerializationFormat;
+use flare_im_transport::config_types::{TransportProtocol, HeartbeatConfig};
 
-let device_info = DeviceInfo::new("device-123", DevicePlatform::PC)
+let device_info = DeviceDescriptor::new("device-123", DevicePlatform::PC)
     .with_model("MacBook Pro".to_string())
     .with_app_version("1.0.0".to_string())
     .with_system_version("macOS 14.0".to_string());
@@ -548,7 +548,7 @@ let client = FlareClientBuilder::new("ws://127.0.0.1:8080")
 #### 自定义中间件
 
 ```rust
-use flare_im_transport::common::message::{MessageMiddleware, MessageContext};
+use flare_im_transport::message::{MessageMiddleware, MessageContext};
 
 struct MyCustomMiddleware {
     name: String,
@@ -581,7 +581,7 @@ FlareClientBuilder::new("ws://127.0.0.1:8080")
 #### 自定义处理器
 
 ```rust
-use flare_im_transport::common::message::{MessageProcessor, MessageContext};
+use flare_im_transport::message::{MessageProcessor, MessageContext};
 
 struct MyCustomProcessor {
     name: String,
