@@ -2,7 +2,7 @@
 //!
 //! 定义连接事件类型和观察者模式接口，用于在传输层和上层之间传递事件
 
-use crate::common::error::TransportError;
+use crate::error::TransportError;
 use std::sync::{Arc, Mutex};
 
 /// 连接事件

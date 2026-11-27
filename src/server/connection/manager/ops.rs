@@ -100,7 +100,7 @@ impl ConnectionManager {
     pub(super) async fn fanout_serialized_frame_to_auth_snapshots(
         &self,
         snapshots: Vec<ConnectionAuthSnapshot>,
-        frame: &crate::common::protocol::Frame,
+        frame: &crate::protocol::Frame,
         data: &[u8],
         fanout: &'static str,
     ) -> Vec<String> {
@@ -136,7 +136,7 @@ impl ConnectionManager {
     pub(super) async fn fanout_frame_grouped_by_encoding(
         &self,
         connection_ids: Vec<String>,
-        frame: &crate::common::protocol::Frame,
+        frame: &crate::protocol::Frame,
     ) -> (i32, i32) {
         use std::collections::HashMap;
 
@@ -154,8 +154,8 @@ impl ConnectionManager {
 
         let mut plain_groups: HashMap<
             (
-                crate::common::protocol::SerializationFormat,
-                crate::common::compression::CompressionAlgorithm,
+                crate::protocol::SerializationFormat,
+                crate::compression::CompressionAlgorithm,
             ),
             Vec<ConnectionSnapshot>,
         > = HashMap::new();
@@ -166,12 +166,12 @@ impl ConnectionManager {
                 // 协商还没完成：按协商前的格式编码，见 `serialize_frame_for_connection`。
                 plain_groups
                     .entry((
-                        crate::common::protocol::SerializationFormat::Json,
-                        crate::common::compression::CompressionAlgorithm::None,
+                        crate::protocol::SerializationFormat::Json,
+                        crate::compression::CompressionAlgorithm::None,
                     ))
                     .or_default()
                     .push(snapshot);
-            } else if info.encryption == crate::common::encryption::EncryptionAlgorithm::None {
+            } else if info.encryption == crate::encryption::EncryptionAlgorithm::None {
                 plain_groups
                     .entry((info.serialization_format, info.compression.clone()))
                     .or_default()
@@ -187,10 +187,10 @@ impl ConnectionManager {
 
         let mut successful: Vec<String> = Vec::with_capacity(total);
         for ((format, compression), group) in plain_groups {
-            let parser = crate::common::MessageParser::new(
+            let parser = crate::MessageParser::new(
                 format,
                 compression,
-                crate::common::encryption::EncryptionAlgorithm::None,
+                crate::encryption::EncryptionAlgorithm::None,
             );
             let data = match parser.serialize(frame) {
                 Ok(data) => data,
@@ -264,8 +264,8 @@ impl ConnectionManager {
     pub(super) async fn fanout_frame_to_snapshots(
         &self,
         snapshots: Vec<ConnectionSnapshot>,
-        frame: &crate::common::protocol::Frame,
-        parser: Option<&crate::common::MessageParser>,
+        frame: &crate::protocol::Frame,
+        parser: Option<&crate::MessageParser>,
         fanout: &'static str,
     ) -> Vec<String> {
         stream::iter(snapshots)
@@ -323,10 +323,10 @@ impl ConnectionManager {
     pub fn update_connection_negotiation(
         &self,
         connection_id: &str,
-        device_info: Option<crate::common::device::DeviceInfo>,
-        serialization_format: crate::common::protocol::SerializationFormat,
-        compression: crate::common::compression::CompressionAlgorithm,
-        encryption: crate::common::encryption::EncryptionAlgorithm,
+        device_info: Option<crate::device::DeviceInfo>,
+        serialization_format: crate::protocol::SerializationFormat,
+        compression: crate::compression::CompressionAlgorithm,
+        encryption: crate::encryption::EncryptionAlgorithm,
         user_id: Option<String>,
         metadata: Option<HashMap<String, String>>,
     ) -> Result<()> {
@@ -373,13 +373,13 @@ impl ConnectionManager {
     pub fn update_connection_negotiation_with_pipeline(
         &self,
         connection_id: &str,
-        device_info: Option<crate::common::device::DeviceInfo>,
-        serialization_format: crate::common::protocol::SerializationFormat,
-        compression: crate::common::compression::CompressionAlgorithm,
-        encryption: crate::common::encryption::EncryptionAlgorithm,
+        device_info: Option<crate::device::DeviceInfo>,
+        serialization_format: crate::protocol::SerializationFormat,
+        compression: crate::compression::CompressionAlgorithm,
+        encryption: crate::encryption::EncryptionAlgorithm,
         user_id: Option<String>,
-        parser: crate::common::MessageParser,
-        pipeline: Option<std::sync::Arc<crate::common::message::pipeline::MessagePipeline>>,
+        parser: crate::MessageParser,
+        pipeline: Option<std::sync::Arc<crate::message::pipeline::MessagePipeline>>,
     ) -> Result<()> {
         let mut shard = self
             .connection_shard(connection_id)
@@ -496,30 +496,30 @@ impl ConnectionManager {
         }
     }
 
-    pub(super) fn frame_allowed_before_auth(frame: &crate::common::protocol::Frame) -> bool {
+    pub(super) fn frame_allowed_before_auth(frame: &crate::protocol::Frame) -> bool {
         frame
             .command
             .as_ref()
             .and_then(|cmd| {
-                if let Some(crate::common::protocol::flare::core::commands::command::Type::System(
+                if let Some(crate::protocol::flare::core::commands::command::Type::System(
                     sys_cmd,
                 )) = &cmd.r#type
                 {
                     Some(
                         sys_cmd.r#type
-                            == crate::common::protocol::flare::core::commands::system_command::Type::ConnectAck
+                            == crate::protocol::flare::core::commands::system_command::Type::ConnectAck
                                 as i32
                             || sys_cmd.r#type
-                                == crate::common::protocol::flare::core::commands::system_command::Type::Ping
+                                == crate::protocol::flare::core::commands::system_command::Type::Ping
                                     as i32
                             || sys_cmd.r#type
-                                == crate::common::protocol::flare::core::commands::system_command::Type::Pong
+                                == crate::protocol::flare::core::commands::system_command::Type::Pong
                                     as i32
                             || sys_cmd.r#type
-                                == crate::common::protocol::flare::core::commands::system_command::Type::Error
+                                == crate::protocol::flare::core::commands::system_command::Type::Error
                                     as i32
                             || sys_cmd.r#type
-                                == crate::common::protocol::flare::core::commands::system_command::Type::Close
+                                == crate::protocol::flare::core::commands::system_command::Type::Close
                                     as i32,
                     )
                 } else {
@@ -532,8 +532,8 @@ impl ConnectionManager {
     pub(super) fn serialize_frame_for_connection(
         connection_id: &str,
         info: &ConnectionInfo,
-        frame: &crate::common::protocol::Frame,
-        parser: Option<&crate::common::MessageParser>,
+        frame: &crate::protocol::Frame,
+        parser: Option<&crate::MessageParser>,
     ) -> Result<Vec<u8>> {
         Self::ensure_frame_allowed_for_connection(connection_id, info, frame)?;
 
@@ -545,14 +545,14 @@ impl ConnectionManager {
         // 解析，按协商结果编码的帧（例如 gzip）它解不开。协商前编码的帧，已切到协商格式的客户端
         // 照样能解（解析时对未压缩、未加密的数据容错）。
         if !info.negotiation_completed {
-            return crate::common::message::parser::PRE_NEGOTIATION_PARSER.serialize(frame);
+            return crate::message::parser::PRE_NEGOTIATION_PARSER.serialize(frame);
         }
 
         if let Some(parser) = &info.cached_parser {
             return parser.serialize(frame);
         }
 
-        crate::common::MessageParser::new(
+        crate::MessageParser::new(
             info.serialization_format,
             info.compression.clone(),
             info.encryption.clone(),
@@ -563,7 +563,7 @@ impl ConnectionManager {
     pub(super) fn ensure_frame_allowed_for_connection(
         connection_id: &str,
         info: &ConnectionInfo,
-        frame: &crate::common::protocol::Frame,
+        frame: &crate::protocol::Frame,
     ) -> Result<()> {
         if info.authenticated || Self::frame_allowed_before_auth(frame) {
             return Ok(());
@@ -594,8 +594,8 @@ impl ConnectionManager {
     pub(super) async fn send_frame_to_snapshot(
         &self,
         snapshot: ConnectionSnapshot,
-        frame: &crate::common::protocol::Frame,
-        parser: Option<&crate::common::MessageParser>,
+        frame: &crate::protocol::Frame,
+        parser: Option<&crate::MessageParser>,
     ) -> Result<()> {
         let connection_id = self
             .send_frame_to_snapshot_without_active(snapshot, frame, parser)
@@ -607,8 +607,8 @@ impl ConnectionManager {
     pub(super) async fn send_frame_to_snapshot_without_active(
         &self,
         snapshot: ConnectionSnapshot,
-        frame: &crate::common::protocol::Frame,
-        parser: Option<&crate::common::MessageParser>,
+        frame: &crate::protocol::Frame,
+        parser: Option<&crate::MessageParser>,
     ) -> Result<String> {
         let (connection_id, connection, info) = snapshot;
         let data = Self::serialize_frame_for_connection(&connection_id, &info, frame, parser)?;
@@ -621,7 +621,7 @@ impl ConnectionManager {
     pub(super) async fn send_serialized_frame_to_auth_snapshot_without_active(
         &self,
         snapshot: ConnectionAuthSnapshot,
-        frame: &crate::common::protocol::Frame,
+        frame: &crate::protocol::Frame,
         data: &[u8],
     ) -> Result<String> {
         let (connection_id, connection, authenticated) = snapshot;

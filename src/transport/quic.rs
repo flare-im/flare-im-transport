@@ -1,4 +1,4 @@
-use crate::common::error::{Result, TransportError};
+use crate::error::{Result, TransportError};
 use crate::transport::connection::Connection;
 use crate::transport::events::{
     ArcObserver, ConnectionEvent, attach_observer, notify_observers as notify_connection_observers,
@@ -469,7 +469,7 @@ mod tests {
         ));
         let reason = closed(failure).expect("application close is a disconnect");
         assert_eq!(reason, "SERVER_SHUTDOWN");
-        assert!(crate::common::is_server_shutdown_reason(&reason));
+        assert!(crate::is_server_shutdown_reason(&reason));
 
         let failure = QUICTransport::classify_read_error(ReadError::ConnectionLost(
             ConnectionError::ApplicationClosed(ApplicationClose {

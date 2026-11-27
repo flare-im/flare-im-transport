@@ -25,6 +25,7 @@
 //! Flare 模式基于 `HybridClient`，使用 `MessagePipeline` 提供统一的消息处理流程。
 //! 消息管道支持中间件、自动序列化/压缩、加密等功能，同时保持与底层实现的统一。
 
+use crate::MessageParser;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::client::HybridClient;
 #[cfg(target_arch = "wasm32")]
@@ -34,14 +35,13 @@ use crate::client::link::{
     ConnectAckInfo, ConnectFailure, ConnectReport, DisconnectReason, DisconnectReasonCell,
 };
 use crate::client::transports::client_core::LinkBinding;
-use crate::common::MessageParser;
-use crate::common::config_types::{HeartbeatAppState, HeartbeatConfig};
-use crate::common::error::Result;
-use crate::common::message::{
+use crate::config_types::{HeartbeatAppState, HeartbeatConfig};
+use crate::error::Result;
+use crate::message::{
     ArcMessageMiddleware, ArcMessageProcessor, MessageContext, MessagePipeline, MessageProcessor,
 };
-use crate::common::protocol::Frame;
-use crate::common::protocol::flare::core::commands::command::Type as CommandType;
+use crate::protocol::Frame;
+use crate::protocol::flare::core::commands::command::Type as CommandType;
 use crate::transport::events::{ConnectionEvent, ConnectionObserver};
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -175,10 +175,7 @@ impl FlareClientBuilder {
     // ============================================================
 
     /// 设置传输协议
-    pub fn with_protocol(
-        mut self,
-        protocol: crate::common::config_types::TransportProtocol,
-    ) -> Self {
+    pub fn with_protocol(mut self, protocol: crate::config_types::TransportProtocol) -> Self {
         self.base = self.base.with_protocol(protocol);
         self
     }
@@ -186,7 +183,7 @@ impl FlareClientBuilder {
     /// 启用多协议竞速
     pub fn with_protocol_race(
         mut self,
-        protocols: Vec<crate::common::config_types::TransportProtocol>,
+        protocols: Vec<crate::config_types::TransportProtocol>,
     ) -> Self {
         self.base = self.base.with_protocol_race(protocols);
         self
@@ -195,7 +192,7 @@ impl FlareClientBuilder {
     /// 为特定协议设置服务器地址
     pub fn with_protocol_url(
         mut self,
-        protocol: crate::common::config_types::TransportProtocol,
+        protocol: crate::config_types::TransportProtocol,
         url: String,
     ) -> Self {
         self.base = self.base.with_protocol_url(protocol, url);
@@ -209,7 +206,7 @@ impl FlareClientBuilder {
     }
 
     /// 设置序列化格式
-    pub fn with_format(mut self, format: crate::common::protocol::SerializationFormat) -> Self {
+    pub fn with_format(mut self, format: crate::protocol::SerializationFormat) -> Self {
         self.base = self.base.with_format(format);
         self
     }
@@ -217,14 +214,14 @@ impl FlareClientBuilder {
     /// 设置压缩算法
     pub fn with_compression(
         mut self,
-        compression: crate::common::compression::CompressionAlgorithm,
+        compression: crate::compression::CompressionAlgorithm,
     ) -> Self {
         self.base = self.base.with_compression(compression);
         self
     }
 
     /// 强制指定序列化格式
-    pub fn force_format(mut self, format: crate::common::protocol::SerializationFormat) -> Self {
+    pub fn force_format(mut self, format: crate::protocol::SerializationFormat) -> Self {
         self.base = self.base.force_format(format);
         self
     }
@@ -232,29 +229,26 @@ impl FlareClientBuilder {
     /// 强制指定压缩算法
     pub fn force_compression(
         mut self,
-        compression: crate::common::compression::CompressionAlgorithm,
+        compression: crate::compression::CompressionAlgorithm,
     ) -> Self {
         self.base = self.base.force_compression(compression);
         self
     }
 
     /// 设置设备信息
-    pub fn with_device_info(mut self, device_info: crate::common::device::DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: crate::device::DeviceInfo) -> Self {
         self.base = self.base.with_device_info(device_info);
         self
     }
 
     /// 设置心跳配置
-    pub fn with_heartbeat(
-        mut self,
-        heartbeat: crate::common::config_types::HeartbeatConfig,
-    ) -> Self {
+    pub fn with_heartbeat(mut self, heartbeat: crate::config_types::HeartbeatConfig) -> Self {
         self.base = self.base.with_heartbeat(heartbeat);
         self
     }
 
     /// 设置 TLS 配置
-    pub fn with_tls(mut self, tls: crate::common::config_types::TlsConfig) -> Self {
+    pub fn with_tls(mut self, tls: crate::config_types::TlsConfig) -> Self {
         self.base = self.base.with_tls(tls);
         self
     }
@@ -326,7 +320,7 @@ impl FlareClientBuilder {
             });
         };
 
-        use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
+        use crate::message::parser::PRE_NEGOTIATION_PARSER;
 
         // `MessagePipeline` is internally synchronized and cloneable. Keeping an
         // additional mutex around the whole pipeline serialized every inbound
@@ -396,7 +390,7 @@ async fn connect_websocket_race(
     use crate::client::link::AttemptFailure;
     use crate::client::transports::ClientCore;
     use crate::client::transports::attempt::TransportAttempt;
-    use crate::common::config_types::TransportProtocol;
+    use crate::config_types::TransportProtocol;
 
     let base = ClientCore::new(config);
     let (attempt, report) =
@@ -501,7 +495,7 @@ impl FlareClient {
     }
 
     /// 获取活动协议
-    pub fn active_protocol(&self) -> crate::common::config_types::TransportProtocol {
+    pub fn active_protocol(&self) -> crate::config_types::TransportProtocol {
         self.wrapper.active_protocol()
     }
 
@@ -615,8 +609,8 @@ impl ConnectionObserver for FlareObserver {
             ConnectionEvent::Message(data) => {
                 // 先尝试用 PRE_NEGOTIATION_PARSER 解析，检查是否是 CONNECT_ACK 消息
                 // CONNECT_ACK 消息必须使用 PRE_NEGOTIATION_PARSER（JSON、不压缩、不加密）
-                use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
-                use crate::common::protocol::flare::core::commands::system_command::Type as SysType;
+                use crate::message::parser::PRE_NEGOTIATION_PARSER;
+                use crate::protocol::flare::core::commands::system_command::Type as SysType;
 
                 let pipeline = self.pipeline.clone();
                 let data = data.clone();
@@ -629,25 +623,22 @@ impl ConnectionObserver for FlareObserver {
                     {
                         // 这是 CONNECT_ACK 消息，需要更新 MessagePipeline 的 parser
                         // 从 CONNECT_ACK 中提取协商结果
-                        let format =
-                            crate::common::protocol::SerializationFormat::try_from(sys_cmd.format)
-                                .unwrap_or(crate::common::protocol::SerializationFormat::Json);
-                        let compression =
-                            crate::common::compression::CompressionAlgorithm::from_str(
-                                &sys_cmd.compression,
-                            )
-                            .unwrap_or(crate::common::compression::CompressionAlgorithm::None);
-                        let encryption = crate::common::encryption::EncryptionAlgorithm::from_str(
-                            &sys_cmd.encryption,
+                        let format = crate::protocol::SerializationFormat::try_from(sys_cmd.format)
+                            .unwrap_or(crate::protocol::SerializationFormat::Json);
+                        let compression = crate::compression::CompressionAlgorithm::from_str(
+                            &sys_cmd.compression,
                         )
-                        .unwrap_or(crate::common::encryption::EncryptionAlgorithm::None);
+                        .unwrap_or(crate::compression::CompressionAlgorithm::None);
+                        let encryption =
+                            crate::encryption::EncryptionAlgorithm::from_str(&sys_cmd.encryption)
+                                .unwrap_or(crate::encryption::EncryptionAlgorithm::None);
 
                         // 更新 MessagePipeline 的 parser
                         {
                             let compression_clone = compression.clone();
                             let encryption_clone = encryption.clone();
                             let new_parser =
-                                crate::common::MessageParser::new(format, compression, encryption);
+                                crate::MessageParser::new(format, compression, encryption);
                             pipeline.update_parser(new_parser).await;
                             debug!(
                                 "[FlareObserver] 已更新 MessagePipeline 的 parser: format={:?}, compression={:?}, encryption={:?}",
@@ -713,7 +704,7 @@ impl MessageProcessor for ListenerProcessor {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use crate::common::protocol::{FrameBuilder, Reliability};
+    use crate::protocol::{FrameBuilder, Reliability};
     use tokio::sync::{Mutex, oneshot};
 
     struct SelectivelyBlockingListener {
@@ -827,7 +818,7 @@ mod tests {
     /// 就再也不会重连。
     #[tokio::test]
     async fn websocket_protocol_errors_reach_the_listener() {
-        let protocol_error = crate::common::error::TransportError::connection_failed(
+        let protocol_error = crate::error::TransportError::connection_failed(
             "WebSocket protocol error: Encountered invalid opcode: 3".to_string(),
         );
 
@@ -848,7 +839,7 @@ mod tests {
     /// 绑定到连接后，监听器收到的是连接记下的类型化原因（这里是带窗口的计划性关闭）。
     #[tokio::test]
     async fn the_listener_gets_the_reason_recorded_on_the_connection() {
-        use crate::common::link::{CloseKind, ServerClose};
+        use crate::link::{CloseKind, ServerClose};
         let listener = Arc::new(ErrorRecorder::default());
         let observer = observer_with(listener.clone());
         let close = ServerClose::new(CloseKind::Rebalance).with_retry_window(

@@ -3,7 +3,7 @@
 //! Wire format: `4-byte big-endian u32 length` + `payload`.
 //! Maximum frame size defaults to 10 MiB (aligned with QUIC transport).
 
-use crate::common::error::{Result, TransportError};
+use crate::error::{Result, TransportError};
 use crate::transport::events::ConnectionEvent;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
@@ -113,7 +113,7 @@ mod tests {
     }
     #[tokio::test]
     async fn protobuf_roundtrips_across_fragmented_and_adjacent_transport_frames() {
-        use crate::common::{
+        use crate::{
             protocol::Frame,
             serializer::{ProtobufSerializer, Serializer},
         };

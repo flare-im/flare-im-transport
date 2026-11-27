@@ -7,18 +7,18 @@ use crate::client::connection::ConnectionStateManager;
 use crate::client::heartbeat::HeartbeatManager;
 use crate::client::link::{DisconnectReason, DisconnectReasonCell};
 use crate::client::router::MessageRouter;
-use crate::common::error::{Result, TransportError};
-use crate::common::link::{ConnectAckInfo, ServerClose, ServerRejection};
-use crate::common::protocol::Frame;
-use crate::common::protocol::flare::core::commands::command::Type;
-use crate::common::protocol::flare::core::commands::notification_command::Type as NotificationCommandType;
-use crate::common::protocol::flare::core::commands::payload_command::Type as PayloadCommandType;
-use crate::common::protocol::flare::core::commands::system_command::Type as SystemCommandType;
-use crate::common::{HeartbeatAppState, HeartbeatConfig, MessageParser};
+use crate::error::{Result, TransportError};
+use crate::link::{ConnectAckInfo, ServerClose, ServerRejection};
+use crate::protocol::Frame;
+use crate::protocol::flare::core::commands::command::Type;
+use crate::protocol::flare::core::commands::notification_command::Type as NotificationCommandType;
+use crate::protocol::flare::core::commands::payload_command::Type as PayloadCommandType;
+use crate::protocol::flare::core::commands::system_command::Type as SystemCommandType;
 use crate::transport::connection::Connection;
 use crate::transport::events::{
     ArcObserver, ConnectionEvent, deliver_to_observers, observer_snapshot,
 };
+use crate::{HeartbeatAppState, HeartbeatConfig, MessageParser};
 use std::collections::HashMap;
 use std::sync::{
     Arc, Mutex as StdMutex, RwLock as StdRwLock,
@@ -40,7 +40,7 @@ pub(crate) const INBOUND_DRAIN_BOUND: std::time::Duration = std::time::Duration:
 #[cfg(target_arch = "wasm32")]
 const MAX_WASM_INBOUND_QUEUE: usize = 512;
 
-pub use crate::common::kick::TENANT_UNAVAILABLE_REASON;
+pub use crate::kick::TENANT_UNAVAILABLE_REASON;
 
 /// 把服务端拒绝 CONNECT 时下发的 ERROR 帧（`message` 为类型化原因，`metadata.code` 为错误码）
 /// 映射成客户端错误，归类规则见 [`ServerRejection::classify`]。
@@ -87,7 +87,7 @@ async fn wait_for_negotiation_notify(
         }
     };
 
-    match crate::common::platform::timeout(timeout, wait).await {
+    match crate::platform::timeout(timeout, wait).await {
         Ok(result) => result,
         Err(_) => Err(negotiation_timeout_error(timeout)),
     }
@@ -146,7 +146,7 @@ pub struct ClientCore {
     disconnect_reason: DisconnectReasonCell,
     /// 竞速里等着交给胜出连接的上层绑定（见 [`LinkBinding`]）。
     link_binding: Arc<StdMutex<BindingState>>,
-    /// 服务端以结束会话的原因踢线（设备冲突、租户不可用，见 [`crate::common::kick::ends_session`]）：
+    /// 服务端以结束会话的原因踢线（设备冲突、租户不可用，见 [`crate::kick::ends_session`]）：
     /// 记下原因，此后不再自动重连（包括发送前的重连），由应用重新登录后显式建连；新连接建立时清除。
     session_ended_by_server: Arc<StdMutex<Option<String>>>,
     /// 要报给观察者、还没报出去的被踢原因。处理 KICKED 时登记；此后这条连接上第一个断开或错误事件
@@ -247,7 +247,7 @@ impl ClientCore {
         let parser = MessageParser::new(
             format,
             compression,
-            crate::common::encryption::EncryptionAlgorithm::None,
+            crate::encryption::EncryptionAlgorithm::None,
         );
 
         let message_router = config.enable_router.then(MessageRouter::new);
@@ -353,7 +353,7 @@ impl ClientCore {
         Arc::clone(&self.disconnect_reason)
     }
 
-    /// 服务端已以结束会话的原因（设备冲突、租户不可用，见 [`crate::common::kick::ends_session`]）
+    /// 服务端已以结束会话的原因（设备冲突、租户不可用，见 [`crate::kick::ends_session`]）
     /// 踢掉这个客户端时，返回那个原因。
     ///
     /// 恢复要由应用重新登录后显式建连（设备冲突时连回去会把新设备再顶下线、两台设备来回互踢，
@@ -438,7 +438,7 @@ impl ClientCore {
                 notified.await;
             }
         };
-        crate::common::platform::timeout(bound, wait).await.is_ok()
+        crate::platform::timeout(bound, wait).await.is_ok()
     }
 
     /// 竞速里一个协议尝试用的 core：除心跳策略、验活唤醒与事件处理器之外，状态都是它自己的。
@@ -512,16 +512,16 @@ impl ClientCore {
     fn determine_initial_format(
         config: &ClientConfig,
     ) -> (
-        crate::common::protocol::SerializationFormat,
-        crate::common::compression::CompressionAlgorithm,
+        crate::protocol::SerializationFormat,
+        crate::compression::CompressionAlgorithm,
     ) {
         if config.is_force_format() {
             (config.get_serialization_format(), config.get_compression())
         } else {
             // 默认使用 JSON，等待协商后更新
             (
-                crate::common::protocol::SerializationFormat::Json,
-                crate::common::compression::CompressionAlgorithm::None,
+                crate::protocol::SerializationFormat::Json,
+                crate::compression::CompressionAlgorithm::None,
             )
         }
     }
@@ -529,9 +529,9 @@ impl ClientCore {
     /// 更新消息解析器（协商完成后调用）
     pub async fn update_parser(
         &self,
-        format: crate::common::protocol::SerializationFormat,
-        compression: crate::common::compression::CompressionAlgorithm,
-        encryption: crate::common::encryption::EncryptionAlgorithm,
+        format: crate::protocol::SerializationFormat,
+        compression: crate::compression::CompressionAlgorithm,
+        encryption: crate::encryption::EncryptionAlgorithm,
     ) {
         let compression_clone = compression.clone();
         let encryption_clone = encryption.clone();
@@ -658,7 +658,7 @@ impl ClientCore {
         // 解析消息
         let frame = if !negotiated_at_receipt {
             // 协商未完成：使用 PRE_NEGOTIATION_PARSER（这个阶段只会收到 CONNECT_ACK 或拒绝 CONNECT 的 ERROR）
-            use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
+            use crate::message::parser::PRE_NEGOTIATION_PARSER;
             match PRE_NEGOTIATION_PARSER.parse(&data) {
                 Ok(frame) => frame,
                 // 紧跟在 CONNECT_ACK 之后读出的帧：读出时协商尚未落地，此刻已经落地，按协商结果再解析一次
@@ -853,7 +853,7 @@ impl ClientCore {
     /// PONG 就关连接，把新消息的提示转交推送通道。进程被系统挂起或冻结时这里不会执行，
     /// 而内核仍在应答 TCP，这正是服务端要靠应用层探活才能发现的情况。
     async fn handle_ping_command(&self) {
-        use crate::common::protocol::{Reliability, frame_with_system_command, pong};
+        use crate::protocol::{Reliability, frame_with_system_command, pong};
 
         let frame = frame_with_system_command(pong(), Reliability::AtLeastOnce);
         let data = {
@@ -893,7 +893,7 @@ impl ClientCore {
     /// 协商完成后收到的 ERROR：只有终止类拒绝（[`ServerRejection::is_terminal`]，如服务端抬高版本门槛后
     /// 对在线连接下发的 `UPGRADE_REQUIRED`）才登记并关连接，随后的断开以 [`DisconnectReason::Rejected`]
     /// 上报，引擎据此与协商前的拒绝一样终止并提示升级。非终止类 ERROR 不处理，行为不变。
-    async fn handle_session_error_command(&self, sys_cmd: &crate::common::protocol::SystemCommand) {
+    async fn handle_session_error_command(&self, sys_cmd: &crate::protocol::SystemCommand) {
         let rejection = ServerRejection::from_command(sys_cmd);
         if !rejection.is_terminal() {
             return;
@@ -921,12 +921,9 @@ impl ClientCore {
 
     /// 登记服务端拒绝 CONNECT 的原因（ERROR 系统帧），并唤醒等待协商的一方。
     ///
-    /// 必须早于随后的关连接事件生效：[`ClientMessageObserver`](super::common::ClientMessageObserver)
+    /// 必须早于随后的关连接事件生效：[`ClientMessageObserver`](super::lifecycle::ClientMessageObserver)
     /// 在读循环里同步调用它，关连接事件据此报出类型化原因，而不是泛泛的「连接被关」。
-    pub(crate) fn record_connect_rejection(
-        &self,
-        sys_cmd: &crate::common::protocol::SystemCommand,
-    ) {
+    pub(crate) fn record_connect_rejection(&self, sys_cmd: &crate::protocol::SystemCommand) {
         let rejection = ServerRejection::from_command(sys_cmd);
         let error = rejection.to_error();
         if let Ok(mut failure) = self.negotiation_failure.lock() {
@@ -1020,7 +1017,7 @@ impl ClientCore {
 
     /// 处理 KICKED 命令。
     ///
-    /// 断开原因是 KICKED 的类型化原因（[`crate::common::kick::kick_reason`]，如 `DEVICE_CONFLICT`），
+    /// 断开原因是 KICKED 的类型化原因（[`crate::kick::kick_reason`]，如 `DEVICE_CONFLICT`），
     /// 观察者恰好收到一次：
     ///
     /// - 连接还开着：以被踢原因关闭连接，关连接带出的断开事件就是那一次上报，不再是泛泛的
@@ -1036,10 +1033,10 @@ impl ClientCore {
     async fn handle_kicked_command(
         &self,
         frame: &Frame,
-        sys_cmd: &crate::common::protocol::SystemCommand,
+        sys_cmd: &crate::protocol::SystemCommand,
         negotiated_at_receipt: bool,
     ) {
-        let kick_reason = crate::common::kick::kick_reason(sys_cmd);
+        let kick_reason = crate::kick::kick_reason(sys_cmd);
         tracing::warn!(reason = %kick_reason, "[ClientCore] kicked by the server");
 
         // 通知事件处理器
@@ -1054,7 +1051,7 @@ impl ClientCore {
         let should_notify =
             negotiated_at_receipt && !self.disconnect_requested.load(Ordering::SeqCst);
         if should_notify {
-            if crate::common::kick::ends_session(&kick_reason) {
+            if crate::kick::ends_session(&kick_reason) {
                 self.end_session_by_server(&kick_reason);
             }
             self.set_pending_kick(&kick_reason);
@@ -1098,7 +1095,7 @@ impl ClientCore {
     async fn handle_close_command(
         &self,
         frame: &Frame,
-        sys_cmd: &crate::common::protocol::SystemCommand,
+        sys_cmd: &crate::protocol::SystemCommand,
         negotiated_at_receipt: bool,
     ) {
         if let Some(ref handler) = self.event_handler
@@ -1133,7 +1130,7 @@ impl ClientCore {
     }
 
     /// CLOSE 的原因：`message`，没有就用 metadata `reason`，都没有为 `CLOSE`。
-    fn close_reason(sys_cmd: &crate::common::protocol::SystemCommand) -> String {
+    fn close_reason(sys_cmd: &crate::protocol::SystemCommand) -> String {
         let message = sys_cmd.message.trim();
         if !message.is_empty() {
             return message.to_string();
@@ -1405,7 +1402,7 @@ impl ClientCore {
         let reason = match (report, event) {
             (CloseReport::AlreadyKicked, _) => return,
             (CloseReport::Kick(reason), _) => DisconnectReason::Kicked {
-                ends_session: crate::common::kick::ends_session(reason),
+                ends_session: crate::kick::ends_session(reason),
                 reason: reason.clone(),
             },
             (CloseReport::AsIs, ConnectionEvent::Disconnected(_) | ConnectionEvent::Error(_))
@@ -1537,7 +1534,7 @@ impl ClientCore {
 
         #[cfg(target_arch = "wasm32")]
         {
-            use crate::common::platform::monotonic_now;
+            use crate::platform::monotonic_now;
             let deadline = monotonic_now() + timeout;
             loop {
                 self.drain_wasm_inbound().await;
@@ -1550,7 +1547,7 @@ impl ClientCore {
                 if monotonic_now() >= deadline {
                     return Err(negotiation_timeout_error(timeout));
                 }
-                crate::common::platform::yield_to_event_loop().await;
+                crate::platform::yield_to_event_loop().await;
             }
         }
 
@@ -1723,9 +1720,9 @@ impl Clone for ClientCore {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod client_core_tests {
     use super::*;
-    use crate::common::compression::CompressionAlgorithm;
-    use crate::common::encryption::EncryptionAlgorithm;
-    use crate::common::protocol::SerializationFormat;
+    use crate::compression::CompressionAlgorithm;
+    use crate::encryption::EncryptionAlgorithm;
+    use crate::protocol::SerializationFormat;
     use std::time::Duration;
 
     #[tokio::test]
@@ -1802,7 +1799,7 @@ mod client_core_tests {
     /// 新连接建立后清除。没收到 CLOSE、只从传输层看到停机原因时也认得出是停机（没有窗口）。
     #[tokio::test]
     async fn a_planned_close_is_reported_with_its_window() {
-        use crate::common::link::{CloseKind, ServerClose};
+        use crate::link::{CloseKind, ServerClose};
         let mut core = ClientCore::new(&ClientConfig::default());
         core.set_client_connection(Arc::new(Mutex::new(
             Box::new(MockConnection) as Box<dyn Connection>
@@ -1819,9 +1816,9 @@ mod client_core_tests {
         let drain = ServerClose::new(CloseKind::Drain)
             .with_retry_window(Duration::from_secs(2), Duration::from_secs(9))
             .with_prefer_ap(["ap-2"]);
-        let frame = crate::common::protocol::frame_with_system_command(
+        let frame = crate::protocol::frame_with_system_command(
             drain.to_command(),
-            crate::common::protocol::Reliability::BestEffort,
+            crate::protocol::Reliability::BestEffort,
         );
         let Some(Type::System(command)) = frame.command.as_ref().and_then(|c| c.r#type.as_ref())
         else {
@@ -1852,8 +1849,8 @@ mod client_core_tests {
     /// 协商完成后的终止类 ERROR（升级门槛）以类型化拒绝上报；非终止类 ERROR 不改变断开原因。
     #[tokio::test]
     async fn a_terminal_error_after_negotiation_is_reported_as_a_rejection() {
-        use crate::common::error::ErrorCode;
-        use crate::common::link::upgrade_required_command;
+        use crate::error::ErrorCode;
+        use crate::link::upgrade_required_command;
         let mut core = ClientCore::new(&ClientConfig::default());
         core.set_client_connection(Arc::new(Mutex::new(
             Box::new(MockConnection) as Box<dyn Connection>
@@ -1881,9 +1878,9 @@ mod client_core_tests {
 
         // 新连接清除；非终止类 ERROR（过载）不登记，断开仍按文本归类。
         core.handle_connection_event(&ConnectionEvent::Connected);
-        core.handle_session_error_command(&crate::common::link::overloaded_command(
-            Duration::from_millis(500),
-        ))
+        core.handle_session_error_command(&crate::link::overloaded_command(Duration::from_millis(
+            500,
+        )))
         .await;
         core.handle_connection_event(&ConnectionEvent::Disconnected(
             "Stream closed by peer".to_string(),
@@ -1942,7 +1939,7 @@ mod client_core_tests {
     /// `Connected` 与这帧 CONNECT_ACK，读得到断开原因的槽。收回发生在挂上之后时报告「已挂上」。
     #[tokio::test]
     async fn the_connect_ack_adopts_the_pending_binding() {
-        use crate::common::link::ConnectAckInfo;
+        use crate::link::ConnectAckInfo;
         #[derive(Default)]
         struct Seen(std::sync::Mutex<Vec<&'static str>>);
         impl crate::transport::events::ConnectionObserver for Seen {
@@ -1975,16 +1972,11 @@ mod client_core_tests {
         };
         let mut metadata = HashMap::new();
         info.write_metadata(&mut metadata);
-        let ack = crate::common::protocol::frame_with_system_command(
-            crate::common::protocol::builder::connect_ack(
-                SerializationFormat::Json,
-                None,
-                None,
-                metadata,
-            ),
-            crate::common::protocol::Reliability::AtLeastOnce,
+        let ack = crate::protocol::frame_with_system_command(
+            crate::protocol::builder::connect_ack(SerializationFormat::Json, None, None, metadata),
+            crate::protocol::Reliability::AtLeastOnce,
         );
-        let data = crate::common::message::parser::PRE_NEGOTIATION_PARSER
+        let data = crate::message::parser::PRE_NEGOTIATION_PARSER
             .serialize(&ack)
             .expect("serialize");
         core.handle_received_message(data, false).await;
@@ -2015,11 +2007,11 @@ mod client_core_tests {
     fn a_rejection_keeps_its_typed_fields() {
         let core = ClientCore::new(&ClientConfig::default());
         core.handle_connection_event(&ConnectionEvent::Connected);
-        core.record_connect_rejection(&crate::common::link::overloaded_command(
-            Duration::from_millis(1500),
-        ));
+        core.record_connect_rejection(&crate::link::overloaded_command(Duration::from_millis(
+            1500,
+        )));
         let rejection = core.server_rejection().expect("rejection");
-        assert_eq!(rejection.code, crate::common::error::ErrorCode::Overloaded);
+        assert_eq!(rejection.code, crate::error::ErrorCode::Overloaded);
         assert_eq!(rejection.retry_after_ms, Some(1500));
     }
 
@@ -2047,8 +2039,8 @@ mod client_core_tests {
         async fn close(&mut self) -> Result<()> {
             Ok(())
         }
-        fn last_active_time(&self) -> crate::common::platform::MonotonicInstant {
-            crate::common::platform::monotonic_now()
+        fn last_active_time(&self) -> crate::platform::MonotonicInstant {
+            crate::platform::monotonic_now()
         }
         fn update_active_time(&mut self) {}
     }
@@ -2166,17 +2158,17 @@ mod heartbeat_bridge_tests {
 #[cfg(test)]
 mod negotiation_rejection_tests {
     use super::*;
-    use crate::common::error::ErrorCode;
-    use crate::common::protocol::{Reliability, frame_with_system_command};
+    use crate::error::ErrorCode;
+    use crate::protocol::{Reliability, frame_with_system_command};
 
     fn core() -> ClientCore {
         ClientCore::new(&ClientConfig::default())
     }
 
-    fn rejection(message: &str, code: Option<&str>) -> crate::common::protocol::SystemCommand {
+    fn rejection(message: &str, code: Option<&str>) -> crate::protocol::SystemCommand {
         let metadata =
             code.map(|code| HashMap::from([("code".to_string(), code.as_bytes().to_vec())]));
-        crate::common::protocol::builder::error(message.to_string(), metadata)
+        crate::protocol::builder::error(message.to_string(), metadata)
     }
 
     /// 服务端在 CONNECT_ACK 之前关连接却没给原因：等协商的一方立刻拿到连接失败，
@@ -2326,9 +2318,9 @@ mod negotiation_rejection_tests {
         let core = core();
         core.handle_connection_event(&ConnectionEvent::Connected);
         core.update_parser(
-            crate::common::protocol::SerializationFormat::Protobuf,
-            crate::common::compression::CompressionAlgorithm::Gzip,
-            crate::common::encryption::EncryptionAlgorithm::None,
+            crate::protocol::SerializationFormat::Protobuf,
+            crate::compression::CompressionAlgorithm::Gzip,
+            crate::encryption::EncryptionAlgorithm::None,
         )
         .await;
         core.handle_connection_event(&ConnectionEvent::Connected);
@@ -2351,9 +2343,9 @@ mod negotiation_rejection_tests {
         )));
         core.handle_connection_event(&ConnectionEvent::Connected);
         core.update_parser(
-            crate::common::protocol::SerializationFormat::Json,
-            crate::common::compression::CompressionAlgorithm::None,
-            crate::common::encryption::EncryptionAlgorithm::None,
+            crate::protocol::SerializationFormat::Json,
+            crate::compression::CompressionAlgorithm::None,
+            crate::encryption::EncryptionAlgorithm::None,
         )
         .await;
         assert!(
@@ -2377,15 +2369,15 @@ mod negotiation_rejection_tests {
         let core = core();
         core.handle_connection_event(&ConnectionEvent::Connected);
         core.update_parser(
-            crate::common::protocol::SerializationFormat::Protobuf,
-            crate::common::compression::CompressionAlgorithm::Gzip,
-            crate::common::encryption::EncryptionAlgorithm::None,
+            crate::protocol::SerializationFormat::Protobuf,
+            crate::compression::CompressionAlgorithm::Gzip,
+            crate::encryption::EncryptionAlgorithm::None,
         )
         .await;
         let seen = Arc::new(StdMutex::new(Vec::new()));
         core.add_observer(Arc::new(RecordingObserver(Arc::clone(&seen))));
         let kicked = frame_with_system_command(
-            crate::common::protocol::builder::kicked("TENANT_UNAVAILABLE".to_string(), None),
+            crate::protocol::builder::kicked("TENANT_UNAVAILABLE".to_string(), None),
             Reliability::AtLeastOnce,
         );
         let data = core
@@ -2431,8 +2423,8 @@ mod negotiation_rejection_tests {
         async fn close(&mut self) -> Result<()> {
             Ok(())
         }
-        fn last_active_time(&self) -> crate::common::platform::MonotonicInstant {
-            crate::common::platform::monotonic_now()
+        fn last_active_time(&self) -> crate::platform::MonotonicInstant {
+            crate::platform::monotonic_now()
         }
         fn update_active_time(&mut self) {}
     }
@@ -2442,9 +2434,9 @@ mod negotiation_rejection_tests {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod kick_tests {
     use super::*;
-    use crate::common::device::DevicePlatform;
-    use crate::common::kick::{DEVICE_CONFLICT_REASON, device_conflict_kicked};
-    use crate::common::protocol::{Reliability, frame_with_system_command};
+    use crate::device::DevicePlatform;
+    use crate::kick::{DEVICE_CONFLICT_REASON, device_conflict_kicked};
+    use crate::protocol::{Reliability, frame_with_system_command};
 
     struct RecordingObserver(Arc<StdMutex<Vec<ConnectionEvent>>>);
 
@@ -2488,8 +2480,8 @@ mod kick_tests {
             }
             Ok(())
         }
-        fn last_active_time(&self) -> crate::common::platform::MonotonicInstant {
-            crate::common::platform::monotonic_now()
+        fn last_active_time(&self) -> crate::platform::MonotonicInstant {
+            crate::platform::monotonic_now()
         }
         fn update_active_time(&mut self) {}
     }
@@ -2514,9 +2506,9 @@ mod kick_tests {
             }) as Box<dyn Connection>)));
             core.handle_connection_event(&ConnectionEvent::Connected);
             core.update_parser(
-                crate::common::protocol::SerializationFormat::Protobuf,
-                crate::common::compression::CompressionAlgorithm::Gzip,
-                crate::common::encryption::EncryptionAlgorithm::None,
+                crate::protocol::SerializationFormat::Protobuf,
+                crate::compression::CompressionAlgorithm::Gzip,
+                crate::encryption::EncryptionAlgorithm::None,
             )
             .await;
             core.stop_heartbeat();
@@ -2530,7 +2522,7 @@ mod kick_tests {
             }
         }
 
-        async fn encode(&self, command: crate::common::protocol::SystemCommand) -> Vec<u8> {
+        async fn encode(&self, command: crate::protocol::SystemCommand) -> Vec<u8> {
             let frame = frame_with_system_command(command, Reliability::AtLeastOnce);
             self.core
                 .parser
@@ -2689,8 +2681,8 @@ mod kick_tests {
                 }
                 Ok(())
             }
-            fn last_active_time(&self) -> crate::common::platform::MonotonicInstant {
-                crate::common::platform::monotonic_now()
+            fn last_active_time(&self) -> crate::platform::MonotonicInstant {
+                crate::platform::monotonic_now()
             }
             fn update_active_time(&mut self) {}
         }
@@ -2803,7 +2795,7 @@ mod kick_tests {
     #[tokio::test]
     async fn legacy_device_conflict_kicks_report_the_typed_reason() {
         let harness = Harness::negotiated().await;
-        let legacy = crate::common::protocol::builder::kicked(
+        let legacy = crate::protocol::builder::kicked(
             "设备冲突：同一用户 (u1) 的同一平台 (PC) 已有其他设备在线，当前设备将被踢下线",
             Some(HashMap::from([(
                 "reason".to_string(),
@@ -2828,7 +2820,7 @@ mod kick_tests {
         ] {
             let harness = Harness::negotiated().await;
             let data = harness
-                .encode(crate::common::protocol::builder::kicked(reason, None))
+                .encode(crate::protocol::builder::kicked(reason, None))
                 .await;
             harness.core.handle_received_message(data, true).await;
             assert_eq!(harness.disconnects(), vec![reason], "{reason}");

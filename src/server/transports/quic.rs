@@ -2,15 +2,15 @@
 //!
 //! 专注于 QUIC 协议层面的连接处理，连接管理和心跳检测由 ServerCore 统一管理
 
-use crate::common::error::Result;
-use crate::common::shutdown::SERVER_SHUTDOWN_REASON;
+use crate::error::Result;
 use crate::server::config::ServerConfig;
 use crate::server::connection::ConnectionManager;
 use crate::server::transports::Server;
-use crate::server::transports::common::{
+use crate::server::transports::lifecycle::{
     AcceptGate, ServerConnectionHelper, overload_reply_limiter, reject_overloaded,
 };
 use crate::server::transports::server_core::ServerCore;
+use crate::shutdown::SERVER_SHUTDOWN_REASON;
 use crate::transport::connection::Connection;
 use crate::transport::quic::QUICTransport;
 use async_trait::async_trait;
@@ -92,20 +92,14 @@ impl QUICServer {
 
     /// 创建 QUIC 端点（内部辅助方法）
     fn create_quic_endpoint(config: &ServerConfig) -> Result<Endpoint> {
-        use crate::common::cert::{get_server_cert_der, get_server_key_der};
+        use crate::cert::{get_server_cert_der, get_server_key_der};
 
         // 加载证书和私钥
         let cert_der = get_server_cert_der().map_err(|e| {
-            crate::common::error::TransportError::protocol_error(format!(
-                "加载服务器证书失败: {}",
-                e
-            ))
+            crate::error::TransportError::protocol_error(format!("加载服务器证书失败: {}", e))
         })?;
         let key_der = get_server_key_der().map_err(|e| {
-            crate::common::error::TransportError::protocol_error(format!(
-                "加载服务器私钥失败: {}",
-                e
-            ))
+            crate::error::TransportError::protocol_error(format!("加载服务器私钥失败: {}", e))
         })?;
 
         debug!("[QUIC Server] 使用证书: certs/server.crt");
@@ -116,7 +110,7 @@ impl QUICServer {
 
         // 转换私钥格式
         if key_der.is_empty() {
-            return Err(crate::common::error::TransportError::protocol_error(
+            return Err(crate::error::TransportError::protocol_error(
                 "私钥为空".to_string(),
             ));
         }
@@ -128,7 +122,7 @@ impl QUICServer {
         // 构建服务端配置
         let server_config =
             QuinnServerConfig::with_single_cert(certs, private_key).map_err(|e| {
-                crate::common::error::TransportError::protocol_error(format!(
+                crate::error::TransportError::protocol_error(format!(
                     "创建 QUIC 服务端配置失败: {}",
                     e
                 ))
@@ -136,17 +130,14 @@ impl QUICServer {
 
         // 解析地址
         let bind_address =
-            config.get_protocol_address(&crate::common::config_types::TransportProtocol::QUIC);
+            config.get_protocol_address(&crate::config_types::TransportProtocol::QUIC);
         let addr = bind_address.parse::<SocketAddr>().map_err(|e| {
-            crate::common::error::TransportError::protocol_error(format!("无效地址: {}", e))
+            crate::error::TransportError::protocol_error(format!("无效地址: {}", e))
         })?;
 
         // 创建端点
         Endpoint::server(server_config, addr).map_err(|e| {
-            crate::common::error::TransportError::connection_failed(format!(
-                "创建 QUIC 端点失败: {}",
-                e
-            ))
+            crate::error::TransportError::connection_failed(format!("创建 QUIC 端点失败: {}", e))
         })
     }
 }
@@ -160,7 +151,7 @@ impl Server for QUICServer {
         self.core.start_heartbeat(&self.config);
 
         let endpoint = self.endpoint.take().ok_or_else(|| {
-            crate::common::error::TransportError::connection_failed("端点未初始化".to_string())
+            crate::error::TransportError::connection_failed("端点未初始化".to_string())
         })?;
         self.running_endpoint = Some(endpoint.clone());
         self.accept_gate = AcceptGate::new();
@@ -253,10 +244,7 @@ impl Server for QUICServer {
         let result = ServerConnectionHelper::stop_server(&self.core, &self.is_running)
             .await
             .map_err(|e| {
-                crate::common::error::TransportError::connection_failed(format!(
-                    "停止服务器失败: {}",
-                    e
-                ))
+                crate::error::TransportError::connection_failed(format!("停止服务器失败: {}", e))
             });
         // 在线连接都已关闭：关掉端点，释放 UDP 端口
         if let Some(endpoint) = self.running_endpoint.take() {

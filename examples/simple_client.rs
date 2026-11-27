@@ -22,9 +22,9 @@
 //! 5. 完整的聊天室功能实现和测试
 
 use flare_im_transport::client::ClientBuilder;
-use flare_im_transport::common::config_types::HeartbeatConfig;
-use flare_im_transport::common::protocol::flare::core::commands::command::Type;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::config_types::HeartbeatConfig;
+use flare_im_transport::protocol::flare::core::commands::command::Type;
+use flare_im_transport::protocol::{
     Reliability, frame_with_message_command, generate_message_id, send_message,
 };
 use flare_im_transport::transport::events::ConnectionEvent;

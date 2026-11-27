@@ -7,8 +7,8 @@
 //!
 //! 同时定义服务端的标准 trait 接口
 
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::error::Result;
+use crate::protocol::Frame;
 use async_trait::async_trait;
 
 /// 连接处理器
@@ -56,7 +56,7 @@ pub trait ConnectionHandler: Send + Sync {
 /// ```rust
 /// use async_trait::async_trait;
 /// use flare_im_transport::server::Server;
-/// use flare_im_transport::common::error::Result;
+/// use flare_im_transport::error::Result;
 ///
 /// struct MyCustomServer {
 ///     // 自定义服务器实现
@@ -106,9 +106,9 @@ pub trait Server: Send + Sync {
     fn is_running(&self) -> bool;
 }
 
-mod common;
 #[cfg(any(feature = "websocket", feature = "quic", feature = "tcp"))]
 pub mod hybrid;
+mod lifecycle;
 #[cfg(feature = "quic")]
 pub mod quic;
 pub mod server_core;

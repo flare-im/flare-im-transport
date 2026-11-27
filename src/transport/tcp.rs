@@ -10,7 +10,7 @@
 //! - **Native only**: browser clients use WebSocket (`websocket_wasm`).
 //! - Use cases: embedded gateways, internal mesh, custom load balancers, protocol tests.
 
-use crate::common::error::{Result, TransportError};
+use crate::error::{Result, TransportError};
 use crate::transport::connection::Connection;
 use crate::transport::events::{
     ArcObserver, ConnectionEvent, attach_observer, notify_observers as notify_connection_observers,

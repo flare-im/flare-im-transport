@@ -236,8 +236,8 @@ impl ConnectionManagerTrait for ConnectionManager {
     async fn send_frame_to(
         &self,
         connection_id: &str,
-        frame: &crate::common::protocol::Frame,
-        parser: Option<&crate::common::MessageParser>,
+        frame: &crate::protocol::Frame,
+        parser: Option<&crate::MessageParser>,
     ) -> Result<()> {
         let snapshot = self.get_connection_snapshot(connection_id).ok_or_else(|| {
             TransportError::connection_failed(format!("连接 {} 不存在", connection_id))
@@ -249,7 +249,7 @@ impl ConnectionManagerTrait for ConnectionManager {
     async fn send_frame_to_connections(
         &self,
         connection_ids: &[String],
-        frame: &crate::common::protocol::Frame,
+        frame: &crate::protocol::Frame,
     ) -> (i32, i32) {
         self.fanout_frame_grouped_by_encoding(connection_ids.to_vec(), frame)
             .await
@@ -258,8 +258,8 @@ impl ConnectionManagerTrait for ConnectionManager {
     async fn send_frame_to_user(
         &self,
         owner: &DeviceOwner,
-        frame: &crate::common::protocol::Frame,
-        parser: Option<&crate::common::MessageParser>,
+        frame: &crate::protocol::Frame,
+        parser: Option<&crate::MessageParser>,
     ) -> Result<()> {
         let connection_ids = ConnectionManager::get_user_connections(self, owner);
 
@@ -302,8 +302,8 @@ impl ConnectionManagerTrait for ConnectionManager {
 
     async fn broadcast_frame(
         &self,
-        frame: &crate::common::protocol::Frame,
-        parser: Option<&crate::common::MessageParser>,
+        frame: &crate::protocol::Frame,
+        parser: Option<&crate::MessageParser>,
     ) -> Result<()> {
         if let Some(parser) = parser {
             let connections = self.connection_auth_snapshots();
@@ -339,9 +339,9 @@ impl ConnectionManagerTrait for ConnectionManager {
 
     async fn broadcast_frame_except(
         &self,
-        frame: &crate::common::protocol::Frame,
+        frame: &crate::protocol::Frame,
         exclude_connection_id: &str,
-        parser: Option<&crate::common::MessageParser>,
+        parser: Option<&crate::MessageParser>,
     ) -> Result<()> {
         if let Some(parser) = parser {
             let connections = self.connection_auth_snapshots_except(exclude_connection_id);

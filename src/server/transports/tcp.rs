@@ -2,11 +2,11 @@
 //!
 //! 接受原始 TCP 连接，使用 length-prefixed Flare Frame（与 QUIC bi-stream 同帧格式）。
 
-use crate::common::error::Result;
+use crate::error::Result;
 use crate::server::config::ServerConfig;
 use crate::server::connection::ConnectionManager;
 use crate::server::transports::Server;
-use crate::server::transports::common::{
+use crate::server::transports::lifecycle::{
     AcceptGate, ServerConnectionHelper, overload_reply_limiter, reject_overloaded,
 };
 use crate::server::transports::server_core::ServerCore;
@@ -59,15 +59,15 @@ impl Server for TCPServer {
     async fn start(&mut self) -> Result<()> {
         let bind_str = self
             .config
-            .get_protocol_address(&crate::common::config_types::TransportProtocol::TCP)
+            .get_protocol_address(&crate::config_types::TransportProtocol::TCP)
             .replace("tcp://", "")
             .replace("TCP://", "");
         let addr = bind_str.parse::<std::net::SocketAddr>().map_err(|e| {
-            crate::common::error::TransportError::protocol_error(format!("Invalid address: {e}"))
+            crate::error::TransportError::protocol_error(format!("Invalid address: {e}"))
         })?;
 
         let listener = TcpListener::bind(addr).await.map_err(|e| {
-            crate::common::error::TransportError::connection_failed(format!("Failed to bind: {e}"))
+            crate::error::TransportError::connection_failed(format!("Failed to bind: {e}"))
         })?;
 
         *self.is_running.lock().await = true;
@@ -146,7 +146,7 @@ impl Server for TCPServer {
         ServerConnectionHelper::stop_server(&self.core, &self.is_running)
             .await
             .map_err(|e| {
-                crate::common::error::TransportError::connection_failed(format!(
+                crate::error::TransportError::connection_failed(format!(
                     "Failed to stop TCP server: {e}"
                 ))
             })

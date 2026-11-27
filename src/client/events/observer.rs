@@ -100,7 +100,7 @@ impl DefaultClientMessageObserver {
     async fn handle_error_event(
         state_manager: &Arc<ConnectionStateManager>,
         event_handler: Option<Arc<dyn ClientEventHandler>>,
-        error: crate::common::error::TransportError,
+        error: crate::error::TransportError,
     ) {
         error!("[DefaultClientObserver] Connection error: {:?}", error);
         state_manager.set_failed();

@@ -1,5 +1,5 @@
 use super::*;
-use crate::common::serializer::{SerializationUtil, Serializer};
+use crate::serializer::{SerializationUtil, Serializer};
 use crate::transport::connection::Connection;
 use crate::transport::events::ArcObserver;
 use async_trait::async_trait;
@@ -49,17 +49,17 @@ struct CountingSerializer {
 }
 
 impl Serializer for CountingSerializer {
-    fn serialize(&self, _frame: &crate::common::protocol::Frame) -> Result<Vec<u8>> {
+    fn serialize(&self, _frame: &crate::protocol::Frame) -> Result<Vec<u8>> {
         self.serialize_count.fetch_add(1, Ordering::SeqCst);
         Ok(b"counting-serializer-frame".to_vec())
     }
 
-    fn deserialize(&self, _data: &[u8]) -> Result<crate::common::protocol::Frame> {
-        Ok(crate::common::protocol::Frame::default())
+    fn deserialize(&self, _data: &[u8]) -> Result<crate::protocol::Frame> {
+        Ok(crate::protocol::Frame::default())
     }
 
-    fn format(&self) -> crate::common::protocol::SerializationFormat {
-        crate::common::protocol::SerializationFormat::Protobuf
+    fn format(&self) -> crate::protocol::SerializationFormat {
+        crate::protocol::SerializationFormat::Protobuf
     }
 
     fn name(&self) -> &'static str {
@@ -339,9 +339,9 @@ async fn trait_broadcast_frame_sends_to_connections_concurrently() {
             .unwrap();
     }
 
-    let frame = crate::common::protocol::frame_with_system_command(
-        crate::common::protocol::ping(),
-        crate::common::protocol::Reliability::AtLeastOnce,
+    let frame = crate::protocol::frame_with_system_command(
+        crate::protocol::ping(),
+        crate::protocol::Reliability::AtLeastOnce,
     );
 
     let started = Instant::now();
@@ -382,14 +382,14 @@ async fn broadcast_frame_with_explicit_parser_serializes_once() {
             .unwrap();
     }
 
-    let parser = crate::common::MessageParser::with_custom_format(
+    let parser = crate::MessageParser::with_custom_format(
         "connection_manager_broadcast_frame_counting_serializer",
-        crate::common::compression::CompressionAlgorithm::None,
-        crate::common::encryption::EncryptionAlgorithm::None,
+        crate::compression::CompressionAlgorithm::None,
+        crate::encryption::EncryptionAlgorithm::None,
     );
-    let frame = crate::common::protocol::frame_with_system_command(
-        crate::common::protocol::ping(),
-        crate::common::protocol::Reliability::AtLeastOnce,
+    let frame = crate::protocol::frame_with_system_command(
+        crate::protocol::ping(),
+        crate::protocol::Reliability::AtLeastOnce,
     );
 
     ConnectionManagerTrait::broadcast_frame(&manager, &frame, Some(&parser))
@@ -774,9 +774,9 @@ fn negotiate_tenant(manager: &ConnectionManager, connection_id: &str, tenant: &s
         .update_connection_negotiation(
             connection_id,
             None,
-            crate::common::protocol::SerializationFormat::Json,
-            crate::common::compression::CompressionAlgorithm::None,
-            crate::common::encryption::EncryptionAlgorithm::None,
+            crate::protocol::SerializationFormat::Json,
+            crate::compression::CompressionAlgorithm::None,
+            crate::encryption::EncryptionAlgorithm::None,
             Some(user.to_string()),
             Some(HashMap::from([(
                 TENANT_ID_METADATA_KEY.to_string(),
@@ -853,9 +853,9 @@ async fn send_to_user_reaches_only_the_target_tenant() {
     negotiate_tenant(&manager, "b-1", "tenant-b", "shared");
     let manager_trait = Arc::clone(&manager) as Arc<dyn ConnectionManagerTrait>;
     let owner_a = DeviceOwner::new(Some("tenant-a"), "shared");
-    let frame = crate::common::protocol::frame_with_system_command(
-        crate::common::protocol::ping(),
-        crate::common::protocol::Reliability::BestEffort,
+    let frame = crate::protocol::frame_with_system_command(
+        crate::protocol::ping(),
+        crate::protocol::Reliability::BestEffort,
     );
 
     manager_trait
@@ -864,10 +864,10 @@ async fn send_to_user_reaches_only_the_target_tenant() {
         .unwrap();
     wait_for_send_count(&tenant_a, 1).await;
 
-    let parser = crate::common::MessageParser::new(
-        crate::common::protocol::SerializationFormat::Json,
-        crate::common::compression::CompressionAlgorithm::None,
-        crate::common::encryption::EncryptionAlgorithm::None,
+    let parser = crate::MessageParser::new(
+        crate::protocol::SerializationFormat::Json,
+        crate::compression::CompressionAlgorithm::None,
+        crate::encryption::EncryptionAlgorithm::None,
     );
     manager_trait
         .send_frame_to_user(&owner_a, &frame, Some(&parser))
@@ -984,14 +984,14 @@ async fn wait_for_frames(sent: &Mutex<Vec<Vec<u8>>>, expected: usize) -> Vec<Vec
 #[cfg(feature = "compression-gzip")]
 #[tokio::test]
 async fn frames_to_a_connection_still_negotiating_use_the_pre_negotiation_encoding() {
-    use crate::common::compression::CompressionAlgorithm;
-    use crate::common::encryption::EncryptionAlgorithm;
-    use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
-    use crate::common::protocol::SerializationFormat;
-    use crate::common::shutdown::{is_server_shutdown_close, server_shutdown_close_frame};
+    use crate::compression::CompressionAlgorithm;
+    use crate::encryption::EncryptionAlgorithm;
+    use crate::message::parser::PRE_NEGOTIATION_PARSER;
+    use crate::protocol::SerializationFormat;
+    use crate::shutdown::{is_server_shutdown_close, server_shutdown_close_frame};
 
-    fn is_shutdown_close(frame: &crate::common::protocol::Frame) -> bool {
-        use crate::common::protocol::flare::core::commands::command::Type as CommandType;
+    fn is_shutdown_close(frame: &crate::protocol::Frame) -> bool {
+        use crate::protocol::flare::core::commands::command::Type as CommandType;
         matches!(
             frame.command.as_ref().and_then(|c| c.r#type.as_ref()),
             Some(CommandType::System(command)) if is_server_shutdown_close(command)
@@ -1050,7 +1050,7 @@ async fn frames_to_a_connection_still_negotiating_use_the_pre_negotiation_encodi
     }
 
     // CONNECT_ACK 发出后协商完成：按协商结果（protobuf + gzip）编码。
-    let negotiated = crate::common::MessageParser::new(
+    let negotiated = crate::MessageParser::new(
         SerializationFormat::Protobuf,
         CompressionAlgorithm::Gzip,
         EncryptionAlgorithm::None,

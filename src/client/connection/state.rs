@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::common::platform::{MonotonicInstant, monotonic_now};
+use crate::platform::{MonotonicInstant, monotonic_now};
 
 /// 连接状态
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

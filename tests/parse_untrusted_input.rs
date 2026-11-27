@@ -12,10 +12,10 @@
 //! 覆盖率引导 fuzz（见 fuzz/README.md），但能挡住最常见的一类：畸形长度前缀、
 //! 截断的帧、越界切片、算术溢出。
 
-use flare_im_transport::common::compression::{CompressionAlgorithm, CompressionUtil};
-use flare_im_transport::common::encryption::EncryptionAlgorithm;
-use flare_im_transport::common::message::MessageParser;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::compression::{CompressionAlgorithm, CompressionUtil};
+use flare_im_transport::encryption::EncryptionAlgorithm;
+use flare_im_transport::message::MessageParser;
+use flare_im_transport::protocol::{
     Command, FrameBuilder, SerializationFormat, flare::core::commands::command::Type as CmdType,
     ping,
 };

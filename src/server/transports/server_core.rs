@@ -2,14 +2,12 @@
 //!
 //! 提供统一的连接管理和心跳检测功能，简化服务器实现
 
-use crate::common::MessageParser;
-use crate::common::compression::CompressionAlgorithm;
-use crate::common::encryption::EncryptionAlgorithm;
-use crate::common::error::Result;
-use crate::common::message::pipeline::{
-    ArcMessageMiddleware, ArcMessageProcessor, MessagePipeline,
-};
-use crate::common::protocol::{Frame, Reliability, SerializationFormat, frame_with_system_command};
+use crate::MessageParser;
+use crate::compression::CompressionAlgorithm;
+use crate::encryption::EncryptionAlgorithm;
+use crate::error::Result;
+use crate::message::pipeline::{ArcMessageMiddleware, ArcMessageProcessor, MessagePipeline};
+use crate::protocol::{Frame, Reliability, SerializationFormat, frame_with_system_command};
 use crate::server::auth::{Authenticator, TENANT_ID_METADATA_KEY};
 use crate::server::config::ServerConfig;
 use crate::server::connection::{
@@ -286,7 +284,7 @@ impl ServerCore {
         });
 
         let event_handler = self.event_handler.clone().ok_or_else(|| {
-            crate::common::error::TransportError::configuration_error(
+            crate::error::TransportError::configuration_error(
                 "ServerEventHandler is required for creating observer but was not configured",
             )
         })?;
@@ -350,9 +348,9 @@ impl ServerCore {
 
     /// 本次握手要放进 CONNECT_ACK 的接入信息：服务端当前时间、接入清单 serial（按连接所属应用，
     /// 由认证器给出）、心跳建议、网关与接入点 ID。
-    fn connect_ack_info(&self, access_serial: u64) -> crate::common::link::ConnectAckInfo {
-        crate::common::link::ConnectAckInfo {
-            server_time_ms: Some(crate::common::platform::wall_clock_ms()),
+    fn connect_ack_info(&self, access_serial: u64) -> crate::link::ConnectAckInfo {
+        crate::link::ConnectAckInfo {
+            server_time_ms: Some(crate::platform::wall_clock_ms()),
             access_serial: Some(access_serial),
             heartbeat_interval_hint_sec: self.connect_ack_static.heartbeat_interval_hint_sec,
             gateway_id: self.connect_ack_static.gateway_id.clone(),
@@ -510,17 +508,17 @@ impl ServerCore {
         // 协议版本不被支持：在认证之前拒绝，客户端据此进入终态（需要升级），不必再走一遍认证。
         // 没带版本的是这个字段出现之前的客户端，按当前版本处理。
         if let Some(version) = negotiation.protocol_version.as_deref()
-            && !crate::common::constants::SUPPORTED_PROTOCOL_VERSIONS.contains(&version)
+            && !crate::constants::SUPPORTED_PROTOCOL_VERSIONS.contains(&version)
         {
             warn!(
                 "[ServerCore] 协议版本不被支持，拒绝 CONNECT: connection_id={}, protocol_version={}, supported={:?}",
                 connection_id,
                 version,
-                crate::common::constants::SUPPORTED_PROTOCOL_VERSIONS
+                crate::constants::SUPPORTED_PROTOCOL_VERSIONS
             );
-            return Err(crate::common::error::TransportError::localized(
-                crate::common::error::ErrorCode::ProtocolVersionMismatch,
-                crate::common::error::ErrorCode::ProtocolVersionMismatch.as_str(),
+            return Err(crate::error::TransportError::localized(
+                crate::error::ErrorCode::ProtocolVersionMismatch,
+                crate::error::ErrorCode::ProtocolVersionMismatch.as_str(),
             ));
         }
 
@@ -617,13 +615,13 @@ impl ServerCore {
         {
             Ok(negotiated) => negotiated,
             Err(e) => {
-                if e.code() == Some(crate::common::error::ErrorCode::UpgradeRequired) {
+                if e.code() == Some(crate::error::ErrorCode::UpgradeRequired) {
                     match upgrade_required_details(&e) {
                         Some((min_build, release_hint)) => {
                             Self::send_connect_rejection_command(
                                 &connection,
                                 connection_id,
-                                crate::common::link::upgrade_required_command(
+                                crate::link::upgrade_required_command(
                                     min_build,
                                     release_hint.as_deref(),
                                 ),
@@ -640,16 +638,16 @@ impl ServerCore {
                             Self::send_connect_rejection(
                                 &connection,
                                 connection_id,
-                                crate::common::error::ErrorCode::UpgradeRequired,
+                                crate::error::ErrorCode::UpgradeRequired,
                                 e.reason(),
                             )
                             .await;
                         }
                     }
                 } else if let Some(
-                    code @ (crate::common::error::ErrorCode::AuthenticationFailed
-                    | crate::common::error::ErrorCode::ServiceUnavailable
-                    | crate::common::error::ErrorCode::ProtocolVersionMismatch),
+                    code @ (crate::error::ErrorCode::AuthenticationFailed
+                    | crate::error::ErrorCode::ServiceUnavailable
+                    | crate::error::ErrorCode::ProtocolVersionMismatch),
                 ) = e.code()
                 {
                     Self::send_connect_rejection(&connection, connection_id, code, e.reason())
@@ -671,7 +669,7 @@ impl ServerCore {
         // 2. 序列化 CONNECT_ACK 并发送
         // CONNECT_ACK 使用 PRE_NEGOTIATION_PARSER（JSON、不压缩、不加密）
         // 这样客户端在收到 CONNECT_ACK 时可以使用相同的 parser 解析
-        use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
+        use crate::message::parser::PRE_NEGOTIATION_PARSER;
         let ack_data = PRE_NEGOTIATION_PARSER.serialize(&ack_frame)?;
         {
             let mut conn = connection.lock().await;
@@ -695,16 +693,13 @@ impl ServerCore {
         // 4. 通知连接建立（在协商完成后）
         // 使用 ServerEventHandler.on_connect
         let event_handler = self.event_handler.as_ref().ok_or_else(|| {
-            crate::common::error::TransportError::configuration_error(
+            crate::error::TransportError::configuration_error(
                 "ServerEventHandler is required to complete connection but was not configured",
             )
         })?;
         if let Err(e) = event_handler.on_connect(connection_id).await {
             // 租户不可用这类拒绝是客户端侧的常态（停用后缓存翻转前的重连），不算服务端故障。
-            if matches!(
-                e.code(),
-                Some(crate::common::error::ErrorCode::PermissionDenied)
-            ) {
+            if matches!(e.code(), Some(crate::error::ErrorCode::PermissionDenied)) {
                 warn!(
                     "[ServerCore] ServerEventHandler.on_connect 拒绝: connection_id={}, error={}",
                     connection_id, e
@@ -735,11 +730,11 @@ impl ServerCore {
         connection: &Arc<tokio::sync::Mutex<Box<dyn crate::transport::connection::Connection>>>,
         connection_id: &str,
         parser: &MessageParser,
-        error: &crate::common::error::TransportError,
+        error: &crate::error::TransportError,
     ) {
         let code = error
             .code()
-            .unwrap_or(crate::common::error::ErrorCode::ConnectionFailed)
+            .unwrap_or(crate::error::ErrorCode::ConnectionFailed)
             .as_str();
         let reason = if is_typed_reason(error.reason()) {
             error.reason()
@@ -751,7 +746,7 @@ impl ServerCore {
             ("code".to_string(), code.as_bytes().to_vec()),
         ]);
         let frame = frame_with_system_command(
-            crate::common::protocol::builder::kicked(reason.to_string(), Some(metadata)),
+            crate::protocol::builder::kicked(reason.to_string(), Some(metadata)),
             Reliability::BestEffort,
         );
         let data = match parser.serialize(&frame) {
@@ -788,7 +783,7 @@ impl ServerCore {
     async fn send_connect_rejection(
         connection: &Arc<tokio::sync::Mutex<Box<dyn crate::transport::connection::Connection>>>,
         connection_id: &str,
-        code: crate::common::error::ErrorCode,
+        code: crate::error::ErrorCode,
         reason: &str,
     ) {
         let code = code.as_str();
@@ -801,7 +796,7 @@ impl ServerCore {
         Self::send_connect_rejection_command(
             connection,
             connection_id,
-            crate::common::protocol::builder::error(message.to_string(), Some(metadata)),
+            crate::protocol::builder::error(message.to_string(), Some(metadata)),
         )
         .await;
     }
@@ -810,9 +805,9 @@ impl ServerCore {
     async fn send_connect_rejection_command(
         connection: &Arc<tokio::sync::Mutex<Box<dyn crate::transport::connection::Connection>>>,
         connection_id: &str,
-        command: crate::common::protocol::SystemCommand,
+        command: crate::protocol::SystemCommand,
     ) {
-        use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
+        use crate::message::parser::PRE_NEGOTIATION_PARSER;
         let frame = frame_with_system_command(command, Reliability::BestEffort);
         let data = match PRE_NEGOTIATION_PARSER.serialize(&frame) {
             Ok(data) => data,
@@ -863,7 +858,7 @@ impl ServerCore {
         // 创建 parser（用于协商和 pipeline）
         let compression_clone = final_compression.clone();
         let encryption_clone = final_encryption.clone();
-        let parser = crate::common::MessageParser::new(
+        let parser = crate::MessageParser::new(
             final_format,
             compression_clone.clone(),
             encryption_clone.clone(),
@@ -1127,7 +1122,7 @@ impl ServerCore {
 
         let Some(token) = token else {
             error!("[ServerCore] 未提供 token: connection_id={}", connection_id);
-            return Err(crate::common::error::TransportError::authentication_failed(
+            return Err(crate::error::TransportError::authentication_failed(
                 "未提供 token".to_string(),
             ));
         };
@@ -1161,7 +1156,7 @@ impl ServerCore {
                         "[ServerCore] 认证器返回已通过但没有 user_id，拒绝连接: connection_id={}",
                         connection_id
                     );
-                    Err(crate::common::error::TransportError::authentication_failed(
+                    Err(crate::error::TransportError::authentication_failed(
                         "认证结果缺少用户".to_string(),
                     ))
                 } else if auth_result.authenticated {
@@ -1195,8 +1190,8 @@ impl ServerCore {
                         "[ServerCore] 认证暂不可用，按可重试拒绝: connection_id={}, error={}",
                         connection_id, error_msg
                     );
-                    Err(crate::common::error::TransportError::localized(
-                        crate::common::error::ErrorCode::ServiceUnavailable,
+                    Err(crate::error::TransportError::localized(
+                        crate::error::ErrorCode::ServiceUnavailable,
                         error_msg,
                     ))
                 } else {
@@ -1212,7 +1207,7 @@ impl ServerCore {
                         "[ServerCore] Token 验证失败: connection_id={}, error={}",
                         connection_id, error_msg
                     );
-                    Err(crate::common::error::TransportError::authentication_failed(
+                    Err(crate::error::TransportError::authentication_failed(
                         error_msg,
                     ))
                 }
@@ -1225,8 +1220,8 @@ impl ServerCore {
                     "[ServerCore] 认证过程出错，按可重试拒绝: connection_id={}, error={}",
                     connection_id, e
                 );
-                Err(crate::common::error::TransportError::localized(
-                    crate::common::error::ErrorCode::ServiceUnavailable,
+                Err(crate::error::TransportError::localized(
+                    crate::error::ErrorCode::ServiceUnavailable,
                     format!("认证过程出错: {}", e),
                 ))
             }
@@ -1236,9 +1231,8 @@ impl ServerCore {
     /// 从 Frame 中提取 token（内部辅助方法）
     fn extract_token_from_frame(frame: &Frame) -> Option<String> {
         frame.command.as_ref().and_then(|cmd| {
-            if let Some(crate::common::protocol::flare::core::commands::command::Type::System(
-                sys_cmd,
-            )) = &cmd.r#type
+            if let Some(crate::protocol::flare::core::commands::command::Type::System(sys_cmd)) =
+                &cmd.r#type
             {
                 sys_cmd
                     .metadata
@@ -1255,9 +1249,8 @@ impl ServerCore {
         frame: &Frame,
     ) -> Option<&std::collections::HashMap<String, Vec<u8>>> {
         frame.command.as_ref().and_then(|cmd| {
-            if let Some(crate::common::protocol::flare::core::commands::command::Type::System(
-                sys_cmd,
-            )) = &cmd.r#type
+            if let Some(crate::protocol::flare::core::commands::command::Type::System(sys_cmd)) =
+                &cmd.r#type
             {
                 Some(&sys_cmd.metadata)
             } else {
@@ -1432,8 +1425,8 @@ const CONNECT_REJECTION_SEND_TIMEOUT: Duration = Duration::from_secs(1);
 /// 发拒绝帧时再从里面取回（见 [`upgrade_required_details`]）。
 fn upgrade_required_error(
     upgrade: &crate::server::auth::UpgradeRequired,
-) -> crate::common::error::TransportError {
-    use crate::common::constants::metadata_keys;
+) -> crate::error::TransportError {
+    use crate::constants::metadata_keys;
     let mut params = HashMap::from([(
         metadata_keys::MIN_BUILD.to_string(),
         upgrade.min_build.to_string(),
@@ -1441,9 +1434,9 @@ fn upgrade_required_error(
     if let Some(hint) = &upgrade.release_hint {
         params.insert(metadata_keys::RELEASE_HINT.to_string(), hint.clone());
     }
-    crate::common::error::TransportError::Localized {
-        code: crate::common::error::ErrorCode::UpgradeRequired,
-        reason: crate::common::error::ErrorCode::UpgradeRequired
+    crate::error::TransportError::Localized {
+        code: crate::error::ErrorCode::UpgradeRequired,
+        reason: crate::error::ErrorCode::UpgradeRequired
             .as_str()
             .to_string(),
         details: None,
@@ -1454,11 +1447,9 @@ fn upgrade_required_error(
 
 /// 从 [`upgrade_required_error`] 造出的错误里取回最低构建号与升级说明。没有参数、缺最低构建号或
 /// 它不是十进制整数时返回 `None`（不静默当成 0）。
-fn upgrade_required_details(
-    error: &crate::common::error::TransportError,
-) -> Option<(u64, Option<String>)> {
-    use crate::common::constants::metadata_keys;
-    let crate::common::error::TransportError::Localized {
+fn upgrade_required_details(error: &crate::error::TransportError) -> Option<(u64, Option<String>)> {
+    use crate::constants::metadata_keys;
+    let crate::error::TransportError::Localized {
         params: Some(params),
         ..
     } = error

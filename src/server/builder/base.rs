@@ -8,11 +8,11 @@
 //! - **减少代码重复**：通过组合模式，让各个构建器复用配置逻辑
 //! - **类型安全**：使用 Rust 类型系统确保配置的正确性
 
-use crate::common::compression::CompressionAlgorithm;
-use crate::common::config_types::{HeartbeatConfig, TlsConfig, TransportProtocol};
-use crate::common::device::DeviceConflictStrategy;
-use crate::common::encryption::EncryptionAlgorithm;
-use crate::common::protocol::SerializationFormat;
+use crate::compression::CompressionAlgorithm;
+use crate::config_types::{HeartbeatConfig, TlsConfig, TransportProtocol};
+use crate::device::DeviceConflictStrategy;
+use crate::encryption::EncryptionAlgorithm;
+use crate::protocol::SerializationFormat;
 use crate::server::config::ServerConfig;
 use std::sync::Arc;
 use std::time::Duration;

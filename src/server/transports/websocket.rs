@@ -2,11 +2,11 @@
 //!
 //! 专注于 WebSocket 协议层面的连接处理，连接管理和心跳检测由 ServerCore 统一管理
 
-use crate::common::error::Result;
+use crate::error::Result;
 use crate::server::config::ServerConfig;
 use crate::server::connection::ConnectionManager;
 use crate::server::transports::Server;
-use crate::server::transports::common::{
+use crate::server::transports::lifecycle::{
     AcceptGate, ServerConnectionHelper, overload_reply_limiter, reject_overloaded,
 };
 use crate::server::transports::server_core::ServerCore;
@@ -68,16 +68,13 @@ impl Server for WebSocketServer {
     async fn start(&mut self) -> Result<()> {
         let bind_address = self
             .config
-            .get_protocol_address(&crate::common::config_types::TransportProtocol::WebSocket);
+            .get_protocol_address(&crate::config_types::TransportProtocol::WebSocket);
         let addr = bind_address.parse::<std::net::SocketAddr>().map_err(|e| {
-            crate::common::error::TransportError::protocol_error(format!("Invalid address: {}", e))
+            crate::error::TransportError::protocol_error(format!("Invalid address: {}", e))
         })?;
 
         let listener = TcpListener::bind(addr).await.map_err(|e| {
-            crate::common::error::TransportError::connection_failed(format!(
-                "Failed to bind: {}",
-                e
-            ))
+            crate::error::TransportError::connection_failed(format!("Failed to bind: {}", e))
         })?;
 
         *self.is_running.lock().await = true;
@@ -171,10 +168,7 @@ impl Server for WebSocketServer {
         ServerConnectionHelper::stop_server(&self.core, &self.is_running)
             .await
             .map_err(|e| {
-                crate::common::error::TransportError::connection_failed(format!(
-                    "停止服务器失败: {}",
-                    e
-                ))
+                crate::error::TransportError::connection_failed(format!("停止服务器失败: {}", e))
             })
     }
 

@@ -3,9 +3,9 @@
 //! 定义服务端连接管理的标准接口，支持用户自定义实现
 //! 默认实现使用 ConnectionManager
 
-use crate::common::MessageParser;
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::MessageParser;
+use crate::error::Result;
+use crate::protocol::Frame;
 use crate::server::device::DeviceOwner;
 use crate::transport::connection::Connection;
 use async_trait::async_trait;
@@ -27,13 +27,13 @@ pub struct ConnectionInfo {
     /// 连接元数据
     pub metadata: std::collections::HashMap<String, String>,
     /// 设备信息（如果已提供）
-    pub device_info: Option<crate::common::device::DeviceInfo>,
+    pub device_info: Option<crate::device::DeviceInfo>,
     /// 序列化格式（由客户端协商决定）
-    pub serialization_format: crate::common::protocol::SerializationFormat,
+    pub serialization_format: crate::protocol::SerializationFormat,
     /// 压缩算法（由客户端协商决定）
-    pub compression: crate::common::compression::CompressionAlgorithm,
+    pub compression: crate::compression::CompressionAlgorithm,
     /// 加密方式（由客户端协商决定）
-    pub encryption: crate::common::encryption::EncryptionAlgorithm,
+    pub encryption: crate::encryption::EncryptionAlgorithm,
     /// 是否已验证（如果启用认证，只有已验证的连接才能收发消息）
     pub authenticated: bool,
     /// 认证时间戳（Unix 时间戳，秒，如果已验证）
@@ -44,10 +44,10 @@ pub struct ConnectionInfo {
     /// 确认后，消息必须严格按照协商好的方式处理，不再容错
     pub negotiation_confirmed: bool,
     /// 缓存的 MessageParser（协商完成后创建，避免每次消息处理都创建新的 parser）
-    pub cached_parser: Option<std::sync::Arc<crate::common::MessageParser>>,
+    pub cached_parser: Option<std::sync::Arc<crate::MessageParser>>,
     /// 缓存的 MessagePipeline（协商完成后创建，如果配置了中间件或处理器）
     /// 可选，默认不创建以保持性能
-    pub cached_pipeline: Option<std::sync::Arc<crate::common::message::pipeline::MessagePipeline>>,
+    pub cached_pipeline: Option<std::sync::Arc<crate::message::pipeline::MessagePipeline>>,
 }
 
 /// 连接管理器抽象 trait
@@ -153,27 +153,28 @@ pub trait ConnectionManagerTrait: Send + Sync + std::any::Any {
         if let Some((_, info)) = &connection_info {
             if !info.authenticated {
                 let is_system_command = frame.command.as_ref().and_then(|cmd| {
-                    if let Some(crate::common::protocol::flare::core::commands::command::Type::System(sys_cmd)) = &cmd.r#type {
-                        Some(sys_cmd.r#type == crate::common::protocol::flare::core::commands::system_command::Type::ConnectAck as i32
-                            || sys_cmd.r#type == crate::common::protocol::flare::core::commands::system_command::Type::Ping as i32
-                            || sys_cmd.r#type == crate::common::protocol::flare::core::commands::system_command::Type::Pong as i32
-                            || sys_cmd.r#type == crate::common::protocol::flare::core::commands::system_command::Type::Error as i32
-                            || sys_cmd.r#type == crate::common::protocol::flare::core::commands::system_command::Type::Close as i32)
+                    if let Some(crate::protocol::flare::core::commands::command::Type::System(sys_cmd)) = &cmd.r#type {
+                        Some(sys_cmd.r#type == crate::protocol::flare::core::commands::system_command::Type::ConnectAck as i32
+                            || sys_cmd.r#type == crate::protocol::flare::core::commands::system_command::Type::Ping as i32
+                            || sys_cmd.r#type == crate::protocol::flare::core::commands::system_command::Type::Pong as i32
+                            || sys_cmd.r#type == crate::protocol::flare::core::commands::system_command::Type::Error as i32
+                            || sys_cmd.r#type == crate::protocol::flare::core::commands::system_command::Type::Close as i32)
                     } else {
                         None
                     }
                 }).unwrap_or(false);
 
                 if !is_system_command {
-                    return Err(crate::common::error::TransportError::authentication_failed(
+                    return Err(crate::error::TransportError::authentication_failed(
                         format!("连接 {} 未验证，无法发送消息", connection_id),
                     ));
                 }
             }
         } else {
-            return Err(crate::common::error::TransportError::connection_failed(
-                format!("连接 {} 不存在", connection_id),
-            ));
+            return Err(crate::error::TransportError::connection_failed(format!(
+                "连接 {} 不存在",
+                connection_id
+            )));
         }
 
         let data = if let Some(p) = parser {
@@ -186,7 +187,7 @@ pub trait ConnectionManagerTrait: Send + Sync + std::any::Any {
             connection_parser.serialize(frame)?
         } else {
             // 协商还没完成：客户端仍按协商前的格式解析。
-            use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
+            use crate::message::parser::PRE_NEGOTIATION_PARSER;
             PRE_NEGOTIATION_PARSER.serialize(frame)?
         };
 

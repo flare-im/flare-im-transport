@@ -3,8 +3,8 @@
 //! 根据消息类型将消息路由到不同的处理器
 //! 支持自定义路由规则和处理器
 
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::error::Result;
+use crate::protocol::Frame;
 use async_trait::async_trait;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -113,9 +113,9 @@ impl MessageRouter {
         // 根据 Command 类型提取路由键
         if let Some(ref command) = frame.command {
             match &command.r#type {
-                Some(crate::common::protocol::command::Type::System(sys_cmd)) => {
+                Some(crate::protocol::command::Type::System(sys_cmd)) => {
                     // SystemCommand 的 type 是 i32，使用 TryFrom 替代已弃用的 from_i32
-                    use crate::common::protocol::system_command::Type as SysType;
+                    use crate::protocol::system_command::Type as SysType;
                     use std::convert::TryFrom;
                     match SysType::try_from(sys_cmd.r#type) {
                         Ok(SysType::Connect) => "system.connect".to_string(),
@@ -128,9 +128,9 @@ impl MessageRouter {
                         _ => "system.unknown".to_string(),
                     }
                 }
-                Some(crate::common::protocol::command::Type::Payload(msg_cmd)) => {
+                Some(crate::protocol::command::Type::Payload(msg_cmd)) => {
                     // 使用消息类型作为路由键（使用 TryFrom 替代已弃用的 from_i32）
-                    use crate::common::protocol::payload_command::Type as MsgType;
+                    use crate::protocol::payload_command::Type as MsgType;
                     use std::convert::TryFrom;
                     match MsgType::try_from(msg_cmd.r#type) {
                         Ok(MsgType::Message) => "payload.message".to_string(),
@@ -140,8 +140,8 @@ impl MessageRouter {
                         _ => format!("payload.{}", msg_cmd.r#type),
                     }
                 }
-                Some(crate::common::protocol::command::Type::Notification(notif_cmd)) => {
-                    use crate::common::protocol::notification_command::Type as NotifType;
+                Some(crate::protocol::command::Type::Notification(notif_cmd)) => {
+                    use crate::protocol::notification_command::Type as NotifType;
                     use std::convert::TryFrom;
                     match NotifType::try_from(notif_cmd.r#type) {
                         Ok(NotifType::System) => "notification.system".to_string(),
@@ -152,7 +152,7 @@ impl MessageRouter {
                         _ => format!("notification.{}", notif_cmd.r#type),
                     }
                 }
-                Some(crate::common::protocol::command::Type::Custom(custom_cmd)) => {
+                Some(crate::protocol::command::Type::Custom(custom_cmd)) => {
                     format!("custom.{}", custom_cmd.name)
                 }
                 None => "unknown".to_string(),

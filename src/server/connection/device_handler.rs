@@ -2,11 +2,11 @@
 //!
 //! 处理用户多设备在线时的冲突策略
 
-use crate::common::MessageParser;
-use crate::common::device::{DeviceInfo, DevicePlatform};
-use crate::common::error::Result;
-use crate::common::kick::{DEVICE_CONFLICT_REASON, device_conflict_kicked};
-use crate::common::protocol::{Reliability, frame_with_system_command};
+use crate::MessageParser;
+use crate::device::{DeviceInfo, DevicePlatform};
+use crate::error::Result;
+use crate::kick::{DEVICE_CONFLICT_REASON, device_conflict_kicked};
+use crate::protocol::{Reliability, frame_with_system_command};
 use crate::server::connection::ConnectionManagerTrait;
 use crate::server::device::{DeviceManager, DeviceOwner};
 use std::sync::Arc;
@@ -126,7 +126,7 @@ pub async fn handle_device_conflict(
                     conflict_conn_id, conn_info.user_id, conn_info.serialization_format
                 );
                 // 2. 创建被踢消息：类型化原因 DEVICE_CONFLICT（使用连接的协商格式）。客户端据此结束
-                //    会话、不再自动重连（「已在别处登录」），见 `crate::common::kick`。
+                //    会话、不再自动重连（「已在别处登录」），见 `crate::kick`。
                 let reason = format!(
                     "{DEVICE_CONFLICT_REASON}: 同一用户 ({user_id}) 的同一平台 ({platform:?}) 有新设备登录"
                 );
@@ -137,7 +137,7 @@ pub async fn handle_device_conflict(
                 let parser = MessageParser::new(
                     conn_info.serialization_format,
                     conn_info.compression,
-                    crate::common::encryption::EncryptionAlgorithm::None,
+                    crate::encryption::EncryptionAlgorithm::None,
                 );
 
                 match parser.serialize(&kick_frame) {
@@ -251,7 +251,7 @@ pub async fn handle_device_conflict(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
+    use crate::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
     use crate::server::connection::ConnectionManager;
     use crate::transport::connection::Connection;
     use crate::transport::events::ArcObserver;
@@ -476,8 +476,8 @@ mod tests {
     /// 帧里不带用户 ID。
     #[tokio::test]
     async fn device_conflict_kick_carries_the_typed_reason() {
-        use crate::common::kick::{DEVICE_CONFLICT_REASON, is_device_conflict_kick, kick_reason};
-        use crate::common::protocol::flare::core::commands::command::Type as CommandType;
+        use crate::kick::{DEVICE_CONFLICT_REASON, is_device_conflict_kick, kick_reason};
+        use crate::protocol::flare::core::commands::command::Type as CommandType;
 
         let manager = Arc::new(ConnectionManager::new());
         let device_mgr = Arc::new(DeviceManager::new(
@@ -528,9 +528,9 @@ mod tests {
         let sent = old_sent.lock().unwrap().clone();
         assert_eq!(sent.len(), 1, "exactly one KICKED");
         let frame = MessageParser::new(
-            crate::common::protocol::SerializationFormat::Json,
-            crate::common::compression::CompressionAlgorithm::None,
-            crate::common::encryption::EncryptionAlgorithm::None,
+            crate::protocol::SerializationFormat::Json,
+            crate::compression::CompressionAlgorithm::None,
+            crate::encryption::EncryptionAlgorithm::None,
         )
         .parse(&sent[0])
         .expect("KICKED in the connection's format");

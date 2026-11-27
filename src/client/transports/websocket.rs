@@ -2,17 +2,17 @@
 //!
 //! 只处理协议层，连接状态管理、心跳、消息路由等功能委托给 ClientCore
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::cert::create_client_config_with_tls;
 use crate::client::config::ClientConfig;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::client::link::AttemptFailure;
-use crate::client::transports::common::{ClientConnectionHelper, ClientMessageObserver};
+use crate::client::transports::lifecycle::{ClientConnectionHelper, ClientMessageObserver};
 use crate::client::transports::{Client, ClientCore};
-#[cfg(not(target_arch = "wasm32"))]
-use crate::common::cert::create_client_config_with_tls;
-use crate::common::error::{Result, TransportError};
-use crate::common::generate_id;
-use crate::common::platform::timeout;
-use crate::common::protocol::Frame;
+use crate::error::{Result, TransportError};
+use crate::generate_id;
+use crate::platform::timeout;
+use crate::protocol::Frame;
 use crate::transport::connection::Connection;
 use crate::transport::events::{ArcObserver, ConnectionEvent};
 #[cfg(not(target_arch = "wasm32"))]
@@ -122,7 +122,7 @@ impl WebSocketClient {
     async fn establish_websocket_connection(&self) -> Result<Box<dyn Connection>> {
         let url_str = self
             .config
-            .get_protocol_url(&crate::common::config_types::TransportProtocol::WebSocket);
+            .get_protocol_url(&crate::config_types::TransportProtocol::WebSocket);
 
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -345,7 +345,7 @@ unsafe impl Sync for WebSocketClient {}
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use crate::common::config_types::TlsConfig;
+    use crate::config_types::TlsConfig;
     use std::path::PathBuf;
 
     #[tokio::test]
@@ -426,9 +426,9 @@ mod tests {
             .await
             .expect("disconnect without a connection");
 
-        let ping = crate::common::protocol::frame_with_system_command(
-            crate::common::protocol::ping(),
-            crate::common::protocol::Reliability::AtLeastOnce,
+        let ping = crate::protocol::frame_with_system_command(
+            crate::protocol::ping(),
+            crate::protocol::Reliability::AtLeastOnce,
         );
         let started = std::time::Instant::now();
         assert!(client.send_frame(&ping).await.is_err());

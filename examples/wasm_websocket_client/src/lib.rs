@@ -8,13 +8,13 @@ mod wasm_utils;
 use std::sync::{Arc, OnceLock};
 
 use flare_im_transport::client::builder::flare::FlareClient;
-use flare_im_transport::common::platform::{
-    clear_runtime_encryption_key, format_now_rfc3339, has_runtime_encryption_key,
+use flare_im_transport::platform::{
+    AES256_KEY_LEN, clear_runtime_encryption_key, format_now_rfc3339, has_runtime_encryption_key,
     parse_encryption_key_hex, parse_encryption_key_utf8, register_aes256_encryption,
-    runtime_instance_id, set_runtime_encryption_key, wall_clock_ms, AES256_KEY_LEN,
+    runtime_instance_id, set_runtime_encryption_key, wall_clock_ms,
 };
-use flare_im_transport::common::protocol::{
-    frame_with_payload_command, generate_message_id, send_message, Reliability,
+use flare_im_transport::protocol::{
+    Reliability, frame_with_payload_command, generate_message_id, send_message,
 };
 use tokio::sync::Mutex;
 use wasm_bindgen::JsCast;
@@ -22,8 +22,8 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
 
 use wasm_utils::{
-    flare_chat_flare_builder, message_parser_slot, register_flare_chat_encryption,
-    WasmChatListener, DEMO_ENCRYPTION_KEY,
+    DEMO_ENCRYPTION_KEY, WasmChatListener, flare_chat_flare_builder, message_parser_slot,
+    register_flare_chat_encryption,
 };
 
 fn client_slot() -> &'static Arc<Mutex<Option<FlareClient>>> {
@@ -41,7 +41,7 @@ fn log(msg: &str) {
     }
 }
 
-fn map_platform_err(err: flare_im_transport::common::error::TransportError) -> JsValue {
+fn map_platform_err(err: flare_im_transport::error::TransportError) -> JsValue {
     JsValue::from_str(&err.to_string())
 }
 

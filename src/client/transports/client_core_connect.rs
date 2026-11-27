@@ -1,12 +1,12 @@
 //! CONNECT 协商与 NEGOTIATION_READY 发送
 
 use super::ClientCore;
-use crate::common::error::{Result, TransportError};
-use crate::common::protocol::flare::core::commands::command::Type;
-use crate::common::protocol::flare::core::commands::system_command::Type as SystemCommandType;
-use crate::common::protocol::{Frame, Reliability, connect, frame_with_system_command};
-use crate::common::{CompressionAlgorithm, EncryptionAlgorithm, SerializationFormat};
+use crate::error::{Result, TransportError};
+use crate::protocol::flare::core::commands::command::Type;
+use crate::protocol::flare::core::commands::system_command::Type as SystemCommandType;
+use crate::protocol::{Frame, Reliability, connect, frame_with_system_command};
 use crate::transport::connection::Connection;
+use crate::{CompressionAlgorithm, EncryptionAlgorithm, SerializationFormat};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -19,7 +19,7 @@ impl ClientCore {
     ) -> Result<()> {
         let metadata = self.build_connect_metadata();
 
-        let connect_cmd = connect(crate::common::protocol::SerializationFormat::Json, metadata);
+        let connect_cmd = connect(crate::protocol::SerializationFormat::Json, metadata);
         let connect_frame = frame_with_system_command(connect_cmd, Reliability::AtLeastOnce);
 
         let data = self.serialize_connect_frame(&connect_frame).await?;
@@ -44,13 +44,13 @@ impl ClientCore {
 
         if should_send_format {
             let format_str = match format {
-                crate::common::protocol::SerializationFormat::Protobuf => "protobuf",
-                crate::common::protocol::SerializationFormat::Json => "json",
+                crate::protocol::SerializationFormat::Protobuf => "protobuf",
+                crate::protocol::SerializationFormat::Json => "json",
             };
             metadata.insert("format".to_string(), format_str.as_bytes().to_vec());
         }
 
-        if compression != crate::common::compression::CompressionAlgorithm::None {
+        if compression != crate::compression::CompressionAlgorithm::None {
             metadata.insert("compression".to_string(), compression.as_str().into_bytes());
         }
 
@@ -58,7 +58,7 @@ impl ClientCore {
         let accepted = Self::accepted_compressions();
         if !accepted.is_empty() {
             metadata.insert(
-                crate::common::constants::metadata_keys::ACCEPT_COMPRESSION.to_string(),
+                crate::constants::metadata_keys::ACCEPT_COMPRESSION.to_string(),
                 accepted.join(",").into_bytes(),
             );
         }
@@ -69,12 +69,10 @@ impl ClientCore {
 
         // 链路字段：协议版本让服务端在认证之前就能拒绝不兼容的客户端；连接代数与清单 serial
         // 由上层（链路监督者）每次建连给出，服务端记进连接元数据与日志。
-        use crate::common::constants::metadata_keys;
+        use crate::constants::metadata_keys;
         metadata.insert(
             metadata_keys::PROTOCOL_VERSION.to_string(),
-            crate::common::constants::PROTOCOL_VERSION
-                .as_bytes()
-                .to_vec(),
+            crate::constants::PROTOCOL_VERSION.as_bytes().to_vec(),
         );
         metadata.insert(
             metadata_keys::CONNECTION_EPOCH.to_string(),
@@ -106,20 +104,20 @@ impl ClientCore {
     /// 本端注册了解压器的内置压缩（`gzip` 需要 `compression-gzip` 特性）。
     fn accepted_compressions() -> Vec<String> {
         [
-            crate::common::compression::CompressionAlgorithm::Gzip,
-            crate::common::compression::CompressionAlgorithm::Zstd,
+            crate::compression::CompressionAlgorithm::Gzip,
+            crate::compression::CompressionAlgorithm::Zstd,
         ]
         .iter()
         .map(|algorithm| algorithm.as_str())
-        .filter(|name| crate::common::compression::CompressionUtil::is_registered(name))
+        .filter(|name| crate::compression::CompressionUtil::is_registered(name))
         .collect()
     }
 
     fn determine_connect_format(
         &self,
     ) -> (
-        crate::common::protocol::SerializationFormat,
-        crate::common::compression::CompressionAlgorithm,
+        crate::protocol::SerializationFormat,
+        crate::compression::CompressionAlgorithm,
         bool,
     ) {
         if self.config.is_force_format() {
@@ -128,9 +126,7 @@ impl ClientCore {
                 self.config.get_compression(),
                 true,
             )
-        } else if self.config.serialization_format
-            != crate::common::protocol::SerializationFormat::Json
-        {
+        } else if self.config.serialization_format != crate::protocol::SerializationFormat::Json {
             (
                 self.config.serialization_format,
                 self.config.compression.clone(),
@@ -185,7 +181,7 @@ impl ClientCore {
             let parser = self.parser.lock().await;
             parser.serialize(frame)
         } else {
-            use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
+            use crate::message::parser::PRE_NEGOTIATION_PARSER;
             PRE_NEGOTIATION_PARSER.serialize(frame)
         }
     }
@@ -260,7 +256,7 @@ impl ClientCore {
         Ok((format, compression, encryption))
     }
 
-    fn check_conflict_connections(cmd: &crate::common::protocol::SystemCommand) {
+    fn check_conflict_connections(cmd: &crate::protocol::SystemCommand) {
         if let Some(conflicts_bytes) = cmd.metadata.get("conflict_connections")
             && let Ok(conflicts_json) = String::from_utf8(conflicts_bytes.clone())
             && let Ok(conflict_connections) =
@@ -276,8 +272,8 @@ impl ClientCore {
 
     /// 发送 NEGOTIATION_READY 命令
     pub(crate) async fn send_negotiation_ready(&self) -> Result<()> {
-        use crate::common::protocol::flare::core::commands::SystemCommand;
-        use crate::common::protocol::flare::core::commands::system_command::Type as SysType;
+        use crate::protocol::flare::core::commands::SystemCommand;
+        use crate::protocol::flare::core::commands::system_command::Type as SysType;
 
         let negotiation_ready_cmd = SystemCommand {
             r#type: SysType::NegotiationReady as i32,
@@ -291,7 +287,7 @@ impl ClientCore {
 
         let frame = frame_with_system_command(negotiation_ready_cmd, Reliability::AtLeastOnce);
 
-        use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
+        use crate::message::parser::PRE_NEGOTIATION_PARSER;
         let data = PRE_NEGOTIATION_PARSER.serialize(&frame)?;
 
         let client_conn_opt = {
@@ -320,10 +316,10 @@ impl ClientCore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::compression::CompressionAlgorithm;
-    use crate::common::encryption::EncryptionAlgorithm;
-    use crate::common::protocol::builder::connect_ack;
-    use crate::common::protocol::{Reliability, SerializationFormat, frame_with_system_command};
+    use crate::compression::CompressionAlgorithm;
+    use crate::encryption::EncryptionAlgorithm;
+    use crate::protocol::builder::connect_ack;
+    use crate::protocol::{Reliability, SerializationFormat, frame_with_system_command};
     use std::collections::HashMap;
 
     fn sample_config(user_id: &str, token: &str) -> crate::client::config::ClientConfig {
@@ -353,7 +349,7 @@ mod tests {
 
     #[test]
     fn handle_connect_ack_rejects_non_ack_command() {
-        use crate::common::protocol::ping;
+        use crate::protocol::ping;
         let core = ClientCore::new(&sample_config("u1", "tok"));
         let frame = frame_with_system_command(ping(), Reliability::AtLeastOnce);
         assert!(core.handle_connect_ack(&frame).is_err());
@@ -368,7 +364,7 @@ mod tests {
         let metadata = core.build_connect_metadata();
         assert!(!metadata.contains_key("compression"));
         let accepted = String::from_utf8(
-            metadata[crate::common::constants::metadata_keys::ACCEPT_COMPRESSION].clone(),
+            metadata[crate::constants::metadata_keys::ACCEPT_COMPRESSION].clone(),
         )
         .unwrap();
         assert!(accepted.split(',').any(|name| name == "gzip"), "{accepted}");
@@ -377,7 +373,7 @@ mod tests {
     /// CONNECT 带上协议版本、连接代数与接入清单 serial（都是十进制文本）。
     #[test]
     fn build_connect_metadata_carries_the_link_fields() {
-        use crate::common::constants::metadata_keys;
+        use crate::constants::metadata_keys;
         let config = sample_config("alice", "secret-token")
             .with_connection_epoch(7)
             .with_access_serial(42);
@@ -385,7 +381,7 @@ mod tests {
         let text = |key: &str| String::from_utf8(metadata[key].clone()).unwrap();
         assert_eq!(
             text(metadata_keys::PROTOCOL_VERSION),
-            crate::common::constants::PROTOCOL_VERSION
+            crate::constants::PROTOCOL_VERSION
         );
         assert_eq!(text(metadata_keys::CONNECTION_EPOCH), "7");
         assert_eq!(text(metadata_keys::ACCESS_SERIAL), "42");

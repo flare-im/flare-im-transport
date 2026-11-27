@@ -73,5 +73,5 @@ pub use transports::QUICClient;
 #[cfg(all(not(target_arch = "wasm32"), feature = "tcp"))]
 pub use transports::TCPClient;
 
-pub use crate::common::config_types::TransportProtocol;
-pub use crate::common::error::Result;
+pub use crate::config_types::TransportProtocol;
+pub use crate::error::Result;

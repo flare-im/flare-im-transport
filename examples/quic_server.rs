@@ -20,9 +20,9 @@
 //! 4. 完整的聊天室功能实现
 
 use async_trait::async_trait;
-use flare_im_transport::common::config_types::TransportProtocol;
-use flare_im_transport::common::error::Result;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::config_types::TransportProtocol;
+use flare_im_transport::error::Result;
+use flare_im_transport::protocol::{
     Frame, PayloadCommand, Reliability, frame_with_message_command, generate_message_id,
     send_message,
 };

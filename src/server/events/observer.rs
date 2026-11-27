@@ -2,8 +2,8 @@
 //!
 //! 将 `ConnectionHandler` 适配为 `ConnectionObserver`，处理连接事件和消息
 
-use crate::common::MessageParser;
-use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
+use crate::MessageParser;
+use crate::message::parser::PRE_NEGOTIATION_PARSER;
 use crate::server::connection::ConnectionManager;
 use crate::server::events::ServerMessageWrapper;
 use crate::transport::events::{ConnectionEvent, ConnectionObserver};
@@ -16,7 +16,7 @@ struct ConnectionState {
     negotiation_completed: bool,
     negotiation_confirmed: bool,
     cached_parser: Option<Arc<MessageParser>>,
-    cached_pipeline: Option<Arc<crate::common::message::pipeline::MessagePipeline>>,
+    cached_pipeline: Option<Arc<crate::message::pipeline::MessagePipeline>>,
 }
 
 /// ConnectionHandler 到 ConnectionObserver 的适配器
@@ -213,7 +213,7 @@ impl ConnectionHandlerObserverAdapter {
         connection_info: crate::server::connection::ConnectionInfo,
         negotiation_confirmed: bool,
         cached_parser: Option<Arc<MessageParser>>,
-        cached_pipeline: Option<Arc<crate::common::message::pipeline::MessagePipeline>>,
+        cached_pipeline: Option<Arc<crate::message::pipeline::MessagePipeline>>,
     ) {
         // 1. 先尝试使用 PRE_NEGOTIATION_PARSER 解析，检查是否是 NEGOTIATION_READY 消息
         // NEGOTIATION_READY 消息必须使用 PRE_NEGOTIATION_PARSER（JSON、不压缩、不加密）
@@ -254,7 +254,7 @@ impl ConnectionHandlerObserverAdapter {
                 "[ConnectionHandlerObserverAdapter] 协商已完成但缓存 parser 不存在，回退到动态创建: connection_id={}",
                 conn_id
             );
-            std::sync::Arc::new(crate::common::MessageParser::new(
+            std::sync::Arc::new(crate::MessageParser::new(
                 connection_info.serialization_format,
                 compression.clone(),
                 encryption.clone(),
@@ -262,10 +262,10 @@ impl ConnectionHandlerObserverAdapter {
         });
 
         // 在解析前验证加密器是否已注册（如果协商了加密）
-        if encryption != crate::common::encryption::EncryptionAlgorithm::None {
+        if encryption != crate::encryption::EncryptionAlgorithm::None {
             let encryptor_name = encryption.as_str();
-            if !crate::common::encryption::EncryptionUtil::is_registered(&encryptor_name) {
-                let registered = crate::common::encryption::EncryptionUtil::list_registered();
+            if !crate::encryption::EncryptionUtil::is_registered(&encryptor_name) {
+                let registered = crate::encryption::EncryptionUtil::list_registered();
                 error!(
                     "[ConnectionHandlerObserverAdapter] 加密器未注册: connection_id={}, encryption={:?}, registered={:?}",
                     conn_id, encryption, registered
@@ -281,16 +281,15 @@ impl ConnectionHandlerObserverAdapter {
             Ok(frame) => frame,
             Err(e) => {
                 // 提供更详细的错误信息，包括加密器注册状态
-                let encryptor_status = if encryption
-                    != crate::common::encryption::EncryptionAlgorithm::None
+                let encryptor_status = if encryption != crate::encryption::EncryptionAlgorithm::None
                 {
                     let encryptor_name = encryption.as_str();
-                    if crate::common::encryption::EncryptionUtil::is_registered(&encryptor_name) {
+                    if crate::encryption::EncryptionUtil::is_registered(&encryptor_name) {
                         "registered".to_string()
                     } else {
                         format!(
                             "NOT registered (registered: {:?})",
-                            crate::common::encryption::EncryptionUtil::list_registered()
+                            crate::encryption::EncryptionUtil::list_registered()
                         )
                     }
                 } else {
@@ -317,9 +316,8 @@ impl ConnectionHandlerObserverAdapter {
         };
 
         if let Some(wait) = queue_wait
-            && let Some(crate::common::protocol::flare::core::commands::command::Type::Payload(
-                payload,
-            )) = frame.command.as_ref().and_then(|cmd| cmd.r#type.as_ref())
+            && let Some(crate::protocol::flare::core::commands::command::Type::Payload(payload)) =
+                frame.command.as_ref().and_then(|cmd| cmd.r#type.as_ref())
         {
             tracing::trace!(target: "flare_im_transport::inbound_queue", connection_id = %conn_id, frame_id = %payload.message_id,
                 queue_us = wait.as_micros() as u64, "inbound queue duration");
@@ -408,7 +406,7 @@ impl ConnectionHandlerObserverAdapter {
     /// 安全地调用 handle_frame（统一错误处理）
     async fn handle_frame_safely(
         handler: &Arc<ServerMessageWrapper>,
-        frame: &crate::common::protocol::Frame,
+        frame: &crate::protocol::Frame,
         conn_id: &str,
     ) {
         use crate::server::ConnectionHandler;
@@ -423,7 +421,7 @@ impl ConnectionHandlerObserverAdapter {
     /// 处理 CONNECT 消息
     async fn handle_connect_message(
         _handler: &Arc<ServerMessageWrapper>,
-        frame: &crate::common::protocol::Frame,
+        frame: &crate::protocol::Frame,
         conn_id: &Arc<str>,
         manager: Arc<ConnectionManager>,
         server_core: Option<Arc<crate::server::transports::server_core::ServerCore>>,
@@ -458,10 +456,10 @@ impl ConnectionHandlerObserverAdapter {
             if matches!(
                 e.code(),
                 Some(
-                    crate::common::error::ErrorCode::AuthenticationFailed
-                        | crate::common::error::ErrorCode::PermissionDenied
-                        | crate::common::error::ErrorCode::ServiceUnavailable
-                        | crate::common::error::ErrorCode::ProtocolVersionMismatch
+                    crate::error::ErrorCode::AuthenticationFailed
+                        | crate::error::ErrorCode::PermissionDenied
+                        | crate::error::ErrorCode::ServiceUnavailable
+                        | crate::error::ErrorCode::ProtocolVersionMismatch
                 )
             ) {
                 warn!(
@@ -492,27 +490,41 @@ impl ConnectionHandlerObserverAdapter {
     }
 
     /// 检查是否是 CONNECT 消息
-    fn is_connect_message(frame: &crate::common::protocol::Frame) -> bool {
-        frame.command.as_ref().and_then(|cmd| {
-            if let Some(crate::common::protocol::flare::core::commands::command::Type::System(sys_cmd)) = &cmd.r#type {
-                use crate::common::protocol::flare::core::commands::system_command::Type as SysType;
-                Some(sys_cmd.r#type == SysType::Connect as i32)
-            } else {
-                None
-            }
-        }).unwrap_or(false)
+    fn is_connect_message(frame: &crate::protocol::Frame) -> bool {
+        frame
+            .command
+            .as_ref()
+            .and_then(|cmd| {
+                if let Some(crate::protocol::flare::core::commands::command::Type::System(
+                    sys_cmd,
+                )) = &cmd.r#type
+                {
+                    use crate::protocol::flare::core::commands::system_command::Type as SysType;
+                    Some(sys_cmd.r#type == SysType::Connect as i32)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(false)
     }
 
     /// 检查是否是 NEGOTIATION_READY 消息
-    fn is_negotiation_ready_message(frame: &crate::common::protocol::Frame) -> bool {
-        frame.command.as_ref().and_then(|cmd| {
-            if let Some(crate::common::protocol::flare::core::commands::command::Type::System(sys_cmd)) = &cmd.r#type {
-                use crate::common::protocol::flare::core::commands::system_command::Type as SysType;
-                Some(sys_cmd.r#type == SysType::NegotiationReady as i32)
-            } else {
-                None
-            }
-        }).unwrap_or(false)
+    fn is_negotiation_ready_message(frame: &crate::protocol::Frame) -> bool {
+        frame
+            .command
+            .as_ref()
+            .and_then(|cmd| {
+                if let Some(crate::protocol::flare::core::commands::command::Type::System(
+                    sys_cmd,
+                )) = &cmd.r#type
+                {
+                    use crate::protocol::flare::core::commands::system_command::Type as SysType;
+                    Some(sys_cmd.r#type == SysType::NegotiationReady as i32)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(false)
     }
 }
 
@@ -687,8 +699,8 @@ mod ordering_tests {
 #[cfg(test)]
 mod terminal_error_tests {
     use super::*;
-    use crate::common::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
-    use crate::common::error::{Result, TransportError};
+    use crate::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
+    use crate::error::{Result, TransportError};
     use crate::server::device::{DeviceManager, DeviceOwner};
     use crate::server::events::handler::ServerEventHandler;
     use crate::transport::connection::Connection;
@@ -728,9 +740,9 @@ mod terminal_error_tests {
     impl ServerEventHandler for Recorder {
         async fn handle_message(
             &self,
-            command: &crate::common::protocol::PayloadCommand,
+            command: &crate::protocol::PayloadCommand,
             connection_id: &str,
-        ) -> Result<Option<crate::common::protocol::Frame>> {
+        ) -> Result<Option<crate::protocol::Frame>> {
             self.0
                 .lock()
                 .unwrap()
@@ -835,7 +847,7 @@ mod terminal_error_tests {
     }
 
     fn message_frame(message_id: &str) -> Vec<u8> {
-        use crate::common::protocol::{Reliability, frame_with_payload_command, send_message};
+        use crate::protocol::{Reliability, frame_with_payload_command, send_message};
         let frame = frame_with_payload_command(
             send_message(message_id.to_string(), b"hello".to_vec(), None, None),
             Reliability::AtLeastOnce,
@@ -875,10 +887,10 @@ mod terminal_error_tests {
 
     #[test]
     fn only_pre_negotiation_connect_frames_survive_removal() {
-        use crate::common::protocol::{Reliability, frame_with_system_command};
+        use crate::protocol::{Reliability, frame_with_system_command};
         let connect = frame_with_system_command(
-            crate::common::protocol::builder::connect(
-                crate::common::protocol::SerializationFormat::Json,
+            crate::protocol::builder::connect(
+                crate::protocol::SerializationFormat::Json,
                 std::collections::HashMap::new(),
             ),
             Reliability::BestEffort,

@@ -31,8 +31,8 @@
 //!   channels that the Tokio driver might not poll promptly on WASM.
 //! - Update `last_active_time` on send and receive.
 
-use crate::common::error::Result;
-use crate::common::platform::MonotonicInstant;
+use crate::error::Result;
+use crate::platform::MonotonicInstant;
 use crate::transport::events::ArcObserver;
 use async_trait::async_trait;
 

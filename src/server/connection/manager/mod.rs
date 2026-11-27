@@ -8,7 +8,7 @@
 //! [`TENANT_ID_METADATA_KEY`]（认证结果写入），没有租户的连接归入默认租户
 //! [`DEFAULT_TENANT_ID`](crate::server::device::DEFAULT_TENANT_ID)。
 
-use crate::common::error::{Result, TransportError};
+use crate::error::{Result, TransportError};
 use crate::server::auth::TENANT_ID_METADATA_KEY;
 use crate::server::connection::r#trait::{
     ConnectionManagerTrait, ConnectionStats as TraitConnectionStats,
@@ -274,13 +274,13 @@ pub struct ConnectionInfo {
     /// 连接元数据
     pub metadata: HashMap<String, String>,
     /// 设备信息（如果已提供）
-    pub device_info: Option<crate::common::device::DeviceInfo>,
+    pub device_info: Option<crate::device::DeviceInfo>,
     /// 序列化格式（由客户端协商决定，默认 JSON）
-    pub serialization_format: crate::common::protocol::SerializationFormat,
+    pub serialization_format: crate::protocol::SerializationFormat,
     /// 压缩算法（由客户端协商决定，默认不压缩）
-    pub compression: crate::common::compression::CompressionAlgorithm,
+    pub compression: crate::compression::CompressionAlgorithm,
     /// 加密凡事（协商决定）
-    pub encryption: crate::common::encryption::EncryptionAlgorithm,
+    pub encryption: crate::encryption::EncryptionAlgorithm,
     /// 是否已验证（如果启用认证，只有已验证的连接才能收发消息）
     pub authenticated: bool,
     /// 认证时间戳（Unix 时间戳，秒，如果已验证）
@@ -291,9 +291,9 @@ pub struct ConnectionInfo {
     /// 确认后，消息必须严格按照协商好的方式处理，不再容错
     pub negotiation_confirmed: bool,
     /// 缓存的 MessageParser（协商完成后创建，避免每次消息处理都创建新的 parser）
-    pub cached_parser: Option<std::sync::Arc<crate::common::MessageParser>>,
+    pub cached_parser: Option<std::sync::Arc<crate::MessageParser>>,
     /// 缓存的 MessagePipeline（协商完成后创建，如果配置了中间件或处理器）
-    pub cached_pipeline: Option<std::sync::Arc<crate::common::message::pipeline::MessagePipeline>>,
+    pub cached_pipeline: Option<std::sync::Arc<crate::message::pipeline::MessagePipeline>>,
 }
 
 impl ConnectionInfo {
@@ -313,9 +313,9 @@ impl ConnectionInfo {
             metadata: HashMap::new(),
             device_info: None,
             // 默认使用 JSON 且不压缩（客户端可以协商）
-            serialization_format: crate::common::protocol::SerializationFormat::Json,
-            compression: crate::common::compression::CompressionAlgorithm::None,
-            encryption: crate::common::encryption::EncryptionAlgorithm::None,
+            serialization_format: crate::protocol::SerializationFormat::Json,
+            compression: crate::compression::CompressionAlgorithm::None,
+            encryption: crate::encryption::EncryptionAlgorithm::None,
             authenticated,
             authenticated_at: authenticated.then(|| {
                 std::time::SystemTime::now()
@@ -365,7 +365,7 @@ impl ConnectionInfo {
     }
 
     /// 设置设备信息
-    pub fn with_device_info(mut self, device_info: crate::common::device::DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: crate::device::DeviceInfo) -> Self {
         self.device_info = Some(device_info);
         self
     }
@@ -373,7 +373,7 @@ impl ConnectionInfo {
     /// 设置序列化格式
     pub fn with_serialization_format(
         mut self,
-        format: crate::common::protocol::SerializationFormat,
+        format: crate::protocol::SerializationFormat,
     ) -> Self {
         self.serialization_format = format;
         self
@@ -382,7 +382,7 @@ impl ConnectionInfo {
     /// 设置压缩算法
     pub fn with_compression(
         mut self,
-        compression: crate::common::compression::CompressionAlgorithm,
+        compression: crate::compression::CompressionAlgorithm,
     ) -> Self {
         self.compression = compression;
         self

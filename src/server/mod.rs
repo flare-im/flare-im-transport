@@ -53,6 +53,6 @@ pub use transports::WebSocketServer;
 pub use transports::{ConnectionHandler, HybridServer, Server};
 
 // Re-export server-oriented error types for ergonomic imports.
-pub use crate::common::error::Result;
+pub use crate::error::Result;
 
-pub use crate::common::config_types::TransportProtocol;
+pub use crate::config_types::TransportProtocol;

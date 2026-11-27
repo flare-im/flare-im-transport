@@ -2,19 +2,18 @@
 //!
 //! 处理连接建立时的序列化格式、压缩算法和设备信息协商
 
-use crate::common::compression::CompressionAlgorithm;
-use crate::common::device::{DeviceInfo, DevicePlatform};
-use crate::common::encryption::EncryptionAlgorithm;
-use crate::common::error::Result;
-use crate::common::protocol::flare::core::commands::command::Type as CommandType;
-use crate::common::protocol::flare::core::commands::system_command::SerializationFormat;
-use crate::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use crate::common::protocol::{Frame, SystemCommand};
+use crate::compression::CompressionAlgorithm;
+use crate::device::{DeviceInfo, DevicePlatform};
+use crate::encryption::EncryptionAlgorithm;
+use crate::error::Result;
+use crate::protocol::flare::core::commands::command::Type as CommandType;
+use crate::protocol::flare::core::commands::system_command::SerializationFormat;
+use crate::protocol::flare::core::commands::system_command::Type as SystemType;
+use crate::protocol::{Frame, SystemCommand};
 use std::collections::HashMap;
 
 const METADATA_COMPRESSION: &str = "compression";
-const METADATA_ACCEPT_COMPRESSION: &str =
-    crate::common::constants::metadata_keys::ACCEPT_COMPRESSION;
+const METADATA_ACCEPT_COMPRESSION: &str = crate::constants::metadata_keys::ACCEPT_COMPRESSION;
 const METADATA_FORMAT: &str = "format";
 const METADATA_ENCRYPTION: &str = "encryption";
 const METADATA_DEVICE_ID: &str = "device_id";
@@ -25,9 +24,9 @@ const METADATA_SYSTEM_VERSION: &str = "system_version";
 const METADATA_USER_ID: &str = "user_id";
 const METADATA_TENANT_ID: &str = crate::server::auth::TENANT_ID_METADATA_KEY;
 const METADATA_FORCE_FORMAT: &str = "force_format";
-const METADATA_PROTOCOL_VERSION: &str = crate::common::constants::metadata_keys::PROTOCOL_VERSION;
-const METADATA_CONNECTION_EPOCH: &str = crate::common::constants::metadata_keys::CONNECTION_EPOCH;
-const METADATA_ACCESS_SERIAL: &str = crate::common::constants::metadata_keys::ACCESS_SERIAL;
+const METADATA_PROTOCOL_VERSION: &str = crate::constants::metadata_keys::PROTOCOL_VERSION;
+const METADATA_CONNECTION_EPOCH: &str = crate::constants::metadata_keys::CONNECTION_EPOCH;
+const METADATA_ACCESS_SERIAL: &str = crate::constants::metadata_keys::ACCESS_SERIAL;
 
 const DEVICE_RESERVED_METADATA_KEYS: &[&str] = &[
     METADATA_COMPRESSION,
@@ -260,7 +259,7 @@ pub fn create_connect_ack(
 ) -> SystemCommand {
     // 验证压缩算法是否已注册
     let mut compression_str = compression.as_str();
-    if !crate::common::compression::CompressionUtil::is_registered(&compression_str) {
+    if !crate::compression::CompressionUtil::is_registered(&compression_str) {
         tracing::warn!(
             "[Negotiation] 压缩算法 '{}' 未注册，将使用 'none'",
             compression_str
@@ -272,8 +271,8 @@ pub fn create_connect_ack(
     // 验证加密算法是否已注册
     let mut encryption_str = encryption.as_str();
     if encryption != EncryptionAlgorithm::None {
-        if !crate::common::encryption::EncryptionUtil::is_registered(&encryption_str) {
-            let registered = crate::common::encryption::EncryptionUtil::list_registered();
+        if !crate::encryption::EncryptionUtil::is_registered(&encryption_str) {
+            let registered = crate::encryption::EncryptionUtil::list_registered();
             tracing::warn!(
                 "[Negotiation] 加密算法 '{}' 未注册，将使用 'none'。已注册的加密器: {:?}",
                 encryption_str,
@@ -298,7 +297,7 @@ pub fn create_connect_ack(
         }
     }
 
-    crate::common::protocol::connect_ack(
+    crate::protocol::connect_ack(
         format,
         Some(compression_str.as_str()),
         Some(encryption_str.as_str()),
@@ -309,7 +308,7 @@ pub fn create_connect_ack(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::protocol::{Reliability, connect, frame_with_system_command, ping};
+    use crate::protocol::{Reliability, connect, frame_with_system_command, ping};
 
     #[test]
     fn parses_connect_metadata_into_negotiation_result() {

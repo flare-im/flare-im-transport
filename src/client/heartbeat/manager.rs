@@ -2,9 +2,9 @@
 //!
 //! 提供心跳机制的实现，保持连接活跃
 
-use crate::common::platform::{MonotonicInstant, monotonic_now, sleep};
-use crate::common::{HeartbeatAppState, HeartbeatConfig, MessageParser};
+use crate::platform::{MonotonicInstant, monotonic_now, sleep};
 use crate::transport::connection::Connection;
+use crate::{HeartbeatAppState, HeartbeatConfig, MessageParser};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 use tokio::sync::{Mutex, Notify, mpsc};
@@ -138,9 +138,9 @@ impl HeartbeatManager {
                         }
 
                         // 发送心跳
-                        let ping_frame = crate::common::protocol::frame_with_system_command(
-                            crate::common::protocol::ping(),
-                            crate::common::protocol::Reliability::AtLeastOnce,
+                        let ping_frame = crate::protocol::frame_with_system_command(
+                            crate::protocol::ping(),
+                            crate::protocol::Reliability::AtLeastOnce,
                         );
 
                         let data = {
@@ -191,9 +191,9 @@ impl HeartbeatManager {
                             break;
                         }
 
-                        let ping_frame = crate::common::protocol::frame_with_system_command(
-                            crate::common::protocol::ping(),
-                            crate::common::protocol::Reliability::AtLeastOnce,
+                        let ping_frame = crate::protocol::frame_with_system_command(
+                            crate::protocol::ping(),
+                            crate::protocol::Reliability::AtLeastOnce,
                         );
                         let data = {
                             let parser_guard = parser.lock().await;
@@ -366,10 +366,10 @@ fn pong_covers_ping(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::MessageParser;
-    use crate::common::config_types::DEFAULT_PROBE_TIMEOUT;
-    use crate::common::error::Result;
-    use crate::common::platform::monotonic_now;
+    use crate::MessageParser;
+    use crate::config_types::DEFAULT_PROBE_TIMEOUT;
+    use crate::error::Result;
+    use crate::platform::monotonic_now;
     use crate::transport::events::ArcObserver;
     use async_trait::async_trait;
     use std::sync::atomic::{AtomicUsize, Ordering};

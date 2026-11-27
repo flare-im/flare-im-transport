@@ -25,8 +25,8 @@ use crate::client::HybridClient;
 #[cfg(target_arch = "wasm32")]
 use crate::client::WebSocketClient;
 use crate::client::builder::{BaseClientBuilderConfig, ClientWrapper};
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::error::Result;
+use crate::protocol::Frame;
 use crate::transport::events::{ConnectionEvent, ConnectionObserver};
 use std::sync::Arc;
 
@@ -50,10 +50,10 @@ impl ConnectionObserver for SimpleClientObserver {
 
         if let ConnectionEvent::Message(data) = event
             && let Some(ref handler) = self.message_handler
-            && let Ok(frame) = crate::common::MessageParser::new(
-                crate::common::protocol::SerializationFormat::Protobuf,
-                crate::common::compression::CompressionAlgorithm::None,
-                crate::common::encryption::EncryptionAlgorithm::None,
+            && let Ok(frame) = crate::MessageParser::new(
+                crate::protocol::SerializationFormat::Protobuf,
+                crate::compression::CompressionAlgorithm::None,
+                crate::encryption::EncryptionAlgorithm::None,
             )
             .parse(data)
             && let Err(e) = handler(&frame)
@@ -108,12 +108,12 @@ impl SimpleClient {
     }
 
     /// 获取活动协议
-    pub fn active_protocol(&self) -> crate::common::config_types::TransportProtocol {
+    pub fn active_protocol(&self) -> crate::config_types::TransportProtocol {
         self.wrapper.active_protocol()
     }
 
     /// 获取当前消息解析器快照（协商完成后与 `flare_chat_server` 等 Flare 服务端一致）
-    pub async fn parser_snapshot(&self) -> crate::common::MessageParser {
+    pub async fn parser_snapshot(&self) -> crate::MessageParser {
         self.wrapper.parser_snapshot().await
     }
 
@@ -180,10 +180,7 @@ impl ClientBuilder {
     }
 
     /// 设置传输协议
-    pub fn with_protocol(
-        mut self,
-        protocol: crate::common::config_types::TransportProtocol,
-    ) -> Self {
+    pub fn with_protocol(mut self, protocol: crate::config_types::TransportProtocol) -> Self {
         self.base = self.base.with_protocol(protocol);
         self
     }
@@ -194,7 +191,7 @@ impl ClientBuilder {
     /// （见 [`crate::client::config::ClientConfig::with_protocol_race`]）
     pub fn with_protocol_race(
         mut self,
-        protocols: Vec<crate::common::config_types::TransportProtocol>,
+        protocols: Vec<crate::config_types::TransportProtocol>,
     ) -> Self {
         self.base = self.base.with_protocol_race(protocols);
         self
@@ -203,7 +200,7 @@ impl ClientBuilder {
     /// 为特定协议设置服务器地址
     pub fn with_protocol_url(
         mut self,
-        protocol: crate::common::config_types::TransportProtocol,
+        protocol: crate::config_types::TransportProtocol,
         url: String,
     ) -> Self {
         self.base = self.base.with_protocol_url(protocol, url);
@@ -217,7 +214,7 @@ impl ClientBuilder {
     }
 
     /// 设置设备信息（CONNECT 协商与设备管理）
-    pub fn with_device_info(mut self, device_info: crate::common::device::DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: crate::device::DeviceInfo) -> Self {
         self.base = self.base.with_device_info(device_info);
         self
     }
@@ -229,7 +226,7 @@ impl ClientBuilder {
     }
 
     /// 设置序列化格式
-    pub fn with_format(mut self, format: crate::common::protocol::SerializationFormat) -> Self {
+    pub fn with_format(mut self, format: crate::protocol::SerializationFormat) -> Self {
         self.base = self.base.with_format(format);
         self
     }
@@ -237,23 +234,20 @@ impl ClientBuilder {
     /// 设置压缩算法
     pub fn with_compression(
         mut self,
-        compression: crate::common::compression::CompressionAlgorithm,
+        compression: crate::compression::CompressionAlgorithm,
     ) -> Self {
         self.base = self.base.with_compression(compression);
         self
     }
 
     /// 设置心跳配置
-    pub fn with_heartbeat(
-        mut self,
-        heartbeat: crate::common::config_types::HeartbeatConfig,
-    ) -> Self {
+    pub fn with_heartbeat(mut self, heartbeat: crate::config_types::HeartbeatConfig) -> Self {
         self.base = self.base.with_heartbeat(heartbeat);
         self
     }
 
     /// 设置 TLS 配置
-    pub fn with_tls(mut self, tls: crate::common::config_types::TlsConfig) -> Self {
+    pub fn with_tls(mut self, tls: crate::config_types::TlsConfig) -> Self {
         self.base = self.base.with_tls(tls);
         self
     }

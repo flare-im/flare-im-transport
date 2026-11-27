@@ -12,15 +12,13 @@
 //! RUST_LOG=info cargo run --example tcp_client --features tcp
 //! ```
 
+use flare_im_transport::MessageParser;
 use flare_im_transport::client::HybridClient;
 use flare_im_transport::client::{Client, ClientConfig};
-use flare_im_transport::common::MessageParser;
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::encryption::{
-    Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil,
-};
-use flare_im_transport::common::protocol::flare::core::commands::command::Type;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
+use flare_im_transport::protocol::flare::core::commands::command::Type;
+use flare_im_transport::protocol::{
     Reliability, SerializationFormat, frame_with_message_command, generate_message_id, send_message,
 };
 use flare_im_transport::transport::events::{ConnectionEvent, ConnectionObserver};

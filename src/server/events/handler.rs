@@ -2,8 +2,8 @@
 //!
 //! 提供细化的命令处理方法，支持按命令类型处理
 
-use crate::common::error::Result;
-use crate::common::protocol::{
+use crate::error::Result;
+use crate::protocol::{
     Frame, NotificationCommand, PayloadCommand, flare::core::commands::CustomCommand,
 };
 use async_trait::async_trait;

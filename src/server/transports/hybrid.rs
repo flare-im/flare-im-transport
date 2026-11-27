@@ -4,11 +4,11 @@
 //! 统一管理连接和心跳检测，简化服务器实现
 
 use super::Server;
-use super::common::ServerConnectionHelper;
+use super::lifecycle::ServerConnectionHelper;
 use super::server_core::ServerCore;
-use crate::common::config_types::TransportProtocol;
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::config_types::TransportProtocol;
+use crate::error::Result;
+use crate::protocol::Frame;
 use crate::server::config::ServerConfig;
 use crate::server::handle::ServerHandle;
 use async_trait::async_trait;
@@ -101,8 +101,8 @@ impl HybridServer {
         device_manager: Option<Arc<crate::server::device::DeviceManager>>,
         event_handler: Option<Arc<dyn crate::server::events::handler::ServerEventHandler>>,
         authenticator: Option<Arc<dyn crate::server::auth::Authenticator>>,
-        middlewares: Vec<crate::common::message::pipeline::ArcMessageMiddleware>,
-        processors: Vec<crate::common::message::pipeline::ArcMessageProcessor>,
+        middlewares: Vec<crate::message::pipeline::ArcMessageMiddleware>,
+        processors: Vec<crate::message::pipeline::ArcMessageProcessor>,
     ) -> Result<Self> {
         // 创建服务器核心，统一管理连接和心跳
         let mut core = ServerCore::new(&config, connection_manager.clone());
@@ -110,8 +110,7 @@ impl HybridServer {
         // 确定设备管理器：优先使用传入的，否则根据配置创建
         let final_device_manager = if let Some(dm) = device_manager {
             Some(dm)
-        } else if config.device_conflict_strategy
-            != crate::common::device::DeviceConflictStrategy::AllowAll
+        } else if config.device_conflict_strategy != crate::device::DeviceConflictStrategy::AllowAll
         {
             Some(Arc::new(crate::server::device::DeviceManager::new(
                 config.device_conflict_strategy.clone(),
@@ -131,7 +130,7 @@ impl HybridServer {
         if !middlewares.is_empty() || !processors.is_empty() {
             tokio::task::block_in_place(|| {
                 let handle = tokio::runtime::Handle::try_current().map_err(|_| {
-                    crate::common::error::TransportError::general_error(
+                    crate::error::TransportError::general_error(
                         "Tokio runtime not available".to_string(),
                     )
                 })?;
@@ -144,10 +143,10 @@ impl HybridServer {
                         core.add_processor(processor).await;
                     }
                 });
-                Ok::<(), crate::common::error::TransportError>(())
+                Ok::<(), crate::error::TransportError>(())
             })
             .map_err(|e| {
-                crate::common::error::TransportError::general_error(format!(
+                crate::error::TransportError::general_error(format!(
                     "Failed to add middlewares/processors: {}",
                     e
                 ))
@@ -183,11 +182,9 @@ impl HybridServer {
                     #[cfg(not(feature = "websocket"))]
                     {
                         let _ = (server_config, &shared_core);
-                        Err(
-                            crate::common::error::TransportError::operation_not_supported(
-                                "WebSocket server feature is disabled",
-                            ),
-                        )
+                        Err(crate::error::TransportError::operation_not_supported(
+                            "WebSocket server feature is disabled",
+                        ))
                     }
                 }
                 TransportProtocol::QUIC => {
@@ -199,11 +196,9 @@ impl HybridServer {
                     #[cfg(not(feature = "quic"))]
                     {
                         let _ = (server_config, &shared_core);
-                        Err(
-                            crate::common::error::TransportError::operation_not_supported(
-                                "QUIC server feature is disabled",
-                            ),
-                        )
+                        Err(crate::error::TransportError::operation_not_supported(
+                            "QUIC server feature is disabled",
+                        ))
                     }
                 }
                 TransportProtocol::TCP => {
@@ -217,11 +212,9 @@ impl HybridServer {
                     #[cfg(not(feature = "tcp"))]
                     {
                         let _ = (server_config, &shared_core);
-                        Err(
-                            crate::common::error::TransportError::operation_not_supported(
-                                "TCP server feature is disabled",
-                            ),
-                        )
+                        Err(crate::error::TransportError::operation_not_supported(
+                            "TCP server feature is disabled",
+                        ))
                     }
                 }
             };
@@ -241,7 +234,7 @@ impl HybridServer {
         }
 
         if effective_protocols.is_empty() {
-            return Err(crate::common::error::TransportError::connection_failed(
+            return Err(crate::error::TransportError::connection_failed(
                 "No transport servers could be started".to_string(),
             ));
         }
@@ -351,7 +344,7 @@ impl ServerHandle for HybridServer {
         if let Some(ref core) = self.core {
             return ServerHandle::send_to(&**core, connection_id, frame).await;
         }
-        Err(crate::common::error::TransportError::protocol_error(
+        Err(crate::error::TransportError::protocol_error(
             "ServerCore not initialized".to_string(),
         ))
     }
@@ -365,7 +358,7 @@ impl ServerHandle for HybridServer {
         if let Some(ref core) = self.core {
             return ServerHandle::send_to_user(&**core, owner, frame).await;
         }
-        Err(crate::common::error::TransportError::protocol_error(
+        Err(crate::error::TransportError::protocol_error(
             "ServerCore not initialized".to_string(),
         ))
     }
@@ -375,7 +368,7 @@ impl ServerHandle for HybridServer {
         if let Some(ref core) = self.core {
             return ServerHandle::broadcast(&**core, frame).await;
         }
-        Err(crate::common::error::TransportError::protocol_error(
+        Err(crate::error::TransportError::protocol_error(
             "ServerCore not initialized".to_string(),
         ))
     }
@@ -385,7 +378,7 @@ impl ServerHandle for HybridServer {
         if let Some(ref core) = self.core {
             return ServerHandle::broadcast_except(&**core, frame, exclude_connection_id).await;
         }
-        Err(crate::common::error::TransportError::protocol_error(
+        Err(crate::error::TransportError::protocol_error(
             "ServerCore not initialized".to_string(),
         ))
     }
@@ -395,7 +388,7 @@ impl ServerHandle for HybridServer {
         if let Some(ref core) = self.core {
             return ServerHandle::disconnect(&**core, connection_id).await;
         }
-        Err(crate::common::error::TransportError::protocol_error(
+        Err(crate::error::TransportError::protocol_error(
             "ServerCore not initialized".to_string(),
         ))
     }

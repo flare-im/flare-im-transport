@@ -4,15 +4,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use flare_im_transport::common::platform::{MonotonicInstant, monotonic_now};
-use flare_im_transport::common::protocol::{frame_with_payload_command, send_message};
-use flare_im_transport::common::{
-    CompressionAlgorithm, EncryptionAlgorithm, MessageParser, MessagePipeline, Reliability,
-    SerializationFormat, ValidationMiddleware,
-};
+use flare_im_transport::platform::{MonotonicInstant, monotonic_now};
+use flare_im_transport::protocol::{frame_with_payload_command, send_message};
 use flare_im_transport::server::{ConnectionManager, ConnectionManagerTrait};
 use flare_im_transport::transport::connection::Connection;
 use flare_im_transport::transport::events::ArcObserver;
+use flare_im_transport::{
+    CompressionAlgorithm, EncryptionAlgorithm, MessageParser, MessagePipeline, Reliability,
+    SerializationFormat, ValidationMiddleware,
+};
 use serde::Serialize;
 
 const SMALL_PAYLOAD: usize = 256;
@@ -57,14 +57,14 @@ impl Connection for CountingConnection {
 
     fn remove_observer(&mut self, _observer: ArcObserver) {}
 
-    async fn send(&mut self, data: &[u8]) -> flare_im_transport::common::Result<()> {
+    async fn send(&mut self, data: &[u8]) -> flare_im_transport::Result<()> {
         self.sends.fetch_add(1, Ordering::Relaxed);
         self.bytes.fetch_add(data.len() as u64, Ordering::Relaxed);
         self.last_active = monotonic_now();
         Ok(())
     }
 
-    async fn close(&mut self) -> flare_im_transport::common::Result<()> {
+    async fn close(&mut self) -> flare_im_transport::Result<()> {
         Ok(())
     }
 
@@ -77,7 +77,7 @@ impl Connection for CountingConnection {
     }
 }
 
-fn payload_frame(size: usize) -> flare_im_transport::common::Frame {
+fn payload_frame(size: usize) -> flare_im_transport::Frame {
     frame_with_payload_command(
         send_message("bench-message".to_string(), vec![b'x'; size], None, None),
         Reliability::AtLeastOnce,

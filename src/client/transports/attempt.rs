@@ -4,9 +4,9 @@ use super::Client;
 use super::client_core::{BindingRevoke, ClientCore, LinkBinding};
 use crate::client::link::AttemptFailure;
 use crate::client::race::RaceAttempt;
-use crate::common::error::ErrorCode;
-use crate::common::link::ConnectAckInfo;
-use crate::common::platform::monotonic_now;
+use crate::error::ErrorCode;
+use crate::link::ConnectAckInfo;
+use crate::platform::monotonic_now;
 use std::time::Duration;
 
 /// CONNECT 没写出去时，再等多久看服务端是不是已经说明了原因：服务端过载时先回一帧 OVERLOADED

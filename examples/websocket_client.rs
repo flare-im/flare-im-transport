@@ -12,8 +12,8 @@
 
 use flare_im_transport::client::HybridClient;
 use flare_im_transport::client::{Client, ClientConfig};
-use flare_im_transport::common::protocol::flare::core::commands::command::Type;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::protocol::flare::core::commands::command::Type;
+use flare_im_transport::protocol::{
     Reliability, frame_with_message_command, generate_message_id, send_message,
 };
 use flare_im_transport::transport::events::{ConnectionEvent, ConnectionObserver};
@@ -31,7 +31,7 @@ impl ConnectionObserver for ChatObserver {
         match event {
             ConnectionEvent::Message(data) => {
                 // 解析接收到的消息（默认使用JSON，parse()会自动检测实际格式）
-                if let Ok(frame) = flare_im_transport::common::MessageParser::json().parse(data)
+                if let Ok(frame) = flare_im_transport::MessageParser::json().parse(data)
                     && let Some(cmd) = &frame.command
                     && let Some(Type::Payload(msg_cmd)) = &cmd.r#type
                 {
@@ -112,7 +112,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 不指定格式，将使用服务端默认JSON（客户端可以在协商时指定格式）
     let ws_config = ClientConfig::new("ws://127.0.0.1:8080".to_string()).websocket();
     // 可选：指定序列化格式（如果不指定，使用服务端默认JSON）
-    // .with_format(flare_im_transport::common::protocol::SerializationFormat::Protobuf)
+    // .with_format(flare_im_transport::protocol::SerializationFormat::Protobuf)
 
     match HybridClient::connect_with_race(ws_config).await {
         Ok(mut ws_client) => {

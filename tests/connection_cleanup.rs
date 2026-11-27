@@ -17,12 +17,12 @@ use async_trait::async_trait;
 use flare_im_transport::client::builder::flare::{
     FlareClient, FlareClientBuilder, MessageListener,
 };
-use flare_im_transport::common::config_types::TransportProtocol;
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
-use flare_im_transport::common::error::Result;
-use flare_im_transport::common::protocol::Frame;
-use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::config_types::TransportProtocol;
+use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::error::Result;
+use flare_im_transport::protocol::Frame;
+use flare_im_transport::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::protocol::flare::core::commands::system_command::Type as SystemType;
 use flare_im_transport::server::{
     DeviceConflictStrategyBuilder, DeviceManager, FlareServer, FlareServerBuilder,
     ServerEventHandler,

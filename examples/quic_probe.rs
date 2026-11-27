@@ -6,8 +6,8 @@
 //! 提供测试账号的 IM 连接令牌及签发时使用的设备 ID。
 use flare_im_transport::client::HybridClient;
 use flare_im_transport::client::{Client, ClientConfig};
-use flare_im_transport::common::config_types::TlsConfig;
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::config_types::TlsConfig;
+use flare_im_transport::device::{DeviceInfo, DevicePlatform};
 use std::path::PathBuf;
 
 #[tokio::main]

@@ -5,11 +5,11 @@ fn main() -> Result<()> {
     println!("cargo:rerun-if-env-changed=FLARE_CORE_REGENERATE_PROTO");
 
     // 创建输出目录
-    std::fs::create_dir_all("src/common/protocol")?;
+    std::fs::create_dir_all("src/protocol")?;
 
     // 检查是否已存在生成的文件
-    let flare_core_path = "src/common/protocol/flare.core.v1.rs";
-    let commands_path = "src/common/protocol/flare.core.commands.v1.rs";
+    let flare_core_path = "src/protocol/flare.core.v1.rs";
+    let commands_path = "src/protocol/flare.core.commands.v1.rs";
     let files_exist = std::path::Path::new(flare_core_path).exists()
         && std::path::Path::new(commands_path).exists();
     let regenerate_proto = std::env::var_os("FLARE_CORE_REGENERATE_PROTO").is_some();
@@ -41,7 +41,7 @@ fn main() -> Result<()> {
     if regenerate_proto || has_protoc || has_protoc_on_path || !files_exist {
         // 配置prost-build输出路径
         let mut config = prost_build::Config::new();
-        config.out_dir("src/common/protocol");
+        config.out_dir("src/protocol");
 
         // 为所有生成的结构添加serde支持（支持JSON序列化）
         config.type_attribute(".", "#[derive(serde::Serialize, serde::Deserialize)]");

@@ -8,12 +8,12 @@
 //!   [`AttemptFailure`]；
 //! - 连接结束：[`DisconnectReason`]。
 
-use crate::common::config_types::TransportProtocol;
-use crate::common::error::{ErrorCode, TransportError};
+use crate::config_types::TransportProtocol;
+use crate::error::{ErrorCode, TransportError};
 use std::fmt;
 use std::time::Duration;
 
-pub use crate::common::link::{CloseKind, ConnectAckInfo, ServerClose, ServerRejection};
+pub use crate::link::{CloseKind, ConnectAckInfo, ServerClose, ServerRejection};
 
 /// 一个协议的一次尝试为什么失败。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -280,7 +280,7 @@ pub enum DisconnectReason {
     Kicked {
         /// KICKED 的类型化原因（如 `DEVICE_CONFLICT`、`TENANT_UNAVAILABLE`）
         reason: String,
-        /// 这次会话是否已结束（见 [`crate::common::kick::ends_session`]）：结束时不要自动重连
+        /// 这次会话是否已结束（见 [`crate::kick::ends_session`]）：结束时不要自动重连
         ends_session: bool,
     },
     /// 心跳判死：周期心跳或一次验活在时限内没收到 PONG。

@@ -8,9 +8,9 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{BinaryType, CloseEvent, ErrorEvent, MessageEvent, WebSocket};
 
-use crate::common::platform::{MonotonicInstant, monotonic_now, timeout, yield_to_event_loop};
+use crate::platform::{MonotonicInstant, monotonic_now, timeout, yield_to_event_loop};
 
-use crate::common::error::{Result, TransportError};
+use crate::error::{Result, TransportError};
 use crate::transport::connection::Connection;
 use crate::transport::events::{
     ArcObserver, ConnectionEvent, deliver_to_observer,

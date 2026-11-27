@@ -22,11 +22,11 @@
 
 use async_trait::async_trait;
 use flare_im_transport::client::{FlareClientBuilder, MessageListener};
-use flare_im_transport::common::compression::{CompressionAlgorithm, CompressionUtil, Compressor};
-use flare_im_transport::common::encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
-use flare_im_transport::common::error::{Result, TransportError};
-use flare_im_transport::common::protocol::{Frame, SerializationFormat};
-use flare_im_transport::common::serializer::{SerializationUtil, Serializer};
+use flare_im_transport::compression::{CompressionAlgorithm, CompressionUtil, Compressor};
+use flare_im_transport::encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
+use flare_im_transport::error::{Result, TransportError};
+use flare_im_transport::protocol::{Frame, SerializationFormat};
+use flare_im_transport::serializer::{SerializationUtil, Serializer};
 use flare_im_transport::server::*;
 use std::sync::Arc;
 use tracing::info;
@@ -201,7 +201,7 @@ struct CustomExtensionsServer;
 impl ServerEventHandler for CustomExtensionsServer {
     async fn handle_message(
         &self,
-        command: &flare_im_transport::common::protocol::PayloadCommand,
+        command: &flare_im_transport::protocol::PayloadCommand,
         connection_id: &str,
     ) -> Result<Option<Frame>> {
         // 尝试解析protobuf消息内容
@@ -282,7 +282,7 @@ impl MessageListener for SimpleMessageListener {
     async fn on_message(&self, frame: &Frame) -> Result<Option<Frame>> {
         if let Some(cmd) = &frame.command
             && let Some(
-                flare_im_transport::common::protocol::flare::core::commands::command::Type::Payload(
+                flare_im_transport::protocol::flare::core::commands::command::Type::Payload(
                     msg_cmd,
                 ),
             ) = &cmd.r#type
@@ -335,7 +335,7 @@ async fn run_client() -> Result<()> {
     info!("💡 使用自定义扩展: RLE 压缩 + XOR 加密");
 
     // 5. 发送测试消息
-    use flare_im_transport::common::protocol::*;
+    use flare_im_transport::protocol::*;
     let msg_cmd = send_message(
         generate_message_id(),
         "Hello from custom extensions client!"

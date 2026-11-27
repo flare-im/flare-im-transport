@@ -20,13 +20,13 @@ use flare_im_transport::client::builder::flare::{
     FlareClient, FlareClientBuilder, MessageListener,
 };
 use flare_im_transport::client::link::DisconnectReason;
-use flare_im_transport::common::config_types::TransportProtocol;
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
-use flare_im_transport::common::error::{ErrorCode, Result};
-use flare_im_transport::common::kick::DEVICE_CONFLICT_REASON;
-use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_im_transport::common::protocol::{Frame, Reliability, frame_with_system_command, ping};
+use flare_im_transport::config_types::TransportProtocol;
+use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::error::{ErrorCode, Result};
+use flare_im_transport::kick::DEVICE_CONFLICT_REASON;
+use flare_im_transport::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::protocol::{Frame, Reliability, frame_with_system_command, ping};
 use flare_im_transport::server::{
     DeviceConflictStrategyBuilder, DeviceManager, FlareServer, FlareServerBuilder,
     ServerEventHandler,

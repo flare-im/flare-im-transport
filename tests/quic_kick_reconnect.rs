@@ -15,18 +15,18 @@
 ))]
 
 use async_trait::async_trait;
+use flare_im_transport::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
 use flare_im_transport::client::builder::flare::{
     FlareClient, FlareClientBuilder, MessageListener,
 };
 use flare_im_transport::client::link::DisconnectReason;
-use flare_im_transport::common::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::config_types::{TlsConfig, TransportProtocol};
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
-use flare_im_transport::common::error::{ErrorCode, Result};
-use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::config_types::{TlsConfig, TransportProtocol};
+use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::error::{ErrorCode, Result};
+use flare_im_transport::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::protocol::{
     Frame, Reliability, SerializationFormat, frame_with_system_command, kicked, ping,
 };
 use flare_im_transport::server::{
@@ -210,7 +210,7 @@ fn ping_frame() -> Frame {
 /// 旧流的约束由下一条用例（非终止原因的踢线）继续守。
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn device_conflict_kick_ends_the_quic_session() {
-    use flare_im_transport::common::kick::DEVICE_CONFLICT_REASON;
+    use flare_im_transport::kick::DEVICE_CONFLICT_REASON;
 
     let (server, port) = start_server(None).await;
 
@@ -395,7 +395,7 @@ async fn rejected_connect_surfaces_the_typed_reason() {
         };
         let rejection = failure.rejection().expect("a typed rejection").clone();
         assert_eq!(rejection.code, expected_code, "{failure}");
-        let error = flare_im_transport::common::error::TransportError::from(failure);
+        let error = flare_im_transport::error::TransportError::from(failure);
         assert_eq!(error.code(), Some(expected_code), "{error}");
         assert!(error.to_string().contains(expected_text), "{error}");
         assert_eq!(expected_code.is_retryable(), retryable, "{error}");
@@ -447,9 +447,7 @@ impl MessageListener for CloseRecorder {
 /// 等满宽限期。
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn server_stop_tells_quic_clients_why() {
-    use flare_im_transport::common::shutdown::{
-        SERVER_SHUTDOWN_CLOSE_GRACE, is_server_shutdown_reason,
-    };
+    use flare_im_transport::shutdown::{SERVER_SHUTDOWN_CLOSE_GRACE, is_server_shutdown_reason};
 
     let (server, port) = start_server(None).await;
     let recorder = Arc::new(CloseRecorder::default());
@@ -511,8 +509,8 @@ async fn server_stop_tells_quic_clients_why() {
     assert_eq!(
         close.retry_window(),
         Some((
-            flare_im_transport::common::shutdown::SERVER_SHUTDOWN_RECONNECT_MIN,
-            flare_im_transport::common::shutdown::SERVER_SHUTDOWN_RECONNECT_MAX
+            flare_im_transport::shutdown::SERVER_SHUTDOWN_RECONNECT_MIN,
+            flare_im_transport::shutdown::SERVER_SHUTDOWN_RECONNECT_MAX
         ))
     );
     assert!(!client.is_connected_async().await);

@@ -2,8 +2,8 @@
 //!
 //! 提供一个简单的默认实现，允许所有连接（不验证）
 
-use crate::common::device::DeviceInfo;
-use crate::common::error::Result;
+use crate::device::DeviceInfo;
+use crate::error::Result;
 use crate::server::auth::authenticator::{AuthResult, Authenticator};
 use async_trait::async_trait;
 

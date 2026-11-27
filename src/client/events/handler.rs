@@ -2,11 +2,11 @@
 //!
 //! 定义客户端事件处理接口，允许用户实现自定义业务逻辑
 
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
-use crate::common::protocol::flare::core::commands::notification_command::Type as NotifType;
-use crate::common::protocol::flare::core::commands::payload_command::Type as PayloadType;
-use crate::common::protocol::flare::core::commands::system_command::Type as SysType;
+use crate::error::Result;
+use crate::protocol::Frame;
+use crate::protocol::flare::core::commands::notification_command::Type as NotifType;
+use crate::protocol::flare::core::commands::payload_command::Type as PayloadType;
+use crate::protocol::flare::core::commands::system_command::Type as SysType;
 use crate::transport::events::ConnectionEvent;
 
 /// 客户端事件处理器

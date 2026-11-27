@@ -50,15 +50,15 @@
 
 use async_trait::async_trait;
 use flare_im_transport::client::*;
-use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
-use flare_im_transport::common::encryption::{Aes256GcmEncryptor, EncryptionUtil};
-use flare_im_transport::common::error::Result;
-use flare_im_transport::common::message::{
+use flare_im_transport::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::encryption::{Aes256GcmEncryptor, EncryptionUtil};
+use flare_im_transport::error::Result;
+use flare_im_transport::message::{
     ArcMessageMiddleware, LogLevel, LoggingMiddleware, MetricsMiddleware,
 };
-use flare_im_transport::common::protocol::flare::core::commands::command::Type;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::protocol::flare::core::commands::command::Type;
+use flare_im_transport::protocol::{
     Frame, Reliability, frame_with_message_command, generate_message_id, send_message,
 };
 use std::sync::Arc;
@@ -108,12 +108,12 @@ async fn main() -> Result<()> {
     };
 
     if encryption_key.len() != 32 {
-        return Err(
-            flare_im_transport::common::error::TransportError::protocol_error(format!(
+        return Err(flare_im_transport::error::TransportError::protocol_error(
+            format!(
                 "Encryption key must be exactly 32 bytes, got {} bytes",
                 encryption_key.len()
-            )),
-        );
+            ),
+        ));
     }
 
     let encryptor = Aes256GcmEncryptor::new(&encryption_key)?;
@@ -285,7 +285,7 @@ async fn main() -> Result<()> {
             #[cfg(not(feature = "tcp"))]
             {
                 let _ = builder;
-                return Err(flare_im_transport::common::error::TransportError::operation_not_supported(
+                return Err(flare_im_transport::error::TransportError::operation_not_supported(
                     "TCP 协议需要编译时启用 feature：cargo run --example flare_chat_client --features tcp ..."
                         .to_string(),
                 ));

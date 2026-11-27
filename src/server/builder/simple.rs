@@ -20,8 +20,8 @@
 //! 简单模式基于 `HybridServer`，共享所有核心能力（多协议支持、序列化协商、心跳检测等），
 //! 但消息处理逻辑通过闭包定义，不依赖高级抽象。
 
-use crate::common::error::Result;
-use crate::common::protocol::{Frame, PayloadCommand};
+use crate::error::Result;
+use crate::protocol::{Frame, PayloadCommand};
 use crate::server::HybridServer;
 use crate::server::builder::{BaseServerBuilderConfig, ServerWrapper};
 use crate::server::events::handler::ServerEventHandler;
@@ -158,22 +158,20 @@ impl ServerEventHandler for SimpleEventHandlerAdapter {
         let context = if let Some(ref handle) = handle {
             MessageContext::new(connection_id.to_string(), Arc::clone(handle))
         } else {
-            return Err(crate::common::error::TransportError::general_error(
+            return Err(crate::error::TransportError::general_error(
                 "Server handle is not available",
             ));
         };
 
         let frame = Frame {
             message_id: command.message_id.clone(),
-            command: Some(crate::common::protocol::flare::core::commands::Command {
+            command: Some(crate::protocol::flare::core::commands::Command {
                 r#type: Some(
-                    crate::common::protocol::flare::core::commands::command::Type::Payload(
-                        command.clone(),
-                    ),
+                    crate::protocol::flare::core::commands::command::Type::Payload(command.clone()),
                 ),
             }),
             metadata: std::collections::HashMap::new(),
-            reliability: crate::common::protocol::Reliability::AtLeastOnce as i32,
+            reliability: crate::protocol::Reliability::AtLeastOnce as i32,
             timestamp: 0,
         };
 
@@ -193,7 +191,7 @@ impl ServerEventHandler for SimpleEventHandlerAdapter {
         let context = if let Some(ref handle) = handle {
             MessageContext::new(connection_id.to_string(), Arc::clone(handle))
         } else {
-            return Err(crate::common::error::TransportError::general_error(
+            return Err(crate::error::TransportError::general_error(
                 "Server handle is not available",
             ));
         };
@@ -214,7 +212,7 @@ impl ServerEventHandler for SimpleEventHandlerAdapter {
         let context = if let Some(ref handle) = handle {
             MessageContext::new(connection_id.to_string(), Arc::clone(handle))
         } else {
-            return Err(crate::common::error::TransportError::general_error(
+            return Err(crate::error::TransportError::general_error(
                 "Server handle is not available",
             ));
         };
@@ -301,7 +299,7 @@ impl SimpleServer {
     }
 
     /// 获取协议列表
-    pub fn protocols(&self) -> Vec<crate::common::config_types::TransportProtocol> {
+    pub fn protocols(&self) -> Vec<crate::config_types::TransportProtocol> {
         self.wrapper.protocols()
     }
 }
@@ -431,10 +429,7 @@ impl ServerBuilder {
     }
 
     /// 设置传输协议
-    pub fn with_protocol(
-        mut self,
-        protocol: crate::common::config_types::TransportProtocol,
-    ) -> Self {
+    pub fn with_protocol(mut self, protocol: crate::config_types::TransportProtocol) -> Self {
         self.base = self.base.with_protocol(protocol);
         self
     }
@@ -442,7 +437,7 @@ impl ServerBuilder {
     /// 启用多协议监听
     pub fn with_protocols(
         mut self,
-        protocols: Vec<crate::common::config_types::TransportProtocol>,
+        protocols: Vec<crate::config_types::TransportProtocol>,
     ) -> Self {
         self.base = self.base.with_protocols(protocols);
         self
@@ -479,25 +474,19 @@ impl ServerBuilder {
     }
 
     /// 设置心跳配置
-    pub fn with_heartbeat(
-        mut self,
-        heartbeat: crate::common::config_types::HeartbeatConfig,
-    ) -> Self {
+    pub fn with_heartbeat(mut self, heartbeat: crate::config_types::HeartbeatConfig) -> Self {
         self.base = self.base.with_heartbeat(heartbeat);
         self
     }
 
     /// 设置 TLS 配置
-    pub fn with_tls(mut self, tls: crate::common::config_types::TlsConfig) -> Self {
+    pub fn with_tls(mut self, tls: crate::config_types::TlsConfig) -> Self {
         self.base = self.base.with_tls(tls);
         self
     }
 
     /// 设置默认序列化格式（用于协商，默认 Protobuf）
-    pub fn with_default_format(
-        mut self,
-        format: crate::common::protocol::SerializationFormat,
-    ) -> Self {
+    pub fn with_default_format(mut self, format: crate::protocol::SerializationFormat) -> Self {
         self.base = self.base.with_default_format(format);
         self
     }
@@ -505,7 +494,7 @@ impl ServerBuilder {
     /// 设置默认压缩算法（用于协商，默认 None）
     pub fn with_default_compression(
         mut self,
-        compression: crate::common::compression::CompressionAlgorithm,
+        compression: crate::compression::CompressionAlgorithm,
     ) -> Self {
         self.base = self.base.with_default_compression(compression);
         self
@@ -541,7 +530,7 @@ impl ServerBuilder {
 
         // 创建 ServerHandle（通过 ServerWrapper）
         let handle = wrapper.get_server_handle().ok_or_else(|| {
-            crate::common::error::TransportError::general_error("Failed to create ServerHandle")
+            crate::error::TransportError::general_error("Failed to create ServerHandle")
         })?;
 
         Ok(SimpleServer {

@@ -28,9 +28,9 @@
 //! - 设备管理和连接生命周期管理
 //! - 所有模式共享的底层能力（多协议、序列化协商、心跳等）
 
-use crate::common::error::Result;
-use crate::common::message::{ArcMessageMiddleware, ArcMessageProcessor};
-use crate::common::protocol::Frame;
+use crate::error::Result;
+use crate::message::{ArcMessageMiddleware, ArcMessageProcessor};
+use crate::protocol::Frame;
 use crate::server::HybridServer;
 use crate::server::builder::{BaseServerBuilderConfig, ServerWrapper};
 use crate::server::connection::ConnectionManager;
@@ -76,9 +76,9 @@ impl FlareServerBuilder {
     /// # 示例
     /// ```rust,ignore
     /// use flare_im_transport::server::events::handler::ServerEventHandler;
-    /// use flare_im_transport::common::protocol::PayloadCommand;
-    /// use flare_im_transport::common::error::Result;
-    /// use flare_im_transport::common::protocol::Frame;
+    /// use flare_im_transport::protocol::PayloadCommand;
+    /// use flare_im_transport::error::Result;
+    /// use flare_im_transport::protocol::Frame;
     /// use async_trait::async_trait;
     /// use std::sync::Arc;
     ///
@@ -178,10 +178,7 @@ impl FlareServerBuilder {
     // ============================================================
 
     /// 设置传输协议
-    pub fn with_protocol(
-        mut self,
-        protocol: crate::common::config_types::TransportProtocol,
-    ) -> Self {
+    pub fn with_protocol(mut self, protocol: crate::config_types::TransportProtocol) -> Self {
         self.base = self.base.with_protocol(protocol);
         self
     }
@@ -189,7 +186,7 @@ impl FlareServerBuilder {
     /// 启用多协议监听
     pub fn with_protocols(
         mut self,
-        protocols: Vec<crate::common::config_types::TransportProtocol>,
+        protocols: Vec<crate::config_types::TransportProtocol>,
     ) -> Self {
         self.base = self.base.with_protocols(protocols);
         self
@@ -198,7 +195,7 @@ impl FlareServerBuilder {
     /// 为特定协议设置监听地址
     pub fn with_protocol_address(
         mut self,
-        protocol: crate::common::config_types::TransportProtocol,
+        protocol: crate::config_types::TransportProtocol,
         address: String,
     ) -> Self {
         self.base = self.base.with_protocol_address(protocol, address);
@@ -206,10 +203,7 @@ impl FlareServerBuilder {
     }
 
     /// 设置默认序列化格式
-    pub fn with_default_format(
-        mut self,
-        format: crate::common::protocol::SerializationFormat,
-    ) -> Self {
+    pub fn with_default_format(mut self, format: crate::protocol::SerializationFormat) -> Self {
         self.base = self.base.with_default_format(format);
         self
     }
@@ -217,7 +211,7 @@ impl FlareServerBuilder {
     /// 设置默认压缩算法
     pub fn with_default_compression(
         mut self,
-        compression: crate::common::compression::CompressionAlgorithm,
+        compression: crate::compression::CompressionAlgorithm,
     ) -> Self {
         self.base = self.base.with_default_compression(compression);
         self
@@ -226,7 +220,7 @@ impl FlareServerBuilder {
     /// 设置默认加密算法
     pub fn with_default_encryption(
         mut self,
-        encryption: crate::common::encryption::EncryptionAlgorithm,
+        encryption: crate::encryption::EncryptionAlgorithm,
     ) -> Self {
         self.base = self.base.with_default_encryption(encryption);
         self
@@ -269,16 +263,13 @@ impl FlareServerBuilder {
     }
 
     /// 设置心跳配置
-    pub fn with_heartbeat(
-        mut self,
-        heartbeat: crate::common::config_types::HeartbeatConfig,
-    ) -> Self {
+    pub fn with_heartbeat(mut self, heartbeat: crate::config_types::HeartbeatConfig) -> Self {
         self.base = self.base.with_heartbeat(heartbeat);
         self
     }
 
     /// 设置 TLS 配置
-    pub fn with_tls(mut self, tls: crate::common::config_types::TlsConfig) -> Self {
+    pub fn with_tls(mut self, tls: crate::config_types::TlsConfig) -> Self {
         self.base = self.base.with_tls(tls);
         self
     }
@@ -286,7 +277,7 @@ impl FlareServerBuilder {
     /// 设置设备冲突策略
     pub fn with_device_conflict_strategy(
         mut self,
-        strategy: crate::common::device::DeviceConflictStrategy,
+        strategy: crate::device::DeviceConflictStrategy,
     ) -> Self {
         self.base = self.base.with_device_conflict_strategy(strategy);
         self
@@ -302,7 +293,7 @@ impl FlareServerBuilder {
     ///
     /// # 示例
     /// ```rust,ignore
-    /// use flare_im_transport::common::message::{LoggingMiddleware, LogLevel};
+    /// use flare_im_transport::message::{LoggingMiddleware, LogLevel};
     ///
     /// FlareServerBuilder::new("0.0.0.0:8080", handler)
     /// .with_middleware(Arc::new(LoggingMiddleware::new("ServerLogging")
@@ -342,13 +333,13 @@ impl FlareServerBuilder {
     /// - 支持设备管理、连接管理等高级特性
     pub fn build(self) -> Result<FlareServer> {
         // 验证配置（使用公共验证逻辑）
-        crate::server::builder::common::validate_auth_config(
+        crate::server::builder::wrapper::validate_auth_config(
             &self.base.config,
             &self.base.authenticator,
         )?;
 
         // 创建消息解析器（使用公共创建逻辑）
-        // let parser = crate::server::builder::common::create_message_parser(&self.base.config);
+        // let parser = crate::server::builder::wrapper::create_message_parser(&self.base.config);
 
         info!(
             "[FlareServerBuilder] 开始构建服务端: bind_address={}, protocols={:?}, format={:?}, compression={:?}",
@@ -455,7 +446,7 @@ impl FlareServer {
     }
 
     /// 获取协议列表
-    pub fn protocols(&self) -> Vec<crate::common::config_types::TransportProtocol> {
+    pub fn protocols(&self) -> Vec<crate::config_types::TransportProtocol> {
         self.wrapper.protocols()
     }
 

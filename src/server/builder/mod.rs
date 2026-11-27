@@ -18,14 +18,14 @@
 //! 所有构建器都基于 `HybridServer`，提供统一的 `ServerHandle` 访问接口
 
 pub mod base;
-pub mod common;
 pub mod flare;
 pub mod observer;
 pub mod simple;
+pub mod wrapper;
 
 // 重新导出基类和通用组件
 pub use base::BaseServerBuilderConfig;
-pub use common::ServerWrapper;
+pub use wrapper::ServerWrapper;
 
 // 重新导出观察者模式
 pub use observer::{ObserverServer, ObserverServerBuilder};

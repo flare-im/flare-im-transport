@@ -12,7 +12,8 @@
 //!
 //! # Main Modules
 //!
-//! - [`common`] contains protocol frames, parsers, codecs, compression,
+//! - [`protocol`], [`message`], [`serializer`], [`compression`], [`encryption`],
+//!   [`error`], [`features`] and [`config_types`] contain protocol frames, parsers, codecs, compression,
 //!   encryption, errors, feature discovery, and shared configuration types.
 //! - [`transport`] contains transport events, framing helpers, and concrete
 //!   transport implementations.
@@ -55,8 +56,8 @@
 //!
 //! ```no_run
 //! use async_trait::async_trait;
-//! use flare_im_transport::common::error::Result;
-//! use flare_im_transport::common::protocol::{Frame, PayloadCommand};
+//! use flare_im_transport::error::Result;
+//! use flare_im_transport::protocol::{Frame, PayloadCommand};
 //! use flare_im_transport::server::events::handler::ServerEventHandler;
 //! use flare_im_transport::server::FlareServerBuilder;
 //! use std::sync::Arc;
@@ -88,7 +89,26 @@
 //! and release verification guidance:
 //! <https://github.com/flare-im/flare-im-transport>.
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod cert;
 pub mod common;
+pub mod compression;
+pub mod config_types;
+pub mod constants;
+pub mod conversation;
+pub mod device;
+pub mod encryption;
+pub mod error;
+pub mod features;
+pub mod kick;
+pub mod link;
+pub mod message;
+pub mod message_observer;
+pub mod platform;
+pub mod protobuf_decoder;
+pub mod protocol;
+pub mod serializer;
+pub mod shutdown;
 
 #[cfg(all(feature = "server", not(target_arch = "wasm32")))]
 pub mod server;
@@ -123,4 +143,37 @@ pub use client::{
     ClientBuilder, FlareClient, FlareClientBuilder, MessageListener, SimpleClient, WebSocketClient,
 };
 
-pub use common::conversation::*;
+// Commonly used types at the crate root.
+pub use compression::{CompressionAlgorithm, CompressionUtil, Compressor};
+pub use config_types::{HeartbeatAppState, HeartbeatConfig, TlsConfig, TransportProtocol};
+pub use constants::*;
+pub use conversation::*;
+pub use device::{
+    DeviceConflictStrategy, DeviceConflictStrategyBuilder, DeviceInfo, DevicePlatform,
+};
+pub use encryption::{EncryptionAlgorithm, EncryptionUtil, Encryptor};
+pub use error::{ErrorBuilder, ErrorCode, Result, TransportError};
+pub use features::FeatureSet;
+pub use kick::{DEVICE_CONFLICT_REASON, TENANT_UNAVAILABLE_REASON};
+pub use link::{CloseKind, ConnectAckInfo, ServerClose, ServerRejection};
+pub use message::{
+    ArcMessageMiddleware, ArcMessageProcessor, DelegateProcessor, FunctionProcessor, LogLevel,
+    LoggingMiddleware, MessageEvent, MessageHandler, MessageMiddleware, MessageParser,
+    MessagePipeline, MessageProcessor, MetricsMiddleware, ValidationMiddleware,
+};
+pub use message_observer::{ArcMessageObserver, MessageObserver};
+pub use platform::{
+    AES256_KEY_LEN, MonotonicInstant, clear_runtime_encryption_key, default_local_ws_url,
+    format_now_rfc3339, generate_id, has_runtime_encryption_key, interval, monotonic_now,
+    parse_encryption_key_hex, parse_encryption_key_utf8, register_aes256_encryption,
+    resolve_encryption_key_bytes, runtime_instance_id, set_runtime_encryption_key, sleep, timeout,
+    wall_clock_ms, web_device_info,
+};
+pub use protocol::{
+    Command, CustomCommand, Frame, NotificationCommand, PayloadCommand, Reliability,
+    SerializationFormat, SystemCommand,
+};
+pub use serializer::{SerializationUtil, Serializer};
+pub use shutdown::{
+    SERVER_SHUTDOWN_REASON, is_server_shutdown_reason, server_shutdown_reconnect_delay,
+};

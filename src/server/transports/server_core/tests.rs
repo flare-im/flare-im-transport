@@ -1,6 +1,6 @@
 use super::*;
-use crate::common::message::ValidationMiddleware;
-use crate::common::platform::{MonotonicInstant, monotonic_now};
+use crate::message::ValidationMiddleware;
+use crate::platform::{MonotonicInstant, monotonic_now};
 use crate::transport::connection::Connection;
 use crate::transport::events::ArcObserver;
 
@@ -181,7 +181,7 @@ impl Authenticator for Reject {
         &self,
         _token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::common::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceInfo>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         Ok(self.0.clone())
@@ -194,9 +194,9 @@ impl Authenticator for Reject {
 /// 而不是换令牌或终止会话。
 #[tokio::test]
 async fn rejected_connect_tells_the_client_why_before_the_close() {
-    use crate::common::error::ErrorCode;
-    use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
-    use crate::common::protocol::flare::core::commands::{command, system_command};
+    use crate::error::ErrorCode;
+    use crate::message::parser::PRE_NEGOTIATION_PARSER;
+    use crate::protocol::flare::core::commands::{command, system_command};
     use crate::server::auth::AuthResult;
     for (auth_result, expected_code, expected_message) in [
         (
@@ -230,7 +230,7 @@ async fn rejected_connect_tells_the_client_why_before_the_close() {
                 last_active: monotonic_now(),
             })));
         let connect = frame_with_system_command(
-            crate::common::protocol::builder::connect(
+            crate::protocol::builder::connect(
                 SerializationFormat::Json,
                 HashMap::from([("token".to_string(), b"t".to_vec())]),
             ),
@@ -260,7 +260,7 @@ async fn rejected_connect_tells_the_client_why_before_the_close() {
 
 #[test]
 fn upgrade_details_are_not_invented_when_the_floor_is_unreadable() {
-    use crate::common::constants::metadata_keys;
+    use crate::constants::metadata_keys;
     let upgrade = crate::server::auth::UpgradeRequired {
         min_build: 20302,
         release_hint: Some("https://example.com/download".to_string()),
@@ -270,8 +270,8 @@ fn upgrade_details_are_not_invented_when_the_floor_is_unreadable() {
         Some((20302, Some("https://example.com/download".to_string())))
     );
     let with_params =
-        |params: Option<HashMap<String, String>>| crate::common::error::TransportError::Localized {
-            code: crate::common::error::ErrorCode::UpgradeRequired,
+        |params: Option<HashMap<String, String>>| crate::error::TransportError::Localized {
+            code: crate::error::ErrorCode::UpgradeRequired,
             reason: "UPGRADE_REQUIRED".to_string(),
             details: None,
             params,
@@ -295,10 +295,10 @@ fn upgrade_details_are_not_invented_when_the_floor_is_unreadable() {
 /// 而不是鉴权失败或服务不可用。
 #[tokio::test]
 async fn upgrade_rejection_reaches_the_client_as_upgrade_required() {
-    use crate::common::ServerRejection;
-    use crate::common::error::ErrorCode;
-    use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
-    use crate::common::protocol::flare::core::commands::command;
+    use crate::ServerRejection;
+    use crate::error::ErrorCode;
+    use crate::message::parser::PRE_NEGOTIATION_PARSER;
+    use crate::protocol::flare::core::commands::command;
     use crate::server::auth::AuthResult;
 
     let config = ServerConfig::default().enable_auth();
@@ -312,7 +312,7 @@ async fn upgrade_rejection_reaches_the_client_as_upgrade_required() {
             last_active: monotonic_now(),
         })));
     let connect = frame_with_system_command(
-        crate::common::protocol::builder::connect(
+        crate::protocol::builder::connect(
             SerializationFormat::Json,
             HashMap::from([("token".to_string(), b"t".to_vec())]),
         ),
@@ -351,7 +351,7 @@ impl Authenticator for CountingAuthenticator {
         &self,
         _token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::common::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceInfo>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -365,17 +365,17 @@ impl Authenticator for CountingAuthenticator {
 /// 类别都是它；支持的版本照常走认证。
 #[tokio::test]
 async fn an_unsupported_protocol_version_is_rejected_before_authentication() {
-    use crate::common::constants::metadata_keys;
-    use crate::common::error::ErrorCode;
-    use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
-    use crate::common::protocol::flare::core::commands::{command, system_command};
+    use crate::constants::metadata_keys;
+    use crate::error::ErrorCode;
+    use crate::message::parser::PRE_NEGOTIATION_PARSER;
+    use crate::protocol::flare::core::commands::{command, system_command};
 
     let authenticator = Arc::new(CountingAuthenticator::default());
     let core = ServerCore::new(&ServerConfig::default().enable_auth(), None)
         .with_authenticator(Some(authenticator.clone()));
     let connect = |version: &str| {
         frame_with_system_command(
-            crate::common::protocol::builder::connect(
+            crate::protocol::builder::connect(
                 SerializationFormat::Json,
                 HashMap::from([
                     ("token".to_string(), b"t".to_vec()),
@@ -427,7 +427,7 @@ async fn an_unsupported_protocol_version_is_rejected_before_authentication() {
     let (_, connection) = recording();
     let error = core
         .handle_connect_complete(
-            &connect(crate::common::constants::PROTOCOL_VERSION),
+            &connect(crate::constants::PROTOCOL_VERSION),
             "c2",
             connection,
         )
@@ -441,15 +441,15 @@ async fn an_unsupported_protocol_version_is_rejected_before_authentication() {
 /// 没配置的不带。
 #[tokio::test]
 async fn the_connect_ack_carries_the_access_info() {
-    use crate::common::link::ConnectAckInfo;
-    use crate::common::protocol::flare::core::commands::command;
+    use crate::link::ConnectAckInfo;
+    use crate::protocol::flare::core::commands::command;
 
     let config = ServerConfig::default()
         .with_gateway_id("gw-bj-1")
         .with_ap_id("ap-bj-a");
     let core = ServerCore::new(&config, None);
     let connect = frame_with_system_command(
-        crate::common::protocol::builder::connect(SerializationFormat::Json, HashMap::new()),
+        crate::protocol::builder::connect(SerializationFormat::Json, HashMap::new()),
         Reliability::AtLeastOnce,
     );
     let ack_info = |frame: Frame| {
@@ -459,7 +459,7 @@ async fn the_connect_ack_carries_the_access_info() {
         ConnectAckInfo::from_metadata(&system.metadata)
     };
 
-    let before = crate::common::platform::wall_clock_ms();
+    let before = crate::platform::wall_clock_ms();
     let (ack, _) = core
         .handle_connect_message(&connect, "c1")
         .await
@@ -496,7 +496,7 @@ impl Authenticator for AppSerials {
         &self,
         token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::common::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceInfo>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         let serial = if token == "app-a" { 42 } else { 7 };
@@ -510,8 +510,8 @@ impl Authenticator for AppSerials {
 
 #[tokio::test]
 async fn the_connect_ack_reports_the_serial_of_the_connection_app() {
-    use crate::common::link::ConnectAckInfo;
-    use crate::common::protocol::flare::core::commands::command;
+    use crate::link::ConnectAckInfo;
+    use crate::protocol::flare::core::commands::command;
 
     let config = ServerConfig {
         auth_enabled: true,
@@ -520,7 +520,7 @@ async fn the_connect_ack_reports_the_serial_of_the_connection_app() {
     let core = ServerCore::new(&config, None).with_authenticator(Some(Arc::new(AppSerials)));
     for (token, serial) in [("app-a", 42), ("app-b", 7)] {
         let connect = frame_with_system_command(
-            crate::common::protocol::builder::connect(
+            crate::protocol::builder::connect(
                 SerializationFormat::Json,
                 HashMap::from([("token".to_string(), token.as_bytes().to_vec())]),
             ),
@@ -550,10 +550,10 @@ impl Authenticator for BrokenAuthenticator {
         &self,
         _token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::common::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceInfo>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
-        Err(crate::common::error::TransportError::System(
+        Err(crate::error::TransportError::System(
             "tenant db pool timed out".to_string(),
         ))
     }
@@ -564,9 +564,9 @@ impl Authenticator for BrokenAuthenticator {
 /// 不下发给客户端。
 #[tokio::test]
 async fn authenticator_errors_are_retryable_rejections() {
-    use crate::common::error::ErrorCode;
-    use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
-    use crate::common::protocol::flare::core::commands::{command, system_command};
+    use crate::error::ErrorCode;
+    use crate::message::parser::PRE_NEGOTIATION_PARSER;
+    use crate::protocol::flare::core::commands::{command, system_command};
     let core = ServerCore::new(&ServerConfig::default().enable_auth(), None)
         .with_authenticator(Some(Arc::new(BrokenAuthenticator)));
     let sent = Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -576,7 +576,7 @@ async fn authenticator_errors_are_retryable_rejections() {
             last_active: monotonic_now(),
         })));
     let connect = frame_with_system_command(
-        crate::common::protocol::builder::connect(
+        crate::protocol::builder::connect(
             SerializationFormat::Json,
             HashMap::from([("token".to_string(), b"t".to_vec())]),
         ),
@@ -608,9 +608,9 @@ async fn authenticator_errors_are_retryable_rejections() {
 /// 否则持任意有效令牌的客户端报上别人的 user_id，连接就绑到了别人名下。
 #[tokio::test]
 async fn authenticated_result_without_a_user_is_rejected() {
-    use crate::common::error::ErrorCode;
-    use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
-    use crate::common::protocol::flare::core::commands::{command, system_command};
+    use crate::error::ErrorCode;
+    use crate::message::parser::PRE_NEGOTIATION_PARSER;
+    use crate::protocol::flare::core::commands::{command, system_command};
     use crate::server::auth::AuthResult;
     for auth_result in [
         AuthResult::success(None),
@@ -618,7 +618,7 @@ async fn authenticated_result_without_a_user_is_rejected() {
         AuthResult::success_with_metadata(None, HashMap::new()).with_tenant_id("tenant-a"),
     ] {
         let devices = Arc::new(DeviceManager::new(
-            crate::common::device::DeviceConflictStrategy::PlatformExclusive,
+            crate::device::DeviceConflictStrategy::PlatformExclusive,
         ));
         let core = ServerCore::new(&ServerConfig::default().enable_auth(), None)
             .with_device_manager(Some(devices.clone()))
@@ -637,7 +637,7 @@ async fn authenticated_result_without_a_user_is_rejected() {
             .unwrap();
         let (connection, _) = core.connection_manager.get_connection("c1").unwrap();
         let connect = frame_with_system_command(
-            crate::common::protocol::builder::connect(
+            crate::protocol::builder::connect(
                 SerializationFormat::Json,
                 HashMap::from([
                     ("token".to_string(), b"t".to_vec()),
@@ -696,7 +696,7 @@ fn only_typed_reasons_reach_the_client() {
 }
 
 /// `on_connect` 总是按给定错误失败，模拟业务层登记会话时被拒（如租户刚停用）。
-struct FailingConnect(crate::common::error::TransportError);
+struct FailingConnect(crate::error::TransportError);
 
 #[async_trait]
 impl ServerEventHandler for FailingConnect {
@@ -710,9 +710,9 @@ impl ServerEventHandler for FailingConnect {
 /// 错误码时原样下发，否则只给错误码本身，内部错误文本不下发。
 #[tokio::test]
 async fn connect_failing_after_the_ack_tells_the_client_why_before_the_close() {
-    use crate::common::error::{ErrorCode, TransportError};
-    use crate::common::message::parser::PRE_NEGOTIATION_PARSER;
-    use crate::common::protocol::flare::core::commands::{command, system_command};
+    use crate::error::{ErrorCode, TransportError};
+    use crate::message::parser::PRE_NEGOTIATION_PARSER;
+    use crate::protocol::flare::core::commands::{command, system_command};
     for (error, reason, code) in [
         (
             TransportError::localized(ErrorCode::PermissionDenied, "TENANT_UNAVAILABLE"),
@@ -751,7 +751,7 @@ async fn connect_failing_after_the_ack_tells_the_client_why_before_the_close() {
         let (connection, _) = core.connection_manager.get_connection("c1").unwrap();
         // 协商成 Protobuf：KICKED 必须按协商格式编码，而不是协商前的 JSON
         let connect = frame_with_system_command(
-            crate::common::protocol::builder::connect(
+            crate::protocol::builder::connect(
                 SerializationFormat::Protobuf,
                 HashMap::from([
                     ("token".to_string(), b"u1@tenant-a".to_vec()),
@@ -818,7 +818,7 @@ impl Authenticator for TenantTokens {
         &self,
         token: &str,
         _connection_id: &str,
-        _device_info: Option<&crate::common::device::DeviceInfo>,
+        _device_info: Option<&crate::device::DeviceInfo>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         let (user_id, tenant_id) = token.split_once('@').expect("user@tenant token");
@@ -831,7 +831,7 @@ impl Authenticator for TenantTokens {
 
 fn device_core(config: &ServerConfig) -> (ServerCore, Arc<DeviceManager>) {
     let devices = Arc::new(DeviceManager::new(
-        crate::common::device::DeviceConflictStrategy::PlatformExclusive,
+        crate::device::DeviceConflictStrategy::PlatformExclusive,
     ));
     let core = ServerCore::new(config, None)
         .with_device_manager(Some(devices.clone()))
@@ -841,7 +841,7 @@ fn device_core(config: &ServerConfig) -> (ServerCore, Arc<DeviceManager>) {
 
 /// 走一遍 CONNECT 协商，返回 CONNECT_ACK 里带回的被踢连接。
 async fn connect(core: &ServerCore, connection_id: &str, metadata: &[(&str, &str)]) -> Vec<String> {
-    use crate::common::protocol::flare::core::commands::command;
+    use crate::protocol::flare::core::commands::command;
     core.connection_manager
         .add_connection(
             connection_id.to_string(),
@@ -853,7 +853,7 @@ async fn connect(core: &ServerCore, connection_id: &str, metadata: &[(&str, &str
         )
         .unwrap();
     let frame = frame_with_system_command(
-        crate::common::protocol::builder::connect(
+        crate::protocol::builder::connect(
             SerializationFormat::Json,
             metadata
                 .iter()
@@ -1007,7 +1007,7 @@ async fn send_to_user_is_scoped_to_the_authenticated_tenant() {
             )
             .unwrap();
         let connect = frame_with_system_command(
-            crate::common::protocol::builder::connect(
+            crate::protocol::builder::connect(
                 SerializationFormat::Json,
                 HashMap::from([
                     ("token".to_string(), token.as_bytes().to_vec()),
@@ -1023,10 +1023,7 @@ async fn send_to_user_is_scoped_to_the_authenticated_tenant() {
         sent.insert(connection_id, frames);
     }
 
-    let ping = frame_with_system_command(
-        crate::common::protocol::builder::ping(),
-        Reliability::BestEffort,
-    );
+    let ping = frame_with_system_command(crate::protocol::builder::ping(), Reliability::BestEffort);
     core.send_to_user(&DeviceOwner::new(Some("tenant-a"), "shared"), &ping)
         .await
         .expect("send to the tenant-a user");

@@ -22,8 +22,8 @@
 //! `ServerMessageWrapper` 自动将消息路由到 `ServerEventHandler` 的对应方法，
 //! 并处理 ACK 和错误响应。
 
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::error::Result;
+use crate::protocol::Frame;
 use crate::server::HybridServer;
 use crate::server::builder::{BaseServerBuilderConfig, ServerWrapper};
 use crate::server::connection::ConnectionManager;
@@ -119,10 +119,7 @@ impl ObserverServerBuilder {
     }
 
     /// 设置传输协议
-    pub fn with_protocol(
-        mut self,
-        protocol: crate::common::config_types::TransportProtocol,
-    ) -> Self {
+    pub fn with_protocol(mut self, protocol: crate::config_types::TransportProtocol) -> Self {
         self.base = self.base.with_protocol(protocol);
         self
     }
@@ -130,7 +127,7 @@ impl ObserverServerBuilder {
     /// 启用多协议监听
     pub fn with_protocols(
         mut self,
-        protocols: Vec<crate::common::config_types::TransportProtocol>,
+        protocols: Vec<crate::config_types::TransportProtocol>,
     ) -> Self {
         self.base = self.base.with_protocols(protocols);
         self
@@ -139,7 +136,7 @@ impl ObserverServerBuilder {
     /// 为特定协议设置监听地址
     pub fn with_protocol_address(
         mut self,
-        protocol: crate::common::config_types::TransportProtocol,
+        protocol: crate::config_types::TransportProtocol,
         address: String,
     ) -> Self {
         self.base = self.base.with_protocol_address(protocol, address);
@@ -177,25 +174,19 @@ impl ObserverServerBuilder {
     }
 
     /// 设置心跳配置
-    pub fn with_heartbeat(
-        mut self,
-        heartbeat: crate::common::config_types::HeartbeatConfig,
-    ) -> Self {
+    pub fn with_heartbeat(mut self, heartbeat: crate::config_types::HeartbeatConfig) -> Self {
         self.base = self.base.with_heartbeat(heartbeat);
         self
     }
 
     /// 设置 TLS 配置
-    pub fn with_tls(mut self, tls: crate::common::config_types::TlsConfig) -> Self {
+    pub fn with_tls(mut self, tls: crate::config_types::TlsConfig) -> Self {
         self.base = self.base.with_tls(tls);
         self
     }
 
     /// 设置默认序列化格式（用于协商，默认 Protobuf）
-    pub fn with_default_format(
-        mut self,
-        format: crate::common::protocol::SerializationFormat,
-    ) -> Self {
+    pub fn with_default_format(mut self, format: crate::protocol::SerializationFormat) -> Self {
         self.base = self.base.with_default_format(format);
         self
     }
@@ -203,7 +194,7 @@ impl ObserverServerBuilder {
     /// 设置默认压缩算法（用于协商，默认 None）
     pub fn with_default_compression(
         mut self,
-        compression: crate::common::compression::CompressionAlgorithm,
+        compression: crate::compression::CompressionAlgorithm,
     ) -> Self {
         self.base = self.base.with_default_compression(compression);
         self
@@ -220,13 +211,13 @@ impl ObserverServerBuilder {
     /// - `Err(TransportError)` - 构建失败的错误信息
     pub fn build(self) -> Result<ObserverServer> {
         // 验证配置（使用公共验证逻辑）
-        crate::server::builder::common::validate_auth_config(
+        crate::server::builder::wrapper::validate_auth_config(
             &self.base.config,
             &self.base.authenticator,
         )?;
 
         // 创建消息解析器（使用公共创建逻辑）
-        // let parser = crate::server::builder::common::create_message_parser(&self.base.config);
+        // let parser = crate::server::builder::wrapper::create_message_parser(&self.base.config);
 
         info!(
             "[ObserverServerBuilder] 开始构建服务端: bind_address={}, protocols={:?}",
@@ -316,7 +307,7 @@ impl ObserverServer {
     }
 
     /// 获取协议列表
-    pub fn protocols(&self) -> Vec<crate::common::config_types::TransportProtocol> {
+    pub fn protocols(&self) -> Vec<crate::config_types::TransportProtocol> {
         self.wrapper.protocols()
     }
 

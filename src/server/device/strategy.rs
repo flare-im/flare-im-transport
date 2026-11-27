@@ -2,4 +2,4 @@
 //!
 //! 重新导出设备冲突策略相关类型
 
-pub use crate::common::device::{DeviceConflictStrategy, DeviceConflictStrategyBuilder};
+pub use crate::device::{DeviceConflictStrategy, DeviceConflictStrategyBuilder};

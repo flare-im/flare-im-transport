@@ -5,13 +5,13 @@
 use crate::client::config::ClientConfig;
 use crate::client::dial;
 use crate::client::link::AttemptFailure;
-use crate::client::transports::common::{ClientConnectionHelper, ClientMessageObserver};
+use crate::client::transports::lifecycle::{ClientConnectionHelper, ClientMessageObserver};
 use crate::client::transports::{Client, ClientCore};
-use crate::common::config_types::TlsConfig;
-use crate::common::error::{Result, TransportError};
-use crate::common::generate_id;
-use crate::common::platform::timeout;
-use crate::common::protocol::Frame;
+use crate::config_types::TlsConfig;
+use crate::error::{Result, TransportError};
+use crate::generate_id;
+use crate::platform::timeout;
+use crate::protocol::Frame;
 use crate::transport::connection::Connection;
 use crate::transport::events::{ArcObserver, ConnectionEvent};
 use crate::transport::quic::QUICTransport;
@@ -107,8 +107,8 @@ impl QUICClient {
     pub fn create_quic_endpoint_with_tls(
         tls: &TlsConfig,
     ) -> Result<(Endpoint, quinn::ClientConfig)> {
-        use crate::common::cert::create_client_config;
-        use crate::common::cert::create_client_config_with_tls;
+        use crate::cert::create_client_config;
+        use crate::cert::create_client_config_with_tls;
         use quinn::crypto::rustls::QuicClientConfig;
 
         let rustls_config = if tls.requires_custom_client_tls() {
@@ -257,7 +257,7 @@ impl QUICClient {
     async fn parse_server_address(&self) -> Result<(Vec<SocketAddr>, String)> {
         let address_str = self
             .config
-            .get_protocol_url(&crate::common::config_types::TransportProtocol::QUIC)
+            .get_protocol_url(&crate::config_types::TransportProtocol::QUIC)
             .replace("quic://", "");
 
         // 尝试直接解析为 SocketAddr

@@ -1,4 +1,4 @@
-use crate::common::error::{Result, TransportError};
+use crate::error::{Result, TransportError};
 use crate::transport::connection::Connection;
 #[cfg(feature = "quic")]
 use crate::transport::quic::QUICTransport;

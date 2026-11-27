@@ -1,12 +1,10 @@
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::encryption::EncryptionAlgorithm;
-use flare_im_transport::common::message::MessageParser;
-use flare_im_transport::common::protocol::flare::core::commands::command::Type;
-use flare_im_transport::common::protocol::{
-    Command, FrameBuilder, Reliability, SerializationFormat, ping,
-};
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::encryption::EncryptionAlgorithm;
+use flare_im_transport::message::MessageParser;
+use flare_im_transport::protocol::flare::core::commands::command::Type;
+use flare_im_transport::protocol::{Command, FrameBuilder, Reliability, SerializationFormat, ping};
 
-fn ping_frame(message_id: &str) -> flare_im_transport::common::protocol::Frame {
+fn ping_frame(message_id: &str) -> flare_im_transport::protocol::Frame {
     FrameBuilder::new()
         .with_message_id(message_id.to_string())
         .with_reliability(Reliability::AtLeastOnce)

@@ -1,10 +1,10 @@
 //! 服务端配置模块
 
-use crate::common::compression::CompressionAlgorithm;
-use crate::common::config_types::{HeartbeatConfig, TlsConfig, TransportProtocol};
-use crate::common::device::DeviceConflictStrategy;
-use crate::common::encryption::EncryptionAlgorithm;
-use crate::common::protocol::SerializationFormat;
+use crate::compression::CompressionAlgorithm;
+use crate::config_types::{HeartbeatConfig, TlsConfig, TransportProtocol};
+use crate::device::DeviceConflictStrategy;
+use crate::encryption::EncryptionAlgorithm;
+use crate::protocol::SerializationFormat;
 use std::time::Duration;
 
 /// 服务端配置
@@ -51,7 +51,7 @@ pub struct ServerConfig {
     /// 认证超时时间（连接建立后，如果在此时间内未完成认证，连接将被关闭）
     pub auth_timeout: Duration,
     /// 停机时下发 CLOSE(`SERVER_SHUTDOWN`) 后等客户端自行断开的宽限，期满还在的连接由服务端关闭。
-    /// 默认 [`SERVER_SHUTDOWN_CLOSE_GRACE`](crate::common::shutdown::SERVER_SHUTDOWN_CLOSE_GRACE)（1 s）；
+    /// 默认 [`SERVER_SHUTDOWN_CLOSE_GRACE`](crate::shutdown::SERVER_SHUTDOWN_CLOSE_GRACE)（1 s）；
     /// 设为 0 时不等，下发后立即关闭。
     #[serde(default = "default_shutdown_close_grace")]
     pub shutdown_close_grace: Duration,
@@ -62,13 +62,13 @@ pub struct ServerConfig {
     #[serde(default)]
     pub ap_id: Option<String>,
     /// 握手并发或连接数超限时，`OVERLOADED` 拒绝里建议客户端等待的基数；实际下发的值再加 0–50%
-    /// 随机抖动（见 [`crate::common::link::overload_retry_after`]）。默认 2 s。
+    /// 随机抖动（见 [`crate::link::overload_retry_after`]）。默认 2 s。
     #[serde(default = "default_overload_retry_after")]
     pub overload_retry_after: Duration,
 }
 
 fn default_shutdown_close_grace() -> Duration {
-    crate::common::shutdown::SERVER_SHUTDOWN_CLOSE_GRACE
+    crate::shutdown::SERVER_SHUTDOWN_CLOSE_GRACE
 }
 
 fn default_overload_retry_after() -> Duration {

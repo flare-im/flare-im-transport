@@ -8,8 +8,8 @@
 //! tokens.txt 每行:  <userId> <token>
 use flare_im_transport::HybridClient;
 use flare_im_transport::client::ClientConfig;
-use flare_im_transport::common::config_types::HeartbeatConfig;
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::config_types::HeartbeatConfig;
+use flare_im_transport::device::{DeviceInfo, DevicePlatform};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};

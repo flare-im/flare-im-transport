@@ -19,7 +19,7 @@ use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::task::LocalSet;
 use wasm_bindgen_futures::spawn_local;
 
-use crate::common::platform::{sleep, yield_to_event_loop};
+use crate::platform::{sleep, yield_to_event_loop};
 use std::time::Duration;
 
 thread_local! {

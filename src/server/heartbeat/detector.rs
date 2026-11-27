@@ -96,8 +96,8 @@ impl HeartbeatDetector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::error::Result;
-    use crate::common::platform::{MonotonicInstant, monotonic_now};
+    use crate::error::Result;
+    use crate::platform::{MonotonicInstant, monotonic_now};
     use crate::server::connection::ConnectionManager;
     use crate::transport::connection::Connection;
     use crate::transport::events::ArcObserver;

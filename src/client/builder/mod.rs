@@ -4,17 +4,17 @@
 //! WASM: 简单 + Flare（WebSocket-only）
 
 pub mod base;
-pub mod common;
 pub mod flare;
 pub mod simple;
+pub mod wrapper;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod observer;
 
 pub use base::BaseClientBuilderConfig;
-pub use common::ClientWrapper;
 pub use flare::{FlareClient, FlareClientBuilder, MessageListener};
 pub use simple::{ClientBuilder, SimpleClient};
+pub use wrapper::ClientWrapper;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use observer::{ObserverClient, ObserverClientBuilder};

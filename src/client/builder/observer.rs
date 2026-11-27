@@ -20,8 +20,8 @@
 
 use crate::client::HybridClient;
 use crate::client::builder::{BaseClientBuilderConfig, ClientWrapper};
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::error::Result;
+use crate::protocol::Frame;
 use crate::transport::events::ConnectionObserver;
 use std::sync::Arc;
 
@@ -70,10 +70,7 @@ impl ObserverClientBuilder {
     }
 
     /// 设置传输协议
-    pub fn with_protocol(
-        mut self,
-        protocol: crate::common::config_types::TransportProtocol,
-    ) -> Self {
+    pub fn with_protocol(mut self, protocol: crate::config_types::TransportProtocol) -> Self {
         self.base = self.base.with_protocol(protocol);
         self
     }
@@ -84,7 +81,7 @@ impl ObserverClientBuilder {
     /// （见 [`crate::client::config::ClientConfig::with_protocol_race`]）
     pub fn with_protocol_race(
         mut self,
-        protocols: Vec<crate::common::config_types::TransportProtocol>,
+        protocols: Vec<crate::config_types::TransportProtocol>,
     ) -> Self {
         self.base = self.base.with_protocol_race(protocols);
         self
@@ -93,7 +90,7 @@ impl ObserverClientBuilder {
     /// 为特定协议设置服务器地址
     pub fn with_protocol_url(
         mut self,
-        protocol: crate::common::config_types::TransportProtocol,
+        protocol: crate::config_types::TransportProtocol,
         url: String,
     ) -> Self {
         self.base = self.base.with_protocol_url(protocol, url);
@@ -107,7 +104,7 @@ impl ObserverClientBuilder {
     }
 
     /// 设置序列化格式
-    pub fn with_format(mut self, format: crate::common::protocol::SerializationFormat) -> Self {
+    pub fn with_format(mut self, format: crate::protocol::SerializationFormat) -> Self {
         self.base = self.base.with_format(format);
         self
     }
@@ -115,23 +112,20 @@ impl ObserverClientBuilder {
     /// 设置压缩算法
     pub fn with_compression(
         mut self,
-        compression: crate::common::compression::CompressionAlgorithm,
+        compression: crate::compression::CompressionAlgorithm,
     ) -> Self {
         self.base = self.base.with_compression(compression);
         self
     }
 
     /// 设置心跳配置
-    pub fn with_heartbeat(
-        mut self,
-        heartbeat: crate::common::config_types::HeartbeatConfig,
-    ) -> Self {
+    pub fn with_heartbeat(mut self, heartbeat: crate::config_types::HeartbeatConfig) -> Self {
         self.base = self.base.with_heartbeat(heartbeat);
         self
     }
 
     /// 设置 TLS 配置
-    pub fn with_tls(mut self, tls: crate::common::config_types::TlsConfig) -> Self {
+    pub fn with_tls(mut self, tls: crate::config_types::TlsConfig) -> Self {
         self.base = self.base.with_tls(tls);
         self
     }
@@ -157,7 +151,7 @@ impl ObserverClientBuilder {
     }
 
     /// 设置设备信息（用于协商和设备管理）
-    pub fn with_device_info(mut self, device_info: crate::common::device::DeviceInfo) -> Self {
+    pub fn with_device_info(mut self, device_info: crate::device::DeviceInfo) -> Self {
         self.base = self.base.with_device_info(device_info);
         self
     }
@@ -173,9 +167,9 @@ impl ObserverClientBuilder {
     /// 观察者在收到 CONNECT_ACK 时挂到胜出的连接上，落败连接的事件到不了它。失败时错误里是服务端
     /// 拒绝的类别，或各协议的失败汇总（类型化的结果见 [`HybridClient::connect_with_race`]）。
     pub async fn build_with_race(self) -> Result<ObserverClient> {
-        let observer = self.observer.ok_or_else(|| {
-            crate::common::error::TransportError::general_error("Observer is required")
-        })?;
+        let observer = self
+            .observer
+            .ok_or_else(|| crate::error::TransportError::general_error("Observer is required"))?;
 
         let mut client = HybridClient::new(self.base.config)?;
         if let Some(event_handler) = self.event_handler {
@@ -194,9 +188,9 @@ impl ObserverClientBuilder {
 
     /// 构建客户端
     pub fn build(self) -> Result<ObserverClient> {
-        let observer = self.observer.ok_or_else(|| {
-            crate::common::error::TransportError::general_error("Observer is required")
-        })?;
+        let observer = self
+            .observer
+            .ok_or_else(|| crate::error::TransportError::general_error("Observer is required"))?;
 
         let mut client = HybridClient::new(self.base.config)?;
 
@@ -263,7 +257,7 @@ impl ObserverClient {
     }
 
     /// 获取活动协议
-    pub fn active_protocol(&self) -> crate::common::config_types::TransportProtocol {
+    pub fn active_protocol(&self) -> crate::config_types::TransportProtocol {
         self.wrapper.active_protocol()
     }
 }

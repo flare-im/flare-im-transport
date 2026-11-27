@@ -26,22 +26,20 @@
 //! ```
 
 use async_trait::async_trait;
-use flare_im_transport::common::compression::CompressionAlgorithm;
-use flare_im_transport::common::config_types::{HeartbeatConfig, TransportProtocol};
-use flare_im_transport::common::device::DeviceConflictStrategyBuilder;
-use flare_im_transport::common::encryption::{
-    Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil,
-};
-use flare_im_transport::common::message::{LogLevel, LoggingMiddleware};
-use flare_im_transport::common::protocol::{
+use flare_im_transport::compression::CompressionAlgorithm;
+use flare_im_transport::config_types::{HeartbeatConfig, TransportProtocol};
+use flare_im_transport::device::DeviceConflictStrategyBuilder;
+use flare_im_transport::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm, EncryptionUtil};
+use flare_im_transport::message::{LogLevel, LoggingMiddleware};
+use flare_im_transport::protocol::{
     Frame, PayloadCommand, Reliability, SerializationFormat, frame_with_message_command,
     generate_message_id,
 };
-use flare_im_transport::common::*;
 use flare_im_transport::server::connection::{ConnectionManager, ConnectionManagerTrait};
 use flare_im_transport::server::events::handler::ServerEventHandler;
 use flare_im_transport::server::handle::{DefaultServerHandle, ServerHandle};
 use flare_im_transport::server::*;
+use flare_im_transport::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -90,12 +88,12 @@ async fn main() -> Result<()> {
     };
 
     if encryption_key.len() != 32 {
-        return Err(
-            flare_im_transport::common::error::TransportError::protocol_error(format!(
+        return Err(flare_im_transport::error::TransportError::protocol_error(
+            format!(
                 "Encryption key must be exactly 32 bytes, got {} bytes",
                 encryption_key.len()
-            )),
-        );
+            ),
+        ));
     }
 
     let encryptor = Aes256GcmEncryptor::new(&encryption_key)?;

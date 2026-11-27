@@ -6,8 +6,8 @@
 //! [`DeviceOwner`] 内进行。两个租户里 user_id 相同的用户是两个人，不会互相顶掉设备，
 //! 也不会占用对方的设备名额。
 
-use crate::common::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
-use crate::common::error::Result;
+use crate::device::{DeviceConflictStrategy, DeviceInfo, DevicePlatform};
+use crate::error::Result;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tokio::sync::RwLock;

@@ -9,10 +9,10 @@
 //! - **类型安全**：使用 Rust 类型系统确保配置的正确性
 
 use crate::client::config::ClientConfig;
-use crate::common::compression::CompressionAlgorithm;
-use crate::common::config_types::{HeartbeatConfig, TlsConfig, TransportProtocol};
-use crate::common::device::DeviceInfo;
-use crate::common::protocol::SerializationFormat;
+use crate::compression::CompressionAlgorithm;
+use crate::config_types::{HeartbeatConfig, TlsConfig, TransportProtocol};
+use crate::device::DeviceInfo;
+use crate::protocol::SerializationFormat;
 use std::time::Duration;
 
 /// 客户端构建器基类配置

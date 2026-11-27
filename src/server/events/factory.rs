@@ -2,7 +2,7 @@
 //!
 //! 提供观察者创建接口，支持用户自定义观察者实现
 
-use crate::common::MessageParser;
+use crate::MessageParser;
 use crate::server::connection::ConnectionManager;
 use crate::server::events::{ServerMessageWrapper, observer::ConnectionHandlerObserverAdapter};
 use crate::transport::events::ConnectionObserver;

@@ -1,4 +1,4 @@
-use crate::common::Frame;
+use crate::Frame;
 use crate::server::{ConnectionHandler, ConnectionManagerTrait, ServerEventHandler};
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -16,7 +16,7 @@ pub struct ServerMessageWrapper {
     /// 设备管理器（用于连接断开时清理设备）
     device_manager: Option<Arc<crate::server::device::DeviceManager>>,
     /// 消息解析器（用于序列化响应）
-    parser: crate::common::MessageParser,
+    parser: crate::MessageParser,
 }
 
 // 内部处理实现
@@ -32,7 +32,7 @@ impl ServerMessageWrapper {
         event_handler: Arc<dyn ServerEventHandler>,
         connection_manager: Option<Arc<crate::server::connection::ConnectionManager>>,
         device_manager: Option<Arc<crate::server::device::DeviceManager>>,
-        parser: crate::common::MessageParser,
+        parser: crate::MessageParser,
     ) -> Self {
         Self {
             event_handler,
@@ -51,9 +51,9 @@ impl ServerMessageWrapper {
         message_id: String,
         connection_id: &str,
         log_context: &str,
-    ) -> crate::common::error::Result<()>
+    ) -> crate::error::Result<()>
     where
-        F: std::future::Future<Output = crate::common::error::Result<Option<Frame>>>,
+        F: std::future::Future<Output = crate::error::Result<Option<Frame>>>,
     {
         let response_frame = match handler_future.await {
             Ok(Some(response)) => {
@@ -72,8 +72,8 @@ impl ServerMessageWrapper {
                     connection_id,
                     message_id
                 );
-                use crate::common::protocol::Reliability;
-                use crate::common::protocol::builder::{ack_message, frame_with_payload_command};
+                use crate::protocol::Reliability;
+                use crate::protocol::builder::{ack_message, frame_with_payload_command};
                 frame_with_payload_command(ack_message(message_id, None), Reliability::AtLeastOnce)
             }
             Err(e) => {
@@ -85,8 +85,8 @@ impl ServerMessageWrapper {
                     message_id,
                     e
                 );
-                use crate::common::protocol::Reliability;
-                use crate::common::protocol::builder::{ack_message, frame_with_payload_command};
+                use crate::protocol::Reliability;
+                use crate::protocol::builder::{ack_message, frame_with_payload_command};
                 use std::collections::HashMap;
 
                 // 在 metadata 中放入错误信息
@@ -165,8 +165,8 @@ impl ServerMessageWrapper {
         frame: &Frame,
         sys_type: i32,
         connection_id: &str,
-    ) -> crate::common::error::Result<()> {
-        use crate::common::protocol::flare::core::commands::system_command::Type as SysType;
+    ) -> crate::error::Result<()> {
+        use crate::protocol::flare::core::commands::system_command::Type as SysType;
 
         match SysType::try_from(sys_type) {
             Ok(SysType::Ping) => {
@@ -188,9 +188,7 @@ impl ServerMessageWrapper {
                     }
                     _ => {
                         // 默认处理：回复 PONG
-                        use crate::common::protocol::{
-                            Reliability, frame_with_system_command, pong,
-                        };
+                        use crate::protocol::{Reliability, frame_with_system_command, pong};
                         let pong_frame =
                             frame_with_system_command(pong(), Reliability::AtLeastOnce);
                         if let Some(manager) = &self.connection_manager {
@@ -320,12 +318,12 @@ impl ServerMessageWrapper {
     async fn handle_message_command(
         &self,
         _frame: &Frame,
-        command: &crate::common::protocol::PayloadCommand,
+        command: &crate::protocol::PayloadCommand,
         connection_id: &str,
-    ) -> crate::common::error::Result<()> {
+    ) -> crate::error::Result<()> {
         let message_id = command.message_id.clone();
 
-        use crate::common::protocol::flare::core::commands::payload_command::Type as PayloadType;
+        use crate::protocol::flare::core::commands::payload_command::Type as PayloadType;
 
         if let Ok(payload_type) = PayloadType::try_from(command.r#type) {
             let handler_future = match payload_type {
@@ -359,7 +357,7 @@ impl ServerMessageWrapper {
             connection_id,
             message_id
         );
-        Err(crate::common::error::TransportError::general_error(
+        Err(crate::error::TransportError::general_error(
             "Unknown message type",
         ))
     }
@@ -368,9 +366,9 @@ impl ServerMessageWrapper {
     async fn handle_notification_command(
         &self,
         frame: &Frame,
-        command: &crate::common::protocol::NotificationCommand,
+        command: &crate::protocol::NotificationCommand,
         connection_id: &str,
-    ) -> crate::common::error::Result<()> {
+    ) -> crate::error::Result<()> {
         // 统一处理并发送响应
         self.handle_and_send_response(
             self.event_handler
@@ -386,9 +384,9 @@ impl ServerMessageWrapper {
     async fn handle_custom_command(
         &self,
         frame: &Frame,
-        command: &crate::common::protocol::flare::core::commands::CustomCommand,
+        command: &crate::protocol::flare::core::commands::CustomCommand,
         connection_id: &str,
-    ) -> crate::common::error::Result<()> {
+    ) -> crate::error::Result<()> {
         self.update_connection_active_async(connection_id);
 
         let cmd_name = command.name.clone();
@@ -430,17 +428,15 @@ impl ConnectionHandler for ServerMessageWrapper {
         &self,
         frame: &Frame,
         connection_id: &str,
-    ) -> crate::common::error::Result<Option<Frame>> {
+    ) -> crate::error::Result<Option<Frame>> {
         // 根据命令类型路由到相应的处理方法
         if let Some(cmd) = &frame.command {
             match &cmd.r#type {
-                Some(crate::common::protocol::flare::core::commands::command::Type::System(
-                    sys_cmd,
-                )) => {
+                Some(crate::protocol::flare::core::commands::command::Type::System(sys_cmd)) => {
                     // 处理系统命令（CONNECT 由 ServerCore 处理，这里只处理 PING/PONG/Event/NEGOTIATION_READY）
                     let sys_type = sys_cmd.r#type;
                     // CONNECT 命令由 ServerCore 统一处理，这里跳过
-                    use crate::common::protocol::flare::core::commands::system_command::Type as SysType;
+                    use crate::protocol::flare::core::commands::system_command::Type as SysType;
                     if sys_type != SysType::Connect as i32 {
                         let wrapper = self.clone_for_async();
                         let frame_clone = frame.clone();
@@ -456,9 +452,7 @@ impl ConnectionHandler for ServerMessageWrapper {
                         });
                     }
                 }
-                Some(crate::common::protocol::flare::core::commands::command::Type::Payload(
-                    msg_cmd,
-                )) => {
+                Some(crate::protocol::flare::core::commands::command::Type::Payload(msg_cmd)) => {
                     // 处理载荷命令
                     let wrapper = self.clone_for_async();
                     let msg_cmd_clone = msg_cmd.clone();
@@ -475,11 +469,9 @@ impl ConnectionHandler for ServerMessageWrapper {
                         tracing::error!("[ServerMessageWrapper] 处理消息命令失败: {}", e);
                     }
                 }
-                Some(
-                    crate::common::protocol::flare::core::commands::command::Type::Notification(
-                        notif_cmd,
-                    ),
-                ) => {
+                Some(crate::protocol::flare::core::commands::command::Type::Notification(
+                    notif_cmd,
+                )) => {
                     // 处理通知命令
                     let wrapper = self.clone_for_async();
                     let notif_cmd_clone = notif_cmd.clone();
@@ -496,9 +488,7 @@ impl ConnectionHandler for ServerMessageWrapper {
                         tracing::error!("[ServerMessageWrapper] 处理通知命令失败: {}", e);
                     }
                 }
-                Some(crate::common::protocol::flare::core::commands::command::Type::Custom(
-                    custom_cmd,
-                )) => {
+                Some(crate::protocol::flare::core::commands::command::Type::Custom(custom_cmd)) => {
                     // 处理自定义命令
                     let wrapper = self.clone_for_async();
                     let custom_cmd_clone = custom_cmd.clone();
@@ -524,12 +514,12 @@ impl ConnectionHandler for ServerMessageWrapper {
         Ok(None)
     }
 
-    async fn on_connect(&self, connection_id: &str) -> crate::common::error::Result<()> {
+    async fn on_connect(&self, connection_id: &str) -> crate::error::Result<()> {
         info!("[ServerMessageWrapper] 新连接: {}", connection_id);
         self.event_handler.on_connect(connection_id).await
     }
 
-    async fn on_disconnect(&self, connection_id: &str) -> crate::common::error::Result<()> {
+    async fn on_disconnect(&self, connection_id: &str) -> crate::error::Result<()> {
         info!("[ServerMessageWrapper] 连接断开: {}", connection_id);
 
         // 通知事件处理器
@@ -602,7 +592,7 @@ impl ServerMessageWrapper {
         &self,
         connection_id: &str,
         error: &str,
-    ) -> crate::common::error::Result<()> {
+    ) -> crate::error::Result<()> {
         // warn 而不是 error：这是单条连接的传输错误（QUIC 对端直接关连接、读流出错、协议错误），
         // 不是服务端故障，客户端进程被杀、网络切换都会走到这里；连接随后按断开清理。
         tracing::warn!(
@@ -637,10 +627,10 @@ mod tests {
     impl Connection for IdleConnection {
         fn add_observer(&mut self, _observer: ArcObserver) {}
         fn remove_observer(&mut self, _observer: ArcObserver) {}
-        async fn send(&mut self, _data: &[u8]) -> crate::common::error::Result<()> {
+        async fn send(&mut self, _data: &[u8]) -> crate::error::Result<()> {
             Ok(())
         }
-        async fn close(&mut self) -> crate::common::error::Result<()> {
+        async fn close(&mut self) -> crate::error::Result<()> {
             Ok(())
         }
         fn last_active_time(&self) -> std::time::Instant {

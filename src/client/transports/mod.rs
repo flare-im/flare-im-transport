@@ -5,8 +5,8 @@
 //! - WebSocket：基于 WebSocket 协议的客户端
 //! - Hybrid：混合客户端，支持多种协议（native）
 
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::error::Result;
+use crate::protocol::Frame;
 use crate::transport::events::ArcObserver;
 use async_trait::async_trait;
 
@@ -30,11 +30,9 @@ pub trait Client: Send + Sync {
     /// 在这条传输上发 CONNECT。交错竞速用它把「传输建好」与「发 CONNECT」分开，保证同一时刻只有
     /// 一条连接在发 CONNECT。默认不支持。
     async fn establish(&mut self) -> Result<()> {
-        Err(
-            crate::common::error::TransportError::operation_not_supported(
-                "this client cannot establish a transport without sending CONNECT",
-            ),
-        )
+        Err(crate::error::TransportError::operation_not_supported(
+            "this client cannot establish a transport without sending CONNECT",
+        ))
     }
 }
 
@@ -80,7 +78,7 @@ impl Client for Box<dyn Client> {
 
 pub(crate) mod attempt;
 pub mod client_core;
-mod common;
+mod lifecycle;
 #[cfg(feature = "websocket")]
 pub mod websocket;
 

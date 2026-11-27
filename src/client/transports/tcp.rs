@@ -3,12 +3,12 @@
 //! 使用 length-prefixed 原始 TCP 传输 Flare Frame（与 QUIC bi-stream 同帧格式）。
 
 use crate::client::config::ClientConfig;
-use crate::client::transports::common::{ClientConnectionHelper, ClientMessageObserver};
+use crate::client::transports::lifecycle::{ClientConnectionHelper, ClientMessageObserver};
 use crate::client::transports::{Client, ClientCore};
-use crate::common::error::{Result, TransportError};
-use crate::common::generate_id;
-use crate::common::platform::timeout;
-use crate::common::protocol::Frame;
+use crate::error::{Result, TransportError};
+use crate::generate_id;
+use crate::platform::timeout;
+use crate::protocol::Frame;
 use crate::transport::connection::Connection;
 use crate::transport::events::{ArcObserver, ConnectionEvent};
 use crate::transport::tcp::TCPTransport;
@@ -103,7 +103,7 @@ impl TCPClient {
     async fn parse_server_address(&self) -> Result<SocketAddr> {
         let address_str = self
             .config
-            .get_protocol_url(&crate::common::config_types::TransportProtocol::TCP)
+            .get_protocol_url(&crate::config_types::TransportProtocol::TCP)
             .replace("tcp://", "")
             .replace("TCP://", "");
 

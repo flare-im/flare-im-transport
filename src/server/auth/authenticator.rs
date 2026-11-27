@@ -2,8 +2,8 @@
 //!
 //! 定义认证接口，允许用户实现自定义的 token 验证逻辑
 
-use crate::common::device::DeviceInfo;
-use crate::common::error::Result;
+use crate::device::DeviceInfo;
+use crate::error::Result;
 use async_trait::async_trait;
 
 /// 认证元数据与连接元数据中表示租户的键
@@ -117,7 +117,7 @@ impl AuthResult {
                 release_hint,
             }),
             ..Self::failure(
-                crate::common::error::ErrorCode::UpgradeRequired
+                crate::error::ErrorCode::UpgradeRequired
                     .as_str()
                     .to_string(),
             )

@@ -1,5 +1,5 @@
-use crate::common::error::{Result, TransportError};
-use crate::common::protocol::{Reliability, frame_with_system_command, pong};
+use crate::error::{Result, TransportError};
+use crate::protocol::{Reliability, frame_with_system_command, pong};
 use crate::transport::connection::Connection;
 use crate::transport::events::{
     ArcObserver, ConnectionEvent, attach_observer, notify_observers as notify_connection_observers,

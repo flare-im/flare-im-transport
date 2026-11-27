@@ -2,8 +2,8 @@
 //!
 //! 提供消息发送和连接管理的轻量级接口
 
-use crate::common::error::Result;
-use crate::common::protocol::Frame;
+use crate::error::Result;
+use crate::protocol::Frame;
 use crate::server::connection::ConnectionManagerTrait;
 use crate::server::device::DeviceOwner;
 use async_trait::async_trait;
@@ -18,8 +18,8 @@ use std::sync::Arc;
 ///
 /// ```rust
 /// use flare_im_transport::server::ServerHandle;
-/// use flare_im_transport::common::error::Result;
-/// use flare_im_transport::common::protocol::Frame;
+/// use flare_im_transport::error::Result;
+/// use flare_im_transport::protocol::Frame;
 /// use std::sync::Arc;
 ///
 /// struct MyHandler {

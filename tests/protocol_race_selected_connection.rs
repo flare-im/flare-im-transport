@@ -22,17 +22,17 @@
 ))]
 
 use async_trait::async_trait;
+use flare_im_transport::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
 use flare_im_transport::client::builder::flare::{
     FlareClient, FlareClientBuilder, MessageListener,
 };
 use flare_im_transport::client::link::{AttemptFailure, DisconnectReason};
-use flare_im_transport::common::cert::{SERVER_CERT_ENV, SERVER_KEY_ENV};
-use flare_im_transport::common::config_types::{TlsConfig, TransportProtocol};
-use flare_im_transport::common::device::{DeviceInfo, DevicePlatform};
-use flare_im_transport::common::error::Result;
-use flare_im_transport::common::protocol::flare::core::commands::command::Type as CommandType;
-use flare_im_transport::common::protocol::flare::core::commands::system_command::Type as SystemType;
-use flare_im_transport::common::protocol::{Frame, Reliability, frame_with_system_command, ping};
+use flare_im_transport::config_types::{TlsConfig, TransportProtocol};
+use flare_im_transport::device::{DeviceInfo, DevicePlatform};
+use flare_im_transport::error::Result;
+use flare_im_transport::protocol::flare::core::commands::command::Type as CommandType;
+use flare_im_transport::protocol::flare::core::commands::system_command::Type as SystemType;
+use flare_im_transport::protocol::{Frame, Reliability, frame_with_system_command, ping};
 use flare_im_transport::server::{FlareServer, FlareServerBuilder, ServerEventHandler};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -361,7 +361,7 @@ async fn a_fast_first_choice_is_the_only_connection_and_is_not_revived() {
         .expect_err("the client does not reconnect on its own");
     assert_eq!(
         error.code(),
-        Some(flare_im_transport::common::error::ErrorCode::NotConnected),
+        Some(flare_im_transport::error::ErrorCode::NotConnected),
         "{error}"
     );
     assert_eq!(recorder.acks(), 1);

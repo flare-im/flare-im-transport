@@ -11,8 +11,8 @@
 //! 2. 使用 ServerBuilder 快速创建服务器
 //! 3. 通过 MessageContext 进行广播等操作
 
-use flare_im_transport::common::protocol::flare::core::commands::command::Type;
-use flare_im_transport::common::protocol::{
+use flare_im_transport::protocol::flare::core::commands::command::Type;
+use flare_im_transport::protocol::{
     Reliability, frame_with_message_command, generate_message_id, send_message,
 };
 use flare_im_transport::server::ServerBuilder;

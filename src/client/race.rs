@@ -17,8 +17,8 @@
 use crate::client::link::{
     AttemptFailure, AttemptReport, CancelledAttempt, ConnectFailure, ConnectReport,
 };
-use crate::common::config_types::TransportProtocol;
-use crate::common::link::ConnectAckInfo;
+use crate::config_types::TransportProtocol;
+use crate::link::ConnectAckInfo;
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
 use std::collections::VecDeque;
@@ -30,7 +30,7 @@ use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 type Instant = tokio::time::Instant;
 #[cfg(target_arch = "wasm32")]
-type Instant = crate::common::platform::MonotonicInstant;
+type Instant = crate::platform::MonotonicInstant;
 
 /// 默认的交错间隔：上一个协议这么久还没完成握手，就发起下一个。
 pub const DEFAULT_RACE_STAGGER: Duration = Duration::from_millis(300);
@@ -97,7 +97,7 @@ enum Step<A> {
 fn establish_step<A: RaceAttempt>(index: usize, mut attempt: A, limit: Duration) -> StepFuture<A> {
     Box::pin(async move {
         let started = Instant::now();
-        let result = crate::common::platform::timeout(limit, attempt.establish()).await;
+        let result = crate::platform::timeout(limit, attempt.establish()).await;
         let took = started.elapsed();
         match result {
             Ok(Ok(())) => Step::Established {
@@ -125,11 +125,9 @@ fn handshake_step<A: RaceAttempt>(index: usize, mut attempt: A, budget: Duration
         let started = Instant::now();
         // 尝试自己按 budget 等 CONNECT_ACK；外面这层兜住 CONNECT 写不出去之类的卡死，多给一点余量，
         // 让尝试自己先报出更准确的原因。
-        let result = crate::common::platform::timeout(
-            budget + HANDSHAKE_GUARD_SLACK,
-            attempt.handshake(budget),
-        )
-        .await;
+        let result =
+            crate::platform::timeout(budget + HANDSHAKE_GUARD_SLACK, attempt.handshake(budget))
+                .await;
         let took = started.elapsed();
         match result {
             Ok(Ok(ack)) => Step::Handshaken {
@@ -258,7 +256,7 @@ where
         }
 
         let stagger_left = (last_start + params.stagger).saturating_duration_since(Instant::now());
-        let stagger = crate::common::platform::sleep(stagger_left);
+        let stagger = crate::platform::sleep(stagger_left);
         let can_start_more = next < order.len();
 
         let step = tokio::select! {
@@ -451,7 +449,7 @@ fn abandon_in_background<A: RaceAttempt>(losers: Vec<A>) {
     }
     crate::client::runtime::spawn_client_task(async move {
         for mut loser in losers {
-            if crate::common::platform::timeout(ABANDON_TIMEOUT, loser.abandon())
+            if crate::platform::timeout(ABANDON_TIMEOUT, loser.abandon())
                 .await
                 .is_err()
             {
@@ -467,8 +465,8 @@ const ABANDON_TIMEOUT: Duration = Duration::from_secs(2);
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use crate::common::error::ErrorCode;
-    use crate::common::link::ServerRejection;
+    use crate::error::ErrorCode;
+    use crate::link::ServerRejection;
     use std::sync::{Arc, Mutex};
 
     /// 测试用的一次尝试：建立耗时与结果、握手耗时与结果都事先给定，经过的每一步记进共享日志。
@@ -789,7 +787,7 @@ mod tests {
     /// 服务端明确拒绝（过载）：立即结束，不再试别的协议；排队的被关闭并记为跳过。
     #[tokio::test(start_paused = true)]
     async fn a_server_rejection_ends_the_race() {
-        let overloaded = ServerRejection::from_command(&crate::common::link::overloaded_command(
+        let overloaded = ServerRejection::from_command(&crate::link::overloaded_command(
             Duration::from_millis(2_000),
         ));
         let (result, log) = run(
