@@ -3,6 +3,37 @@
 本文件只记录**已发布到 crates.io 的版本**。版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 3.0.0 — 未发布
+
+### 不兼容变更
+
+- `common` 模块拆平到 crate 根：`flare_im_transport::common::<模块>::X` 改为 `flare_im_transport::<模块>::X`，
+  根上导出的常用类型不变。`common` 模块本身删除，不留别名。
+- 根上不再导出 `message::MessageContext`（和 `server::MessageContext` 重名），需要时写全路径
+  `flare_im_transport::message::MessageContext`。
+- 删除 `utils` 模块，`generate_id` 挪到 `platform`（根上照旧导出）。
+- 原来叫 `common.rs` 的文件改名为 `lifecycle.rs` / `wrapper.rs`，只影响按文件路径引用的代码。
+- 类型改名，旧名直接删除：
+
+  | 旧名 | 新名 |
+  | --- | --- |
+  | `ConnectionManager` | `ConnectionRegistry` |
+  | `ConnectionManagerTrait` | `ConnectionRegistryPort` |
+  | `server::connection::ConnectionInfo` | `ConnectionRecord` |
+  | `TraitConnectionInfo`（trait 版 `ConnectionInfo`） | `ConnectionEntry` |
+  | `DeviceManager` | `DeviceSessions` |
+  | `HeartbeatManager` | `HeartbeatMonitor` |
+  | `ConnectionStateManager` | `ConnectionStateTracker` |
+  | `ServerConnectionHelper` / `ClientConnectionHelper` | `ServerConnectionLifecycle` / `ClientConnectionLifecycle` |
+  | `DeviceInfo` | `DeviceDescriptor` |
+  | `ConnectAckInfo` | `ConnectAckMetadata` |
+
+- `CompressionUtil`、`EncryptionUtil`、`SerializationUtil` 删除，原来的关联函数改为所在模块的函数，
+  例如 `CompressionUtil::auto_decompress(..)` → `compression::auto_decompress(..)`、
+  `EncryptionUtil::register_custom(..)` → `encryption::register_custom(..)`、
+  `SerializationUtil::get_serializer(..)` → `serializer::get_serializer(..)`。根上不再导出这三个类型。
+- 依赖方的版本要求同步改为 `3.0.0`。
+
 ## 2.0.0 — 未发布
 
 ### 不兼容变更
