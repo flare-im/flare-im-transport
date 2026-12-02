@@ -74,10 +74,8 @@ fn main() -> Result<()> {
     if std::path::Path::new(flare_core_path).exists() {
         let content = std::fs::read_to_string(flare_core_path)?;
         // 把 prost 按包路径生成的 super::commands::v1::Command 改成本模块布局下的 super::commands::Command
-        let fixed_content = content.replace(
-            "super::commands::v1::Command",
-            "super::commands::Command",
-        );
+        let fixed_content =
+            content.replace("super::commands::v1::Command", "super::commands::Command");
         if fixed_content != content {
             std::fs::write(flare_core_path, fixed_content)?;
         }

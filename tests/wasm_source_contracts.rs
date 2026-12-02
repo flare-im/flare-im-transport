@@ -45,7 +45,7 @@ fn wasm_websocket_decodes_arraybuffer_message_events() {
 
 #[test]
 fn wasm_event_loop_yield_uses_macrotask_not_microtask_spin() {
-    let source = fs::read_to_string(manifest_dir().join("src/common/platform/async_time.rs"))
+    let source = fs::read_to_string(manifest_dir().join("src/platform/async_time.rs"))
         .expect("async time platform module should be readable");
 
     assert!(
@@ -60,7 +60,7 @@ fn wasm_event_loop_yield_uses_macrotask_not_microtask_spin() {
 
 #[test]
 fn client_rpc_send_waits_for_negotiated_connection() {
-    let source = fs::read_to_string(manifest_dir().join("src/client/builder/common.rs"))
+    let source = fs::read_to_string(manifest_dir().join("src/client/builder/wrapper.rs"))
         .expect("client wrapper source should be readable");
 
     let start = source
