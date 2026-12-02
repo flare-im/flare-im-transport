@@ -61,7 +61,7 @@ npm run typecheck && npm test
 
 ## 协议契约改动
 
-改 `flare-proto` / `flare-grpc-proto` 影响全链路，额外要求：
+改协议契约影响全链路，额外要求（详见[契约规范](https://github.com/flare-im/flare-workspace/blob/main/docs/standards/contracts.md)）：
 
 - **删字段必须 `reserved`**（字段号与名字都要），否则字段号被复用会导致线格式错乱
 - 说明前后兼容性影响：老客户端遇到新服务端会怎样，反之亦然

@@ -34,7 +34,7 @@ English · [Simplified Chinese](README.zh-CN.md)
 [![Documentation](https://docs.rs/flare-im-transport/badge.svg)](https://docs.rs/flare-im-transport)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.94%2B-orange.svg)](https://www.rust-lang.org/)
-[![GitHub](https://img.shields.io/github/stars/flare-im/flare-im-transport?style=social&label=GitHub)](https://github.com/flare-im/flare-im-transport)
+[![GitHub](https://img.shields.io/github/stars/flare-im/flare-im-transport?label=GitHub)](https://github.com/flare-im/flare-im-transport)
 
 [![WebSocket](https://img.shields.io/badge/WebSocket-ws%2Fwss-4CAF50)](https://github.com/flare-im/flare-im-transport)
 [![QUIC](https://img.shields.io/badge/QUIC-UDP%2FTLS-2196F3)](https://github.com/flare-im/flare-im-transport)
