@@ -33,6 +33,13 @@
   `EncryptionUtil::register_custom(..)` → `encryption::register_custom(..)`、
   `SerializationUtil::get_serializer(..)` → `serializer::get_serializer(..)`。根上不再导出这三个类型。
 - 依赖方的版本要求同步改为 `3.0.0`。
+- 数据面「租户」统一改称「应用」（它本来就是 IM 应用），旧名直接删除：
+  `TENANT_ID_METADATA_KEY` → `APP_ID_METADATA_KEY`（键值 `"tenant_id"` → `"app_id"`，认证元数据、
+  连接元数据与 CONNECT 元数据同用）、`DEFAULT_TENANT_ID` → `DEFAULT_APP_ID`、
+  `AuthResult::with_tenant_id` / `tenant_id` → `with_app_id` / `app_id`、
+  `NegotiationResult::tenant_id` → `app_id`、`DeviceOwner::tenant_id` → `app_id`、
+  `TENANT_UNAVAILABLE_REASON` → `APP_UNAVAILABLE_REASON`（线上原因 `"TENANT_UNAVAILABLE"` →
+  `"APP_UNAVAILABLE"`）。
 
 ## 2.0.0 — 未发布
 
@@ -54,17 +61,17 @@
 - 迁离 `rustls-pemfile` —— 它已停止维护且**没有修复版本**
   （RUSTSEC-2025-0134）。PEM 解析改用其继任者 `rustls-pki-types`，
   它本就在依赖树里，不引入新依赖。
-- 设备冲突改按（租户，用户）判定。此前 `DeviceManager` 只按 user_id 分桶，两个租户里
-  user_id 相同、平台相同的用户会在平台互斥策略下互相踢掉设备，策略带来的设备名额也跨租户
-  计算。租户取自认证结果（`AuthResult::with_tenant_id`，记在 `user_metadata` 的
-  `tenant_id` 下），并原样写进连接元数据；认证器没给租户、或未启用认证且客户端也没报时，
-  归入默认租户 `"0"`。
+- 设备冲突改按（应用，用户）判定。此前 `DeviceManager` 只按 user_id 分桶，两个应用里
+  user_id 相同、平台相同的用户会在平台互斥策略下互相踢掉设备，策略带来的设备名额也跨应用
+  计算。应用取自认证结果（`AuthResult::with_app_id`，记在 `user_metadata` 的
+  `app_id` 下），并原样写进连接元数据；认证器没给应用、或未启用认证且客户端也没报时，
+  归入默认应用 `"0"`。
 - 启用认证时，设备冲突不再使用客户端在 CONNECT 里自报的 `user_id`，改用认证结果里的
   用户。此前持有效令牌的客户端报上别人的 user_id，就能把对方同平台的设备踢下线。
-- 连接管理器的用户索引改按（租户，用户）建立。此前按裸 user_id 建索引：`send_to_user`
-  会把帧写到其他租户里 user_id 相同的用户的连接上，`get_user_connections` 也返回其他
-  租户的连接，用户数把两个租户的同名用户算成一个。现在按连接元数据里的租户（认证结果写入）
-  限定，没有租户的连接归入默认租户 `"0"`；租户在用户之后才写入时，索引随之迁移。
+- 连接管理器的用户索引改按（应用，用户）建立。此前按裸 user_id 建索引：`send_to_user`
+  会把帧写到其他应用里 user_id 相同的用户的连接上，`get_user_connections` 也返回其他
+  应用的连接，用户数把两个应用的同名用户算成一个。现在按连接元数据里的应用（认证结果写入）
+  限定，没有应用的连接归入默认应用 `"0"`；应用在用户之后才写入时，索引随之迁移。
 - 启用认证时，认证器返回「通过」却没有给出用户（或给了空用户）就拒绝 CONNECT，客户端收到
   `AUTHENTICATION_FAILED`。此前回落到客户端在 CONNECT 里自报的 `user_id`，持任意有效
   令牌就能把连接绑到别人名下。
@@ -73,19 +80,19 @@
 
 - `DeviceManager` 的 `add_device`、`remove_device`、`get_user_devices`、
   `get_user_connections`、`get_device_connection` 以及 `handle_device_conflict`
-  改为接收 `DeviceOwner`（租户，用户），不再接收裸 user_id。新增
+  改为接收 `DeviceOwner`（应用，用户），不再接收裸 user_id。新增
   `DeviceManager::remove_connection`，按连接 ID 移除设备。
-- `NegotiationResult` 新增 `tenant_id` 字段（客户端自报，只在未启用认证时采用）。
+- `NegotiationResult` 新增 `app_id` 字段（客户端自报，只在未启用认证时采用）。
   用结构体字面量构造它的代码需要补上这个字段或改用 `..Default::default()`。
 - `AuthResult` 新增 `retryable` 字段（见下文「修复」中的暂时性拒绝）。用结构体字面量构造
   它的代码需要补上这个字段，或改用 `success` / `failure` / `retryable_failure` 构造。
-- 按用户寻址的接口改为接收 `&DeviceOwner`（租户，用户），不再接收裸 user_id：
+- 按用户寻址的接口改为接收 `&DeviceOwner`（应用，用户），不再接收裸 user_id：
   `ConnectionManager::get_user_connections`，`ConnectionManagerTrait` 的
   `get_user_connections`、`send_to_user`、`send_frame_to_user`，`ServerHandle::send_to_user`，
   以及 `ServerCore`、`FlareServer`、`ObserverServer`、`SimpleServer`、`MessageContext`、
-  `ServerWrapper` 的 `send_to_user`。单租户部署传 `DeviceOwner::new(None, user_id)`。
-  `bind_user` 签名不变，用户绑在连接当前的租户下；`user_count` 与
-  `ConnectionStats::total_users` 按（租户，用户）计数。新增 `ConnectionInfo::owner`。
+  `ServerWrapper` 的 `send_to_user`。单应用部署传 `DeviceOwner::new(None, user_id)`。
+  `bind_user` 签名不变，用户绑在连接当前的应用下；`user_count` 与
+  `ConnectionStats::total_users` 按（应用，用户）计数。新增 `ConnectionInfo::owner`。
 - `DefaultAuthenticator` 改为采用客户端在 CONNECT 元数据 `user_id` 里自报的用户（它本就
   不校验令牌），客户端没报时按认证失败拒绝。此前它返回不带用户的「通过」，由服务端回落到
   自报值，没报 `user_id` 的客户端会以无用户的身份接入。
@@ -113,7 +120,7 @@
   metadata `reason` 是小写的 `device_conflict`。客户端上报给观察者的断开原因随之为 `DEVICE_CONFLICT`
   （此前为 `设备冲突：<说明>`）。本版本的客户端照样认得旧服务端的写法；旧客户端读新服务端的帧时以
   `DEVICE_CONFLICT` 为原因，按子串（不分大小写）找 `device_conflict` 的逻辑不受影响。
-- 客户端被以结束会话的原因（`DEVICE_CONFLICT`、`TENANT_UNAVAILABLE`，见 `common::kick::ends_session`）
+- 客户端被以结束会话的原因（`DEVICE_CONFLICT`、`APP_UNAVAILABLE`，见 `common::kick::ends_session`）
   踢下线后进入终态：不再自动重连，`reconnect_on_send` 为 `true` 时发送前也不重连，发送返回
   `NOT_CONNECTED`，错误文本以踢线原因开头；应用重新登录后显式建连（新连接建立）才解除。此前被同平台
   新设备顶下的客户端在下一次发送时自己连回去，又把新设备顶下线，两台设备来回互踢。其他原因的踢线
@@ -138,10 +145,10 @@
   刚发来的 CONNECT。
 - 客户端：连接断开时停掉绑在这条连接上的心跳。此前旧心跳留在死连接上继续发 PING，失败时
   再关一次连接并上报断开，还占着槽位，下一条连接协商完成后起不了自己的心跳。
-- 客户端：CONNECT_ACK 之前连接被关，按服务端先下发的 ERROR 帧分类：`TENANT_UNAVAILABLE`
+- 客户端：CONNECT_ACK 之前连接被关，按服务端先下发的 ERROR 帧分类：`APP_UNAVAILABLE`
   报 `PERMISSION_DENIED`，`AUTHENTICATION_FAILED`、`TOKEN_EXPIRED` 等错误码原样上报；
   服务端没给原因时报 `CONNECTION_FAILED`。此前一律当成令牌被拒，心跳失败、踢线后的断开
-  都被误报成鉴权失败。新增 `connect_rejection_error` 与 `TENANT_UNAVAILABLE_REASON`，
+  都被误报成鉴权失败。新增 `connect_rejection_error` 与 `APP_UNAVAILABLE_REASON`，
   去掉未发布过的 `TOKEN_REJECTED_PREFIX`。
 - 客户端：入站帧按读出那一刻的协商状态选解析器。服务端先发 KICKED 再关流时，关流事件常常
   先把协商标志复位，KICKED 随后被当成协商前的 JSON 解析失败而整帧丢掉，上层看不到踢线原因。
@@ -157,19 +164,19 @@
 - 缺少事件处理器时返回配置错误，不再 panic。服务端在启动配置不完整时
   应当给出可读的错误，而不是崩掉。
 - 服务端拒绝 CONNECT（认证失败）时，关连接前先发一个 ERROR 系统帧，编码与
-  CONNECT_ACK 相同（协商前 JSON）。认证器给出类型化错误码（如 `TENANT_UNAVAILABLE`）
+  CONNECT_ACK 相同（协商前 JSON）。认证器给出类型化错误码（如 `APP_UNAVAILABLE`）
   时原样作为 message，其余一律为 `AUTHENTICATION_FAILED`；metadata `code` 为
-  `AUTHENTICATION_FAILED`。此前连接被直接关掉，客户端分不清令牌失效和租户被停用。
-- CONNECT_ACK 发出后 `ServerEventHandler::on_connect` 失败时（例如认证时租户缓存还是
-  active，业务层登记会话时租户已被停用），关连接前先发一个 KICKED 系统帧，按本次协商的
+  `AUTHENTICATION_FAILED`。此前连接被直接关掉，客户端分不清令牌失效和应用被停用。
+- CONNECT_ACK 发出后 `ServerEventHandler::on_connect` 失败时（例如认证时应用缓存还是
+  active，业务层登记会话时应用已被停用），关连接前先发一个 KICKED 系统帧，按本次协商的
   格式编码。错误原因是类型化错误码时原样作为 message 和 metadata `reason`，否则用错误码
   本身（如 `SERVICE_UNAVAILABLE`）；metadata `code` 为错误码。此前客户端刚收到 ACK 就被
   无原因断开，无法与网络故障区分。`PermissionDenied` 的 CONNECT 失败改记 warn。
 - 认证器可以给出暂时性拒绝：`AuthResult::retryable_failure`，用于认证依赖暂时读不到
-  （例如租户状态库抖动）、并没有对令牌或租户下结论的情况。服务端以 `SERVICE_UNAVAILABLE`
+  （例如应用状态库抖动）、并没有对令牌或应用下结论的情况。服务端以 `SERVICE_UNAVAILABLE`
   拒绝 CONNECT，ERROR 帧的 metadata `code` 也是它，客户端拿到的错误码为
   `SERVICE_UNAVAILABLE`（可重试）。此前认证器只能报失败，客户端拿到的不是鉴权失败就是
-  `TENANT_UNAVAILABLE`，前者让客户端去换令牌，后者让它终止会话、不再重连，一次数据库
+  `APP_UNAVAILABLE`，前者让客户端去换令牌，后者让它终止会话、不再重连，一次数据库
   抖动就会让这段时间里连进来的客户端一直离线。
 - 服务端：认证器返回 `Err`（按 `Authenticator` 的约定是系统错误，例如依赖读不到）时，以
   `SERVICE_UNAVAILABLE` 拒绝 CONNECT，与 `AuthResult::retryable_failure` 一致，客户端退避
@@ -189,7 +196,7 @@
   停止后还会再接一条连接，WebSocket 与 TCP 的监听端口一直占着，直到下一条连接到来；QUIC 端点
   不再接受新握手，停止的最后关闭端点。
 - 服务端：连接移出连接表（踢线、客户端断开、CONNECT 被拒、停机）之后，本连接入站队列里剩下的
-  非 CONNECT 帧直接丢弃。此前它们照常出队，按协商前的格式解析后交给业务层：被踢下线、租户被停用
+  非 CONNECT 帧直接丢弃。此前它们照常出队，按协商前的格式解析后交给业务层：被踢下线、应用被停用
   的连接排在队列里的 MESSAGE 仍会被处理。
 - QUIC 传输：对端在连接层面结束连接（应用关闭、不带协议错误的传输层关闭、空闲超时、无状态重置）、
   本端已关闭连接或对端重置流时上报 `Disconnected`，应用关闭带的非空原因原样作为断开原因（例如
@@ -242,8 +249,8 @@
 - 客户端在协商完成后应答服务端发来的 PING。此前只有客户端发 PING、服务端回 PONG；服务端
   主动探活时收不到应答，无法区分「进程还在」和「连接已经没人读」。
 
-- 踢线的类型化原因约定（`common::kick`）：`DEVICE_CONFLICT_REASON`、`TENANT_UNAVAILABLE_REASON`
-  （原 `client::transports::client_core::TENANT_UNAVAILABLE_REASON` 保留为它的重导出）、
+- 踢线的类型化原因约定（`common::kick`）：`DEVICE_CONFLICT_REASON`、`APP_UNAVAILABLE_REASON`
+  （原 `client::transports::client_core::APP_UNAVAILABLE_REASON` 保留为它的重导出）、
   `device_conflict_kicked`、`is_device_conflict_kick`、`kick_reason`、`is_device_conflict_reason`、
   `ends_session`；`ClientCore::session_ended_by_server` 返回结束会话的踢线原因。
 - 服务端停机的关闭约定（`common::shutdown`）：停止前给每条在线连接下发 CLOSE 系统命令，
