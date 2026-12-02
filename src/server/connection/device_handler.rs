@@ -21,12 +21,12 @@ pub struct DeviceConflictResult {
 
 /// 处理设备冲突
 ///
-/// 通过设备归属（租户，用户）和 DevicePlatform 来确定冲突规则，不再依赖完整的 DeviceDescriptor。
-/// 冲突只在同一归属内判定，其他租户里 user_id 相同的用户不受影响。
+/// 通过设备归属（应用，用户）和 DevicePlatform 来确定冲突规则，不再依赖完整的 DeviceDescriptor。
+/// 冲突只在同一归属内判定，其他应用里 user_id 相同的用户不受影响。
 ///
 /// # 参数
 /// - `device_manager`: 设备管理器（可选）
-/// - `owner`: 设备归属（租户，用户），应取自认证结果
+/// - `owner`: 设备归属（应用，用户），应取自认证结果
 /// - `connection_id`: 新连接的连接 ID
 /// - `platform`: 设备平台（用于确定冲突规则）
 /// - `device_info`: 设备信息（完整信息，用于记录）
@@ -46,8 +46,8 @@ pub async fn handle_device_conflict(
     let user_id = owner.user_id();
 
     info!(
-        "[DeviceHandler] 开始处理设备冲突: tenant_id={}, user_id={}, connection_id={}, platform={:?}",
-        owner.tenant_id(),
+        "[DeviceHandler] 开始处理设备冲突: app_id={}, user_id={}, connection_id={}, platform={:?}",
+        owner.app_id(),
         user_id,
         connection_id,
         platform
@@ -55,7 +55,7 @@ pub async fn handle_device_conflict(
 
     let device_manager_clone = device_manager.clone();
     if let Some(device_mgr) = &device_manager {
-        // 使用（租户，用户）和 platform 来确定冲突规则，然后添加设备
+        // 使用（应用，用户）和 platform 来确定冲突规则，然后添加设备
         match device_mgr
             .add_device(owner, connection_id.to_string(), device_info.clone())
             .await
@@ -64,8 +64,8 @@ pub async fn handle_device_conflict(
                 conflict_connections = conflicts;
                 if !conflict_connections.is_empty() {
                     info!(
-                        "[DeviceHandler] 设备冲突检测: 租户 {} 用户 {} 的新平台 {:?} 将踢掉 {} 个旧连接: {:?}",
-                        owner.tenant_id(),
+                        "[DeviceHandler] 设备冲突检测: 应用 {} 用户 {} 的新平台 {:?} 将踢掉 {} 个旧连接: {:?}",
+                        owner.app_id(),
                         user_id,
                         platform,
                         conflict_connections.len(),
@@ -73,8 +73,8 @@ pub async fn handle_device_conflict(
                     );
                 } else {
                     debug!(
-                        "[DeviceHandler] 无设备冲突: 租户 {} 用户 {} 的新平台 {:?} 可以正常添加",
-                        owner.tenant_id(),
+                        "[DeviceHandler] 无设备冲突: 应用 {} 用户 {} 的新平台 {:?} 可以正常添加",
+                        owner.app_id(),
                         user_id,
                         platform
                     );
@@ -309,7 +309,7 @@ mod tests {
                 true,
             )
             .unwrap();
-        let owner = DeviceOwner::new(Some("tenant-a"), "user1");
+        let owner = DeviceOwner::new(Some("app-a"), "user1");
         device_mgr
             .add_device(
                 &owner,
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(result.conflict_connections, vec!["old-conn".to_string()]);
 
         // 关键断言：旧连接必须已从连接管理器移除
-        // 两条连接都没有租户元数据，归在默认租户下
+        // 两条连接都没有应用元数据，归在默认应用下
         let user_conns = manager.get_user_connections(&DeviceOwner::new(None, "user1"));
         assert!(
             !user_conns.contains(&"old-conn".to_string()),
@@ -358,7 +358,7 @@ mod tests {
         );
     }
 
-    /// 记下写到连接上的帧，用来确认没有向其他租户的连接下发 KICKED。
+    /// 记下写到连接上的帧，用来确认没有向其他应用的连接下发 KICKED。
     struct RecordingConn {
         sent: Arc<Mutex<Vec<Vec<u8>>>>,
         last_active: Mutex<Instant>,
@@ -383,16 +383,16 @@ mod tests {
         }
     }
 
-    /// SEC-04/SEC-07：另一个租户里 user_id 相同、平台相同的连接，既不能收到 KICKED，
-    /// 也不能被从连接管理器里摘掉；同租户的旧连接照常被顶掉。
+    /// SEC-04/SEC-07：另一个应用里 user_id 相同、平台相同的连接，既不能收到 KICKED，
+    /// 也不能被从连接管理器里摘掉；同应用的旧连接照常被顶掉。
     #[tokio::test]
-    async fn device_conflict_never_kicks_the_same_user_id_in_another_tenant() {
+    async fn device_conflict_never_kicks_the_same_user_id_in_another_app() {
         let manager = Arc::new(ConnectionRegistry::new());
         let device_mgr = Arc::new(DeviceSessions::new(
             DeviceConflictStrategy::PlatformExclusive,
         ));
-        let tenant_a = DeviceOwner::new(Some("tenant-a"), "shared-user");
-        let tenant_b = DeviceOwner::new(Some("tenant-b"), "shared-user");
+        let app_a = DeviceOwner::new(Some("app-a"), "shared-user");
+        let app_b = DeviceOwner::new(Some("app-b"), "shared-user");
 
         let b_sent = Arc::new(Mutex::new(Vec::new()));
         manager
@@ -408,7 +408,7 @@ mod tests {
             .unwrap();
         device_mgr
             .add_device(
-                &tenant_b,
+                &app_b,
                 "b-android".to_string(),
                 DeviceDescriptor::new("b-d1".to_string(), DevicePlatform::Android),
             )
@@ -429,7 +429,7 @@ mod tests {
         let mgr_dyn: Arc<dyn ConnectionRegistryPort> = manager.clone();
         let first = handle_device_conflict(
             Some(device_mgr.clone()),
-            &tenant_a,
+            &app_a,
             "a-android-1",
             &DevicePlatform::Android,
             &DeviceDescriptor::new("a-d1".to_string(), DevicePlatform::Android),
@@ -439,13 +439,13 @@ mod tests {
         .unwrap();
         assert!(
             first.conflict_connections.is_empty(),
-            "其他租户的同平台设备不应计入冲突: {:?}",
+            "其他应用的同平台设备不应计入冲突: {:?}",
             first.conflict_connections
         );
 
         let second = handle_device_conflict(
             Some(device_mgr.clone()),
-            &tenant_a,
+            &app_a,
             "a-android-2",
             &DevicePlatform::Android,
             &DeviceDescriptor::new("a-d2".to_string(), DevicePlatform::Android),
@@ -456,18 +456,18 @@ mod tests {
         assert_eq!(
             second.conflict_connections,
             vec!["a-android-1".to_string()],
-            "同租户同平台仍按策略冲突"
+            "同应用同平台仍按策略冲突"
         );
 
         assert!(b_sent.lock().unwrap().is_empty(), "B 的连接不应收到 KICKED");
         assert!(manager.get_connection("b-android").is_some());
         assert!(manager.get_connection("a-android-1").is_none());
         assert_eq!(
-            device_mgr.get_user_connections(&tenant_b).await,
+            device_mgr.get_user_connections(&app_b).await,
             vec!["b-android".to_string()]
         );
         assert_eq!(
-            device_mgr.get_user_connections(&tenant_a).await,
+            device_mgr.get_user_connections(&app_a).await,
             vec!["a-android-2".to_string()]
         );
     }
@@ -483,7 +483,7 @@ mod tests {
         let device_mgr = Arc::new(DeviceSessions::new(
             DeviceConflictStrategy::PlatformExclusive,
         ));
-        let owner = DeviceOwner::new(Some("tenant-a"), "user-secret-id");
+        let owner = DeviceOwner::new(Some("app-a"), "user-secret-id");
         let old_sent = Arc::new(Mutex::new(Vec::new()));
         manager
             .add_connection(

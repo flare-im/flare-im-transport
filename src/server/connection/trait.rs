@@ -75,14 +75,14 @@ pub trait ConnectionRegistryPort: Send + Sync + std::any::Any {
         connection_id: &str,
     ) -> Option<(Arc<Mutex<Box<dyn Connection>>>, ConnectionEntry)>;
 
-    /// 获取（租户，用户）的所有连接 ID
+    /// 获取（应用，用户）的所有连接 ID
     ///
-    /// 只返回该租户下的连接。用户索引按（租户，用户）建立：两个租户里 user_id 相同的用户是两个人。
-    /// 连接的租户取连接元数据里的 `tenant_id`（认证结果写入），没有租户的连接属于默认租户
-    /// [`DEFAULT_TENANT_ID`](crate::server::device::DEFAULT_TENANT_ID)。
+    /// 只返回该应用下的连接。用户索引按（应用，用户）建立：两个应用里 user_id 相同的用户是两个人。
+    /// 连接的应用取连接元数据里的 `app_id`（认证结果写入），没有应用的连接属于默认应用
+    /// [`DEFAULT_APP_ID`](crate::server::device::DEFAULT_APP_ID)。
     async fn get_user_connections(&self, owner: &DeviceOwner) -> Vec<String>;
 
-    /// 绑定用户到连接（绑在连接当前的租户下）
+    /// 绑定用户到连接（绑在连接当前的应用下）
     async fn bind_user(&self, connection_id: &str, user_id: String) -> Result<()>;
 
     /// 更新连接的最后活跃时间
@@ -119,7 +119,7 @@ pub trait ConnectionRegistryPort: Send + Sync + std::any::Any {
     /// 向指定连接发送数据（字节数组）
     async fn send_to_connection(&self, connection_id: &str, data: &[u8]) -> Result<()>;
 
-    /// 向（租户，用户）的所有连接发送数据（字节数组）；其他租户里同名用户的连接收不到
+    /// 向（应用，用户）的所有连接发送数据（字节数组）；其他应用里同名用户的连接收不到
     async fn send_to_user(&self, owner: &DeviceOwner, data: &[u8]) -> Result<()>;
 
     /// 广播消息到所有连接（字节数组）
@@ -196,12 +196,12 @@ pub trait ConnectionRegistryPort: Send + Sync + std::any::Any {
         Ok(())
     }
 
-    /// 向（租户，用户）的所有连接发送 Frame（自动序列化）
+    /// 向（应用，用户）的所有连接发送 Frame（自动序列化）
     ///
-    /// 只投递到该租户下的连接，其他租户里 user_id 相同的用户收不到。
+    /// 只投递到该应用下的连接，其他应用里 user_id 相同的用户收不到。
     ///
     /// # 参数
-    /// - `owner`: （租户，用户）
+    /// - `owner`: （应用，用户）
     /// - `frame`: 要发送的 Frame
     /// - `parser`: 消息解析器，用于序列化 Frame（如果为 None，则为每个连接使用其协商的格式）
     ///
@@ -292,6 +292,6 @@ pub trait ConnectionRegistryPort: Send + Sync + std::any::Any {
 pub struct ConnectionStats {
     /// 总连接数
     pub total_connections: usize,
-    /// 总用户数（按（租户，用户）计：不同租户里 user_id 相同的用户各算一个）
+    /// 总用户数（按（应用，用户）计：不同应用里 user_id 相同的用户各算一个）
     pub total_users: usize,
 }

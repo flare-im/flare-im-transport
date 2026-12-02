@@ -8,7 +8,7 @@ use crate::encryption::EncryptionAlgorithm;
 use crate::error::Result;
 use crate::message::pipeline::{ArcMessageMiddleware, ArcMessageProcessor, MessagePipeline};
 use crate::protocol::{Frame, Reliability, SerializationFormat, frame_with_system_command};
-use crate::server::auth::{Authenticator, TENANT_ID_METADATA_KEY};
+use crate::server::auth::{APP_ID_METADATA_KEY, Authenticator};
 use crate::server::config::ServerConfig;
 use crate::server::connection::{
     ConnectionRegistry, ConnectionRegistryPort, device_handler, negotiation,
@@ -108,7 +108,7 @@ struct NegotiatedConnectionUpdate {
 /// 启用认证时全部来自认证结果；未启用认证（或没有配置认证器）时沿用客户端在 CONNECT 里的自报值。
 struct ConnectionIdentity {
     user_id: Option<String>,
-    tenant_id: Option<String>,
+    app_id: Option<String>,
     /// 写入连接元数据的认证元数据
     metadata: Option<HashMap<String, String>>,
     /// CONNECT_ACK 要报给这条连接的接入清单 serial
@@ -116,23 +116,23 @@ struct ConnectionIdentity {
 }
 
 impl ConnectionIdentity {
-    /// 未经认证器校验时的身份：客户端自报的用户与租户
+    /// 未经认证器校验时的身份：客户端自报的用户与应用
     fn declared(negotiation: &negotiation::NegotiationResult) -> Self {
         Self {
             user_id: negotiation.user_id.clone(),
-            tenant_id: negotiation.tenant_id.clone(),
+            app_id: negotiation.app_id.clone(),
             metadata: Some(HashMap::new()),
             access_serial: 0,
         }
     }
 
-    /// 连接元数据：认证元数据加上租户，业务层读到的租户与设备分桶用的租户是同一个值
+    /// 连接元数据：认证元数据加上应用，业务层读到的应用与设备分桶用的应用是同一个值
     fn connection_metadata(&self) -> Option<HashMap<String, String>> {
-        let Some(tenant_id) = &self.tenant_id else {
+        let Some(app_id) = &self.app_id else {
             return self.metadata.clone();
         };
         let mut metadata = self.metadata.clone().unwrap_or_default();
-        metadata.insert(TENANT_ID_METADATA_KEY.to_string(), tenant_id.clone());
+        metadata.insert(APP_ID_METADATA_KEY.to_string(), app_id.clone());
         Some(metadata)
     }
 }
@@ -439,9 +439,9 @@ impl ServerCore {
             .await
     }
 
-    /// 向（租户，用户）的所有连接发送消息
+    /// 向（应用，用户）的所有连接发送消息
     ///
-    /// 只投递到该租户下的连接；每个连接使用其协商后的序列化格式和压缩算法
+    /// 只投递到该应用下的连接；每个连接使用其协商后的序列化格式和压缩算法
     pub async fn send_to_user(&self, owner: &DeviceOwner, frame: &Frame) -> Result<()> {
         let manager_trait = self.connection_manager_trait();
         manager_trait.send_frame_to_user(owner, frame, None).await
@@ -542,10 +542,10 @@ impl ServerCore {
         // 用户只取连接身份：启用认证时来自认证结果（认证通过却没给用户的已在上一步拒绝），
         // 未启用认证时就是客户端在 CONNECT 里的自报值。不再拿自报值补认证结果的缺。
         let user_id = identity.user_id.clone();
-        // 设备按（租户，用户）分桶；租户只取认证身份，启用认证时不采信客户端自报的租户
+        // 设备按（应用，用户）分桶；应用只取认证身份，启用认证时不采信客户端自报的应用
         let device_owner = user_id
             .as_deref()
-            .map(|user_id| DeviceOwner::new(identity.tenant_id.as_deref(), user_id));
+            .map(|user_id| DeviceOwner::new(identity.app_id.as_deref(), user_id));
 
         // 4. 更新连接信息（在认证后）
         self.update_connection_info(
@@ -698,7 +698,7 @@ impl ServerCore {
             )
         })?;
         if let Err(e) = event_handler.on_connect(connection_id).await {
-            // 租户不可用这类拒绝是客户端侧的常态（停用后缓存翻转前的重连），不算服务端故障。
+            // 应用不可用这类拒绝是客户端侧的常态（停用后缓存翻转前的重连），不算服务端故障。
             if matches!(e.code(), Some(crate::error::ErrorCode::PermissionDenied)) {
                 warn!(
                     "[ServerCore] ServerEventHandler.on_connect 拒绝: connection_id={}, error={}",
@@ -718,12 +718,12 @@ impl ServerCore {
         Ok(())
     }
 
-    /// CONNECT_ACK 已经发出、`on_connect` 却失败时（典型：认证时租户缓存还是 active，业务层登记
-    /// 会话时租户已被停用），关连接前先下发一帧 KICKED 说明原因。没有这一帧，客户端刚看到连接成功
+    /// CONNECT_ACK 已经发出、`on_connect` 却失败时（典型：认证时应用缓存还是 active，业务层登记
+    /// 会话时应用已被停用），关连接前先下发一帧 KICKED 说明原因。没有这一帧，客户端刚看到连接成功
     /// 就被无原因断开，分不清是网络故障还是被拒，只能立即重连。
     ///
     /// 编码用本次协商出的 parser：客户端收到 CONNECT_ACK 后已切换到协商格式，KICKED 紧随其后。
-    /// 原因是类型化错误码（如 `TENANT_UNAVAILABLE`）时原样下发，否则只下发错误码本身（如
+    /// 原因是类型化错误码（如 `APP_UNAVAILABLE`）时原样下发，否则只下发错误码本身（如
     /// `SERVICE_UNAVAILABLE`），不把服务端内部错误文本带给客户端。与 CONNECT 前的拒绝一样直接写连接、
     /// 不走写队列，并且有超时。
     async fn send_post_ack_rejection(
@@ -772,12 +772,12 @@ impl ServerCore {
     }
 
     /// 拒绝 CONNECT 前先告诉客户端原因：一个 ERROR 帧，编码与 CONNECT_ACK 相同（协商前 JSON）。
-    /// 调用方随后关闭连接。没有这一帧，客户端只能看到连接被关掉，分不清是令牌失效、租户被停用，
+    /// 调用方随后关闭连接。没有这一帧，客户端只能看到连接被关掉，分不清是令牌失效、应用被停用，
     /// 还是服务端暂时放不了行。
     ///
     /// metadata `code` 是拒绝的类别：`AUTHENTICATION_FAILED`（认证器给了结论），或
     /// `SERVICE_UNAVAILABLE`（[`AuthResult::retryable_failure`](crate::server::auth::AuthResult::retryable_failure)，
-    /// 客户端应退避重连）。`message` 只在认证器给的是类型化错误码（如 `TENANT_UNAVAILABLE`）时原样
+    /// 客户端应退避重连）。`message` 只在认证器给的是类型化错误码（如 `APP_UNAVAILABLE`）时原样
     /// 下发，其余一律用 `code`，免得把服务端内部错误文本带给客户端。直接写连接而不走写队列：
     /// 移除连接会立刻关闭写队列，排在队列里的帧会被丢掉。
     async fn send_connect_rejection(
@@ -1006,7 +1006,7 @@ impl ServerCore {
 
     /// 处理设备冲突（内部辅助方法）
     ///
-    /// `owner` 取自认证后的连接身份（与连接绑定的用户、写进连接元数据的租户一致），冲突只在同一归属内判定。
+    /// `owner` 取自认证后的连接身份（与连接绑定的用户、写进连接元数据的应用一致），冲突只在同一归属内判定。
     /// 认证给出了用户就不再看客户端在 CONNECT 里自报的 user_id，否则持有效令牌的客户端报上别人的 user_id
     /// 就能踢掉别人的设备。
     async fn handle_device_conflict(
@@ -1030,8 +1030,8 @@ impl ServerCore {
             if let Some(owner) = owner {
                 let user_id = owner.user_id();
                 info!(
-                    "[ServerCore] 开始设备冲突检测: tenant_id={}, user_id={}, connection_id={}, platform={:?}",
-                    owner.tenant_id(),
+                    "[ServerCore] 开始设备冲突检测: app_id={}, user_id={}, connection_id={}, platform={:?}",
+                    owner.app_id(),
                     user_id,
                     connection_id,
                     device_info.platform
@@ -1161,13 +1161,13 @@ impl ServerCore {
                     ))
                 } else if auth_result.authenticated {
                     debug!(
-                        "[ServerCore] Token 验证成功: connection_id={}, user_id={:?}, tenant_id={:?}",
+                        "[ServerCore] Token 验证成功: connection_id={}, user_id={:?}, app_id={:?}",
                         connection_id,
                         auth_result.user_id,
-                        auth_result.tenant_id()
+                        auth_result.app_id()
                     );
                     Ok(ConnectionIdentity {
-                        tenant_id: auth_result.tenant_id().map(str::to_owned),
+                        app_id: auth_result.app_id().map(str::to_owned),
                         access_serial: auth_result.access_serial,
                         user_id: auth_result.user_id,
                         metadata: auth_result.user_metadata,
@@ -1181,8 +1181,8 @@ impl ServerCore {
                     );
                     Err(upgrade_required_error(&upgrade))
                 } else if auth_result.retryable {
-                    // 认证依赖暂时不可用（如租户状态读不到）：不是对令牌或租户的结论。按服务不可用拒绝，
-                    // 客户端退避重连；报成鉴权失败会让客户端去换令牌，报成租户不可用会让它终止会话。
+                    // 认证依赖暂时不可用（如应用状态读不到）：不是对令牌或应用的结论。按服务不可用拒绝，
+                    // 客户端退避重连；报成鉴权失败会让客户端去换令牌，报成应用不可用会让它终止会话。
                     let error_msg = auth_result
                         .error_message
                         .unwrap_or_else(|| "认证暂不可用".to_string());

@@ -111,7 +111,7 @@ impl ConnectionHandlerObserverAdapter {
         server_core: Option<Arc<crate::server::transports::server_core::ServerCore>>,
     ) {
         // 连接已移出连接表（踢线、客户端断开、CONNECT 被拒、停机）：队列里剩下的帧直接丢弃。
-        // 以前它们照常出队，按协商前的格式解析后交给业务层——被踢下线、租户被停用的连接，
+        // 以前它们照常出队，按协商前的格式解析后交给业务层——被踢下线、应用被停用的连接，
         // 排在队列里的 MESSAGE 仍会被处理。只有 CONNECT 照旧交给 ServerCore（它会因连接不存在而结束）。
         if manager.get_connection(&conn_id).is_none() && !Self::is_pre_negotiation_connect(&data) {
             debug!(
@@ -448,8 +448,8 @@ impl ConnectionHandlerObserverAdapter {
             .handle_connect_complete(frame, conn_id, connection)
             .await
         {
-            // 鉴权失败、租户不可用这类拒绝是客户端侧的常态（token 过期后带旧 token 重连、
-            // 租户停用后重连），用 warn；其余 CONNECT 失败仍是服务端问题，保持 error。
+            // 鉴权失败、应用不可用这类拒绝是客户端侧的常态（token 过期后带旧 token 重连、
+            // 应用停用后重连），用 warn；其余 CONNECT 失败仍是服务端问题，保持 error。
             // 不做区分的话，一个客户端过期就能刷屏并淹掉真故障。
             // 可重试的拒绝（SERVICE_UNAVAILABLE：认证依赖暂时读不到、认证器出错、业务层登记会话
             // 时依赖不可用）在 ServerCore 里已按应有级别记过原因，这里不再重复记一条 ERROR。

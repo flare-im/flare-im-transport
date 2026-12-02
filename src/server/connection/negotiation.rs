@@ -22,7 +22,7 @@ const METADATA_MODEL: &str = "model";
 const METADATA_APP_VERSION: &str = "app_version";
 const METADATA_SYSTEM_VERSION: &str = "system_version";
 const METADATA_USER_ID: &str = "user_id";
-const METADATA_TENANT_ID: &str = crate::server::auth::TENANT_ID_METADATA_KEY;
+const METADATA_APP_ID: &str = crate::server::auth::APP_ID_METADATA_KEY;
 const METADATA_FORCE_FORMAT: &str = "force_format";
 const METADATA_PROTOCOL_VERSION: &str = crate::constants::metadata_keys::PROTOCOL_VERSION;
 const METADATA_CONNECTION_EPOCH: &str = crate::constants::metadata_keys::CONNECTION_EPOCH;
@@ -39,7 +39,7 @@ const DEVICE_RESERVED_METADATA_KEYS: &[&str] = &[
     METADATA_APP_VERSION,
     METADATA_SYSTEM_VERSION,
     METADATA_USER_ID,
-    METADATA_TENANT_ID,
+    METADATA_APP_ID,
     METADATA_FORCE_FORMAT,
 ];
 
@@ -63,11 +63,11 @@ pub struct NegotiationResult {
     pub device_info: Option<DeviceDescriptor>,
     /// 用户 ID（如果客户端在 CONNECT 中提供）
     pub user_id: Option<String>,
-    /// 租户 ID（如果客户端在 CONNECT 中提供）
+    /// 应用 ID（如果客户端在 CONNECT 中提供）
     ///
-    /// 这是客户端的自报值，只在未启用认证时作为连接租户；启用认证时一律以认证结果中的租户为准，
+    /// 这是客户端的自报值，只在未启用认证时作为连接应用；启用认证时一律以认证结果中的应用为准，
     /// 不会采信这里的值。
-    pub tenant_id: Option<String>,
+    pub app_id: Option<String>,
     /// 客户端说的协议版本（metadata `protocol_version`）；没带时为 `None`
     pub protocol_version: Option<String>,
     /// 客户端连接代数（metadata `connection_epoch`），只用于日志与诊断
@@ -87,7 +87,7 @@ impl Default for NegotiationResult {
             is_forced: false,
             device_info: None,
             user_id: None,
-            tenant_id: None,
+            app_id: None,
             protocol_version: None,
             connection_epoch: None,
             access_serial: None,
@@ -123,7 +123,7 @@ pub fn parse_connect_message(frame: &Frame) -> Result<NegotiationResult> {
         is_forced: metadata_string(metadata, METADATA_FORCE_FORMAT).is_some_and(|v| v == "true"),
         device_info: parse_device_info(metadata),
         user_id: metadata_string(metadata, METADATA_USER_ID),
-        tenant_id: metadata_string(metadata, METADATA_TENANT_ID),
+        app_id: metadata_string(metadata, METADATA_APP_ID),
         protocol_version: metadata_string(metadata, METADATA_PROTOCOL_VERSION)
             .map(|version| version.trim().to_string())
             .filter(|version| !version.is_empty()),
@@ -322,7 +322,7 @@ mod tests {
             (METADATA_APP_VERSION.to_string(), b"1.2.3".to_vec()),
             (METADATA_SYSTEM_VERSION.to_string(), b"18.0".to_vec()),
             (METADATA_USER_ID.to_string(), b"user-1".to_vec()),
-            (METADATA_TENANT_ID.to_string(), b"tenant-1".to_vec()),
+            (METADATA_APP_ID.to_string(), b"app-1".to_vec()),
             (METADATA_FORCE_FORMAT.to_string(), b"true".to_vec()),
             ("trace_id".to_string(), b"trace-1".to_vec()),
         ]);
@@ -339,7 +339,7 @@ mod tests {
         assert_eq!(result.encryption, EncryptionAlgorithm::Aes256Gcm);
         assert!(result.is_forced);
         assert_eq!(result.user_id.as_deref(), Some("user-1"));
-        assert_eq!(result.tenant_id.as_deref(), Some("tenant-1"));
+        assert_eq!(result.app_id.as_deref(), Some("app-1"));
 
         let device = result.device_info.expect("device info");
         assert_eq!(device.device_id, "device-1");
@@ -352,8 +352,8 @@ mod tests {
             Some("trace-1")
         );
         assert!(
-            !device.metadata.contains_key(METADATA_TENANT_ID),
-            "租户是连接身份的一部分，不应混进设备元数据"
+            !device.metadata.contains_key(METADATA_APP_ID),
+            "应用是连接身份的一部分，不应混进设备元数据"
         );
     }
 
@@ -423,7 +423,7 @@ mod tests {
         assert!(!result.is_forced);
         assert!(result.device_info.is_none());
         assert!(result.user_id.is_none());
-        assert!(result.tenant_id.is_none());
+        assert!(result.app_id.is_none());
     }
 
     #[test]

@@ -768,8 +768,8 @@ fn locked_user_connection_shard_does_not_block_other_user_binding() {
     assert!(rx.recv_timeout(Duration::from_millis(150)).unwrap());
 }
 
-/// 认证后协商把租户写进连接元数据，与 ServerCore 的 CONNECT 流程一致。
-fn negotiate_tenant(manager: &ConnectionRegistry, connection_id: &str, tenant: &str, user: &str) {
+/// 认证后协商把应用写进连接元数据，与 ServerCore 的 CONNECT 流程一致。
+fn negotiate_app(manager: &ConnectionRegistry, connection_id: &str, app: &str, user: &str) {
     manager
         .update_connection_negotiation(
             connection_id,
@@ -779,8 +779,8 @@ fn negotiate_tenant(manager: &ConnectionRegistry, connection_id: &str, tenant: &
             crate::encryption::EncryptionAlgorithm::None,
             Some(user.to_string()),
             Some(HashMap::from([(
-                TENANT_ID_METADATA_KEY.to_string(),
-                tenant.to_string(),
+                APP_ID_METADATA_KEY.to_string(),
+                app.to_string(),
             )])),
         )
         .unwrap();
@@ -805,54 +805,54 @@ fn add_probed_connection(manager: &ConnectionRegistry, connection_id: &str) -> A
     send_count
 }
 
-/// 用户索引按（租户，用户）建立：两个租户里 user_id 相同的用户互不可见，各算一个用户。
+/// 用户索引按（应用，用户）建立：两个应用里 user_id 相同的用户互不可见，各算一个用户。
 #[test]
-fn user_index_is_scoped_to_the_tenant() {
+fn user_index_is_scoped_to_the_app() {
     let manager = ConnectionRegistry::new();
     add_probed_connection(&manager, "a-1");
     add_probed_connection(&manager, "b-1");
-    negotiate_tenant(&manager, "a-1", "tenant-a", "shared");
-    negotiate_tenant(&manager, "b-1", "tenant-b", "shared");
+    negotiate_app(&manager, "a-1", "app-a", "shared");
+    negotiate_app(&manager, "b-1", "app-b", "shared");
 
     assert_eq!(
-        manager.get_user_connections(&DeviceOwner::new(Some("tenant-a"), "shared")),
+        manager.get_user_connections(&DeviceOwner::new(Some("app-a"), "shared")),
         vec!["a-1".to_string()]
     );
     assert_eq!(
-        manager.get_user_connections(&DeviceOwner::new(Some("tenant-b"), "shared")),
+        manager.get_user_connections(&DeviceOwner::new(Some("app-b"), "shared")),
         vec!["b-1".to_string()]
     );
     assert!(
         manager
             .get_user_connections(&DeviceOwner::new(None, "shared"))
             .is_empty(),
-        "the default tenant has no such user"
+        "the default app has no such user"
     );
     assert_eq!(manager.user_count(), 2);
 
     manager.remove_connection("a-1").unwrap();
     assert!(
         manager
-            .get_user_connections(&DeviceOwner::new(Some("tenant-a"), "shared"))
+            .get_user_connections(&DeviceOwner::new(Some("app-a"), "shared"))
             .is_empty()
     );
     assert_eq!(
-        manager.get_user_connections(&DeviceOwner::new(Some("tenant-b"), "shared")),
+        manager.get_user_connections(&DeviceOwner::new(Some("app-b"), "shared")),
         vec!["b-1".to_string()]
     );
     assert_eq!(manager.user_count(), 1);
 }
 
-/// 按用户投递只落在目标租户：同名用户在其他租户的连接一帧也收不到。
+/// 按用户投递只落在目标应用：同名用户在其他应用的连接一帧也收不到。
 #[tokio::test]
-async fn send_to_user_reaches_only_the_target_tenant() {
+async fn send_to_user_reaches_only_the_target_app() {
     let manager = Arc::new(ConnectionRegistry::new());
-    let tenant_a = add_probed_connection(&manager, "a-1");
-    let tenant_b = add_probed_connection(&manager, "b-1");
-    negotiate_tenant(&manager, "a-1", "tenant-a", "shared");
-    negotiate_tenant(&manager, "b-1", "tenant-b", "shared");
+    let app_a = add_probed_connection(&manager, "a-1");
+    let app_b = add_probed_connection(&manager, "b-1");
+    negotiate_app(&manager, "a-1", "app-a", "shared");
+    negotiate_app(&manager, "b-1", "app-b", "shared");
     let manager_trait = Arc::clone(&manager) as Arc<dyn ConnectionRegistryPort>;
-    let owner_a = DeviceOwner::new(Some("tenant-a"), "shared");
+    let owner_a = DeviceOwner::new(Some("app-a"), "shared");
     let frame = crate::protocol::frame_with_system_command(
         crate::protocol::ping(),
         crate::protocol::Reliability::BestEffort,
@@ -862,7 +862,7 @@ async fn send_to_user_reaches_only_the_target_tenant() {
         .send_frame_to_user(&owner_a, &frame, None)
         .await
         .unwrap();
-    wait_for_send_count(&tenant_a, 1).await;
+    wait_for_send_count(&app_a, 1).await;
 
     let parser = crate::MessageParser::new(
         crate::protocol::SerializationFormat::Json,
@@ -873,23 +873,23 @@ async fn send_to_user_reaches_only_the_target_tenant() {
         .send_frame_to_user(&owner_a, &frame, Some(&parser))
         .await
         .unwrap();
-    wait_for_send_count(&tenant_a, 2).await;
+    wait_for_send_count(&app_a, 2).await;
 
     manager_trait
         .send_to_user(&owner_a, b"raw-bytes")
         .await
         .unwrap();
-    wait_for_send_count(&tenant_a, 3).await;
+    wait_for_send_count(&app_a, 3).await;
 
-    // 写队列异步落盘：给另一租户的连接留出同样的机会，确认它确实什么都没收到
+    // 写队列异步落盘：给另一应用的连接留出同样的机会，确认它确实什么都没收到
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!(tenant_b.load(Ordering::SeqCst), 0);
+    assert_eq!(app_b.load(Ordering::SeqCst), 0);
 }
 
-/// 先按默认租户登记用户、协商时才写入租户：索引跟着搬到新租户下，旧键不留残影，
+/// 先按默认应用登记用户、协商时才写入应用：索引跟着搬到新应用下，旧键不留残影，
 /// 移除时也能按新键清干净。
 #[test]
-fn user_index_follows_a_tenant_written_after_the_user() {
+fn user_index_follows_a_app_written_after_the_user() {
     let manager = ConnectionRegistry::new();
     manager
         .add_connection(
@@ -904,14 +904,14 @@ fn user_index_follows_a_tenant_written_after_the_user() {
         vec!["c1".to_string()]
     );
 
-    negotiate_tenant(&manager, "c1", "tenant-a", "u");
+    negotiate_app(&manager, "c1", "app-a", "u");
     assert!(
         manager
             .get_user_connections(&DeviceOwner::new(None, "u"))
             .is_empty()
     );
     assert_eq!(
-        manager.get_user_connections(&DeviceOwner::new(Some("tenant-a"), "u")),
+        manager.get_user_connections(&DeviceOwner::new(Some("app-a"), "u")),
         vec!["c1".to_string()]
     );
     assert_eq!(manager.user_count(), 1);
@@ -919,11 +919,11 @@ fn user_index_follows_a_tenant_written_after_the_user() {
     manager.bind_user("c1", "v".to_string()).unwrap();
     assert!(
         manager
-            .get_user_connections(&DeviceOwner::new(Some("tenant-a"), "u"))
+            .get_user_connections(&DeviceOwner::new(Some("app-a"), "u"))
             .is_empty()
     );
     assert_eq!(
-        manager.get_user_connections(&DeviceOwner::new(Some("tenant-a"), "v")),
+        manager.get_user_connections(&DeviceOwner::new(Some("app-a"), "v")),
         vec!["c1".to_string()]
     );
     assert_eq!(manager.user_count(), 1);
@@ -932,7 +932,7 @@ fn user_index_follows_a_tenant_written_after_the_user() {
     assert_eq!(manager.user_count(), 0);
     assert!(
         manager
-            .get_user_connections(&DeviceOwner::new(Some("tenant-a"), "v"))
+            .get_user_connections(&DeviceOwner::new(Some("app-a"), "v"))
             .is_empty()
     );
 }

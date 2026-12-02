@@ -5,5 +5,5 @@
 pub mod manager;
 pub mod strategy;
 
-pub use manager::{DEFAULT_TENANT_ID, DeviceOwner, DeviceSessions};
+pub use manager::{DEFAULT_APP_ID, DeviceOwner, DeviceSessions};
 pub use strategy::{DeviceConflictStrategy, DeviceConflictStrategyBuilder};

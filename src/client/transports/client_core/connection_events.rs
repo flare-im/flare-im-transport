@@ -103,7 +103,7 @@ impl ClientCore {
             }
             ConnectionEvent::Disconnected(reason) => {
                 // 服务端在 CONNECT_ACK 之前就关掉了连接：立即唤醒等协商的一方，别让它干等 10s 超时。
-                // 原因以服务端下发的 ERROR 帧为准（租户不可用、鉴权失败……）；没有原因就是连接失败。
+                // 原因以服务端下发的 ERROR 帧为准（应用不可用、鉴权失败……）；没有原因就是连接失败。
                 let closed_during_negotiation = self.closed_during_negotiation();
                 report = self.close_report();
                 self.state_manager.set_disconnected();

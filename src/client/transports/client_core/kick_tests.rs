@@ -375,11 +375,11 @@ async fn legacy_device_conflict_kicks_report_the_typed_reason() {
     assert!(harness.core.session_ended_by_server().is_some());
 }
 
-/// 只有结束会话的原因（设备冲突、租户不可用）进入终态；运维踢线照常上报原因，不进终态。
+/// 只有结束会话的原因（设备冲突、应用不可用）进入终态；运维踢线照常上报原因，不进终态。
 #[tokio::test]
 async fn only_session_ending_kicks_end_the_session() {
     for (reason, ends) in [
-        ("TENANT_UNAVAILABLE", true),
+        ("APP_UNAVAILABLE", true),
         ("DEVICE_KICKED", false),
         ("SESSION_REPLACED", false),
     ] {

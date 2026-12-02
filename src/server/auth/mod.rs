@@ -5,5 +5,5 @@
 pub mod authenticator;
 pub mod default;
 
-pub use authenticator::{AuthResult, Authenticator, TENANT_ID_METADATA_KEY, UpgradeRequired};
+pub use authenticator::{APP_ID_METADATA_KEY, AuthResult, Authenticator, UpgradeRequired};
 pub use default::DefaultAuthenticator;

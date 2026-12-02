@@ -2,8 +2,8 @@
 //!
 //! 管理用户设备的在线状态，处理设备冲突。
 //!
-//! 设备按（租户，用户）分桶：冲突检测、策略上限带来的逐出、查询与移除都只在同一个
-//! [`DeviceOwner`] 内进行。两个租户里 user_id 相同的用户是两个人，不会互相顶掉设备，
+//! 设备按（应用，用户）分桶：冲突检测、策略上限带来的逐出、查询与移除都只在同一个
+//! [`DeviceOwner`] 内进行。两个应用里 user_id 相同的用户是两个人，不会互相顶掉设备，
 //! 也不会占用对方的设备名额。
 
 use crate::device::{DeviceConflictStrategy, DeviceDescriptor, DevicePlatform};
@@ -13,40 +13,40 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use tracing::{debug, info, warn};
 
-/// 未携带租户的连接所归入的默认租户。
+/// 未携带应用的连接所归入的默认应用。
 ///
-/// 与 flare-im 的默认租户约定一致（缺省租户即 `"0"`）。缺失或全空白的租户都落到这里，
-/// 所以它们只会和同样属于默认租户的连接共桶，不会并入任何其他租户。
-pub const DEFAULT_TENANT_ID: &str = "0";
+/// 与 flare-im 的默认应用约定一致（缺省应用即 `"0"`）。缺失或全空白的应用都落到这里，
+/// 所以它们只会和同样属于默认应用的连接共桶，不会并入任何其他应用。
+pub const DEFAULT_APP_ID: &str = "0";
 
-/// 设备归属：（租户，用户）。
+/// 设备归属：（应用，用户）。
 ///
 /// 这是设备管理器的分桶键。它是结构化的二元组而不是拼接字符串，
-/// 所以不同的（租户，用户）组合不会因为分隔符而撞到同一个桶里。
+/// 所以不同的（应用，用户）组合不会因为分隔符而撞到同一个桶里。
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DeviceOwner {
-    tenant_id: String,
+    app_id: String,
     user_id: String,
 }
 
 impl DeviceOwner {
     /// 创建设备归属
     ///
-    /// `tenant_id` 缺失或全空白时使用 [`DEFAULT_TENANT_ID`]；其余值原样保留，
-    /// 与连接元数据中的租户保持一致。
-    pub fn new(tenant_id: Option<&str>, user_id: impl Into<String>) -> Self {
-        let tenant_id = tenant_id
-            .filter(|tenant_id| !tenant_id.trim().is_empty())
-            .unwrap_or(DEFAULT_TENANT_ID);
+    /// `app_id` 缺失或全空白时使用 [`DEFAULT_APP_ID`]；其余值原样保留，
+    /// 与连接元数据中的应用保持一致。
+    pub fn new(app_id: Option<&str>, user_id: impl Into<String>) -> Self {
+        let app_id = app_id
+            .filter(|app_id| !app_id.trim().is_empty())
+            .unwrap_or(DEFAULT_APP_ID);
         Self {
-            tenant_id: tenant_id.to_string(),
+            app_id: app_id.to_string(),
             user_id: user_id.into(),
         }
     }
 
-    /// 租户 ID（已套用默认租户）
-    pub fn tenant_id(&self) -> &str {
-        &self.tenant_id
+    /// 应用 ID（已套用默认应用）
+    pub fn app_id(&self) -> &str {
+        &self.app_id
     }
 
     /// 用户 ID
@@ -67,7 +67,7 @@ struct UserDevice {
 /// 设备表：分桶数据与连接反查索引放在同一把锁下，保证两者一致。
 #[derive(Default)]
 struct DeviceRegistry {
-    /// （租户，用户）-> 设备列表（连接 ID -> 设备信息）
+    /// （应用，用户）-> 设备列表（连接 ID -> 设备信息）
     devices: HashMap<DeviceOwner, HashMap<String, UserDevice>>,
     /// 连接 ID -> 归属，断开时按连接精确清理
     owners: HashMap<String, DeviceOwner>,
@@ -107,10 +107,10 @@ impl DeviceSessions {
 
     /// 添加设备（检查冲突）
     ///
-    /// 只和同一 [`DeviceOwner`] 下的设备比较，其他租户的同名用户不参与冲突判定。
+    /// 只和同一 [`DeviceOwner`] 下的设备比较，其他应用的同名用户不参与冲突判定。
     ///
     /// # 参数
-    /// - `owner`: 设备归属（租户，用户）
+    /// - `owner`: 设备归属（应用，用户）
     /// - `connection_id`: 连接 ID
     /// - `device_info`: 设备信息
     ///
@@ -143,8 +143,8 @@ impl DeviceSessions {
             .collect();
 
         info!(
-            "[DeviceSessions] 添加设备: tenant_id={}, user_id={}, connection_id={}, platform={:?}, 现有设备数={}, 现有平台={:?}",
-            owner.tenant_id(),
+            "[DeviceSessions] 添加设备: app_id={}, user_id={}, connection_id={}, platform={:?}, 现有设备数={}, 现有平台={:?}",
+            owner.app_id(),
             owner.user_id(),
             connection_id,
             device_info.platform,
@@ -210,8 +210,8 @@ impl DeviceSessions {
         let device_count = user_device_map.len();
         registry.owners.insert(connection_id.clone(), owner.clone());
         info!(
-            "[DeviceSessions] 新设备已添加: tenant_id={}, user_id={}, connection_id={}, 当前设备数={}",
-            owner.tenant_id(),
+            "[DeviceSessions] 新设备已添加: app_id={}, user_id={}, connection_id={}, 当前设备数={}",
+            owner.app_id(),
             owner.user_id(),
             connection_id,
             device_count
@@ -222,7 +222,7 @@ impl DeviceSessions {
 
     /// 移除设备
     ///
-    /// 只在该连接确实登记在 `owner` 名下时才移除，不会动到其他租户或其他用户的设备。
+    /// 只在该连接确实登记在 `owner` 名下时才移除，不会动到其他应用或其他用户的设备。
     pub async fn remove_device(&self, owner: &DeviceOwner, connection_id: &str) -> Result<()> {
         let mut registry = self.registry.write().await;
 
@@ -248,7 +248,7 @@ impl DeviceSessions {
         Some(owner)
     }
 
-    /// 获取用户的所有设备（仅限该租户）
+    /// 获取用户的所有设备（仅限该应用）
     pub async fn get_user_devices(&self, owner: &DeviceOwner) -> Vec<DeviceDescriptor> {
         let registry = self.registry.read().await;
 
@@ -259,7 +259,7 @@ impl DeviceSessions {
             .unwrap_or_default()
     }
 
-    /// 获取用户的所有连接 ID（仅限该租户）
+    /// 获取用户的所有连接 ID（仅限该应用）
     pub async fn get_user_connections(&self, owner: &DeviceOwner) -> Vec<String> {
         let registry = self.registry.read().await;
 
@@ -270,7 +270,7 @@ impl DeviceSessions {
             .unwrap_or_default()
     }
 
-    /// 获取设备的连接 ID（仅限该租户）
+    /// 获取设备的连接 ID（仅限该应用）
     pub async fn get_device_connection(
         &self,
         owner: &DeviceOwner,
@@ -296,16 +296,16 @@ impl DeviceSessions {
 mod tests {
     use super::*;
 
-    const TENANT_A: &str = "1200000000000000333";
-    const TENANT_B: &str = "1200000000000000349";
+    const APP_A: &str = "1200000000000000333";
+    const APP_B: &str = "1200000000000000349";
     const SHARED_USER: &str = "shared-user";
 
     fn device(id: &str, platform: DevicePlatform) -> DeviceDescriptor {
         DeviceDescriptor::new(id.to_string(), platform)
     }
 
-    fn owner(tenant: &str) -> DeviceOwner {
-        DeviceOwner::new(Some(tenant), SHARED_USER)
+    fn owner(app: &str) -> DeviceOwner {
+        DeviceOwner::new(Some(app), SHARED_USER)
     }
 
     fn sorted(mut connections: Vec<String>) -> Vec<String> {
@@ -316,7 +316,7 @@ mod tests {
     /// W3-01 §3.3 的复现：B 先登 Android/IOS/PC 三台，A 再以同样的平台登录，
     /// B 的三台必须原样保留，A 也不应看到 B 的设备。
     #[tokio::test]
-    async fn same_user_in_other_tenant_is_never_kicked_by_platform_conflict() {
+    async fn same_user_in_other_app_is_never_kicked_by_platform_conflict() {
         let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         let platforms = [
             ("d1", DevicePlatform::Android),
@@ -327,7 +327,7 @@ mod tests {
         for (id, platform) in &platforms {
             let kicked = manager
                 .add_device(
-                    &owner(TENANT_B),
+                    &owner(APP_B),
                     format!("b-{id}"),
                     device(id, platform.clone()),
                 )
@@ -341,7 +341,7 @@ mod tests {
         for (id, platform) in &platforms {
             let kicked = manager
                 .add_device(
-                    &owner(TENANT_A),
+                    &owner(APP_A),
                     format!("a-{id}"),
                     device(id, platform.clone()),
                 )
@@ -349,36 +349,36 @@ mod tests {
                 .unwrap();
             assert!(
                 kicked.is_empty(),
-                "A/{id} must not kick the other tenant's same-platform device: {kicked:?}"
+                "A/{id} must not kick the other app's same-platform device: {kicked:?}"
             );
         }
 
         assert_eq!(
-            sorted(manager.get_user_connections(&owner(TENANT_B)).await),
+            sorted(manager.get_user_connections(&owner(APP_B)).await),
             vec!["b-d1", "b-d2", "b-d3"]
         );
         assert_eq!(
-            sorted(manager.get_user_connections(&owner(TENANT_A)).await),
+            sorted(manager.get_user_connections(&owner(APP_A)).await),
             vec!["a-d1", "a-d2", "a-d3"]
         );
-        assert_eq!(manager.get_user_devices(&owner(TENANT_A)).await.len(), 3);
+        assert_eq!(manager.get_user_devices(&owner(APP_A)).await.len(), 3);
         assert_eq!(
-            manager.get_device_connection(&owner(TENANT_A), "d1").await,
+            manager.get_device_connection(&owner(APP_A), "d1").await,
             Some("a-d1".to_string())
         );
         assert_eq!(
-            manager.get_device_connection(&owner(TENANT_B), "d1").await,
+            manager.get_device_connection(&owner(APP_B), "d1").await,
             Some("b-d1".to_string())
         );
     }
 
-    /// 同一租户内仍按策略冲突：同平台的新连接顶掉旧连接，只顶掉同租户的那一条。
+    /// 同一应用内仍按策略冲突：同平台的新连接顶掉旧连接，只顶掉同应用的那一条。
     #[tokio::test]
-    async fn same_tenant_same_platform_still_conflicts() {
+    async fn same_app_same_platform_still_conflicts() {
         let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         manager
             .add_device(
-                &owner(TENANT_B),
+                &owner(APP_B),
                 "b-old".into(),
                 device("b", DevicePlatform::Android),
             )
@@ -386,7 +386,7 @@ mod tests {
             .unwrap();
         manager
             .add_device(
-                &owner(TENANT_A),
+                &owner(APP_A),
                 "a-old".into(),
                 device("a", DevicePlatform::Android),
             )
@@ -395,7 +395,7 @@ mod tests {
 
         let kicked = manager
             .add_device(
-                &owner(TENANT_A),
+                &owner(APP_A),
                 "a-new".into(),
                 device("a2", DevicePlatform::Android),
             )
@@ -404,19 +404,19 @@ mod tests {
 
         assert_eq!(kicked, vec!["a-old".to_string()]);
         assert_eq!(
-            manager.get_user_connections(&owner(TENANT_A)).await,
+            manager.get_user_connections(&owner(APP_A)).await,
             vec!["a-new".to_string()]
         );
         assert_eq!(
-            manager.get_user_connections(&owner(TENANT_B)).await,
+            manager.get_user_connections(&owner(APP_B)).await,
             vec!["b-old".to_string()]
         );
     }
 
-    /// 策略带来的名额上限按（租户，用户）各自计算：
+    /// 策略带来的名额上限按（应用，用户）各自计算：
     /// 单设备策略下，A 占满自己的名额不影响 B，B 也不会因为 A 的设备被逐出。
     #[tokio::test]
-    async fn strategy_caps_are_counted_per_tenant() {
+    async fn strategy_caps_are_counted_per_app() {
         for strategy in [
             DeviceConflictStrategy::FullyExclusive,
             DeviceConflictStrategy::MobileExclusive,
@@ -424,7 +424,7 @@ mod tests {
             let manager = DeviceSessions::new(strategy.clone());
             let kicked = manager
                 .add_device(
-                    &owner(TENANT_A),
+                    &owner(APP_A),
                     "a-1".into(),
                     device("a1", DevicePlatform::IOS),
                 )
@@ -434,7 +434,7 @@ mod tests {
 
             let kicked = manager
                 .add_device(
-                    &owner(TENANT_B),
+                    &owner(APP_B),
                     "b-1".into(),
                     device("b1", DevicePlatform::Android),
                 )
@@ -445,10 +445,10 @@ mod tests {
                 "{strategy:?}: B's first device must not count against A's cap: {kicked:?}"
             );
 
-            // 各自超出名额时只逐出本租户的旧设备
+            // 各自超出名额时只逐出本应用的旧设备
             let kicked = manager
                 .add_device(
-                    &owner(TENANT_A),
+                    &owner(APP_A),
                     "a-2".into(),
                     device("a2", DevicePlatform::Android),
                 )
@@ -457,7 +457,7 @@ mod tests {
             assert_eq!(kicked, vec!["a-1".to_string()], "{strategy:?}");
             let kicked = manager
                 .add_device(
-                    &owner(TENANT_B),
+                    &owner(APP_B),
                     "b-2".into(),
                     device("b2", DevicePlatform::IOS),
                 )
@@ -466,43 +466,33 @@ mod tests {
             assert_eq!(kicked, vec!["b-1".to_string()], "{strategy:?}");
 
             assert_eq!(
-                manager.get_user_connections(&owner(TENANT_A)).await,
+                manager.get_user_connections(&owner(APP_A)).await,
                 vec!["a-2".to_string()],
                 "{strategy:?}"
             );
             assert_eq!(
-                manager.get_user_connections(&owner(TENANT_B)).await,
+                manager.get_user_connections(&owner(APP_B)).await,
                 vec!["b-2".to_string()],
                 "{strategy:?}"
             );
         }
     }
 
-    /// 缺失或空白的租户落到默认租户，只与默认租户共桶，不会与其他租户互踢。
+    /// 缺失或空白的应用落到默认应用，只与默认应用共桶，不会与其他应用互踢。
     #[tokio::test]
-    async fn missing_or_blank_tenant_uses_only_the_default_tenant_bucket() {
-        assert_eq!(DeviceOwner::new(None, "u").tenant_id(), DEFAULT_TENANT_ID);
-        assert_eq!(
-            DeviceOwner::new(Some(""), "u").tenant_id(),
-            DEFAULT_TENANT_ID
-        );
-        assert_eq!(
-            DeviceOwner::new(Some("  "), "u").tenant_id(),
-            DEFAULT_TENANT_ID
-        );
+    async fn missing_or_blank_app_uses_only_the_default_app_bucket() {
+        assert_eq!(DeviceOwner::new(None, "u").app_id(), DEFAULT_APP_ID);
+        assert_eq!(DeviceOwner::new(Some(""), "u").app_id(), DEFAULT_APP_ID);
+        assert_eq!(DeviceOwner::new(Some("  "), "u").app_id(), DEFAULT_APP_ID);
         assert_eq!(DeviceOwner::new(None, "u"), DeviceOwner::new(Some(""), "u"));
         assert_ne!(
             DeviceOwner::new(None, "u"),
-            DeviceOwner::new(Some(TENANT_A), "u")
+            DeviceOwner::new(Some(APP_A), "u")
         );
 
         let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         manager
-            .add_device(
-                &owner(TENANT_A),
-                "a".into(),
-                device("a", DevicePlatform::Web),
-            )
+            .add_device(&owner(APP_A), "a".into(), device("a", DevicePlatform::Web))
             .await
             .unwrap();
         let kicked = manager
@@ -525,7 +515,7 @@ mod tests {
             .unwrap();
         assert_eq!(kicked, vec!["none".to_string()]);
         assert_eq!(
-            manager.get_user_connections(&owner(TENANT_A)).await,
+            manager.get_user_connections(&owner(APP_A)).await,
             vec!["a".to_string()]
         );
     }
@@ -535,44 +525,26 @@ mod tests {
     async fn removal_is_scoped_to_the_owner_that_registered_the_connection() {
         let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         manager
-            .add_device(
-                &owner(TENANT_A),
-                "a".into(),
-                device("a", DevicePlatform::Web),
-            )
+            .add_device(&owner(APP_A), "a".into(), device("a", DevicePlatform::Web))
             .await
             .unwrap();
         manager
-            .add_device(
-                &owner(TENANT_B),
-                "b".into(),
-                device("b", DevicePlatform::Web),
-            )
+            .add_device(&owner(APP_B), "b".into(), device("b", DevicePlatform::Web))
             .await
             .unwrap();
 
-        // 用错误的租户移除不会生效
-        manager.remove_device(&owner(TENANT_B), "a").await.unwrap();
+        // 用错误的应用移除不会生效
+        manager.remove_device(&owner(APP_B), "a").await.unwrap();
         assert_eq!(
-            manager.get_user_connections(&owner(TENANT_A)).await,
+            manager.get_user_connections(&owner(APP_A)).await,
             vec!["a".to_string()]
         );
 
-        manager.remove_device(&owner(TENANT_A), "a").await.unwrap();
-        assert!(
-            manager
-                .get_user_connections(&owner(TENANT_A))
-                .await
-                .is_empty()
-        );
+        manager.remove_device(&owner(APP_A), "a").await.unwrap();
+        assert!(manager.get_user_connections(&owner(APP_A)).await.is_empty());
 
-        assert_eq!(manager.remove_connection("b").await, Some(owner(TENANT_B)));
-        assert!(
-            manager
-                .get_user_connections(&owner(TENANT_B))
-                .await
-                .is_empty()
-        );
+        assert_eq!(manager.remove_connection("b").await, Some(owner(APP_B)));
+        assert!(manager.get_user_connections(&owner(APP_B)).await.is_empty());
         assert_eq!(manager.remove_connection("b").await, None);
     }
 
@@ -581,33 +553,20 @@ mod tests {
     async fn re_registering_a_connection_moves_it_to_the_new_owner() {
         let manager = DeviceSessions::new(DeviceConflictStrategy::PlatformExclusive);
         manager
-            .add_device(
-                &owner(TENANT_A),
-                "c".into(),
-                device("d", DevicePlatform::Web),
-            )
+            .add_device(&owner(APP_A), "c".into(), device("d", DevicePlatform::Web))
             .await
             .unwrap();
         let kicked = manager
-            .add_device(
-                &owner(TENANT_B),
-                "c".into(),
-                device("d", DevicePlatform::Web),
-            )
+            .add_device(&owner(APP_B), "c".into(), device("d", DevicePlatform::Web))
             .await
             .unwrap();
 
         assert!(kicked.is_empty());
-        assert!(
-            manager
-                .get_user_connections(&owner(TENANT_A))
-                .await
-                .is_empty()
-        );
+        assert!(manager.get_user_connections(&owner(APP_A)).await.is_empty());
         assert_eq!(
-            manager.get_user_connections(&owner(TENANT_B)).await,
+            manager.get_user_connections(&owner(APP_B)).await,
             vec!["c".to_string()]
         );
-        assert_eq!(manager.remove_connection("c").await, Some(owner(TENANT_B)));
+        assert_eq!(manager.remove_connection("c").await, Some(owner(APP_B)));
     }
 }

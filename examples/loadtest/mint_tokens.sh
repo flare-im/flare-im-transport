@@ -13,7 +13,7 @@ ENDPOINT=${4:-http://127.0.0.1:50060/api/v1/auth/tokens}
 seq "$START" $((START + COUNT - 1)) | xargs -P 60 -I{} bash -c '
   uid=$(printf "u%08d" {})
   tok=$(curl -s --max-time 10 -X POST -H "Content-Type: application/json" \
-    -d "{\"userId\":\"$uid\",\"tenantId\":\"0\",\"deviceId\":\"load\",\"ttlSecs\":9000}" \
+    -d "{\"userId\":\"$uid\",\"appId\":\"0\",\"deviceId\":\"load\",\"ttlSecs\":9000}" \
     "'"$ENDPOINT"'" 2>/dev/null | grep -oE "\"token\":\"[^\"]+\"" | cut -d\" -f4)
   [ -n "$tok" ] && echo "$uid $tok" >> '"$OUT"'
 '

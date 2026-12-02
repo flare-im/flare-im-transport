@@ -1,15 +1,15 @@
 //! 连接管理器模块
 //!
 //! 提供连接的统一管理、存储和查询功能
-//! 支持按连接 ID、（租户，用户）等方式管理连接
+//! 支持按连接 ID、（应用，用户）等方式管理连接
 //!
-//! 用户索引按（租户，用户）即 [`DeviceOwner`] 建立：两个租户里 user_id 相同的用户是两个人，
-//! 按用户投递、查询与计数都只落在本租户。连接的租户取自连接元数据里的
-//! [`TENANT_ID_METADATA_KEY`]（认证结果写入），没有租户的连接归入默认租户
-//! [`DEFAULT_TENANT_ID`](crate::server::device::DEFAULT_TENANT_ID)。
+//! 用户索引按（应用，用户）即 [`DeviceOwner`] 建立：两个应用里 user_id 相同的用户是两个人，
+//! 按用户投递、查询与计数都只落在本应用。连接的应用取自连接元数据里的
+//! [`APP_ID_METADATA_KEY`]（认证结果写入），没有应用的连接归入默认应用
+//! [`DEFAULT_APP_ID`](crate::server::device::DEFAULT_APP_ID)。
 
 use crate::error::{Result, TransportError};
-use crate::server::auth::TENANT_ID_METADATA_KEY;
+use crate::server::auth::APP_ID_METADATA_KEY;
 use crate::server::connection::r#trait::{
     ConnectionRegistryPort, ConnectionStats as TraitConnectionStats,
 };
@@ -349,16 +349,14 @@ impl ConnectionRecord {
         self.authenticated
     }
 
-    /// 连接所属的（租户，用户）；没有绑定用户时为 `None`
+    /// 连接所属的（应用，用户）；没有绑定用户时为 `None`
     ///
-    /// 租户取连接元数据里的 [`TENANT_ID_METADATA_KEY`]，缺失或为空时归入默认租户。
+    /// 应用取连接元数据里的 [`APP_ID_METADATA_KEY`]，缺失或为空时归入默认应用。
     /// 这是连接管理器用户索引的键，按用户投递与查询都按它限定。
     pub fn owner(&self) -> Option<DeviceOwner> {
         self.user_id.as_deref().map(|user_id| {
             DeviceOwner::new(
-                self.metadata
-                    .get(TENANT_ID_METADATA_KEY)
-                    .map(String::as_str),
+                self.metadata.get(APP_ID_METADATA_KEY).map(String::as_str),
                 user_id,
             )
         })
@@ -401,15 +399,15 @@ impl ConnectionRecord {
 
 /// 连接管理器
 ///
-/// 管理所有活跃连接，支持按 ID 查询、按（租户，用户）查询等功能
+/// 管理所有活跃连接，支持按 ID 查询、按（应用，用户）查询等功能
 pub struct ConnectionRegistry {
     /// 分片连接存储：connection_id -> (Connection, ConnectionRecord)
     connection_shards: Arc<Vec<ConnectionShard>>,
-    /// 分片用户连接索引：（租户，用户）-> connection_ids
+    /// 分片用户连接索引：（应用，用户）-> connection_ids
     user_connection_shards: Arc<Vec<UserConnectionShard>>,
     /// 当前连接数。高频读路径不应抢全局连接表锁。
     connection_count: Arc<AtomicUsize>,
-    /// 当前有连接绑定的（租户，用户）数。指标采集不应抢用户索引锁。
+    /// 当前有连接绑定的（应用，用户）数。指标采集不应抢用户索引锁。
     user_count: Arc<AtomicUsize>,
     /// 单次底层写入超时时间
     send_timeout: Duration,

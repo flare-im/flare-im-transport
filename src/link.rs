@@ -11,7 +11,7 @@
 
 use crate::constants::metadata_keys;
 use crate::error::{ErrorCode, TransportError};
-use crate::kick::TENANT_UNAVAILABLE_REASON;
+use crate::kick::APP_UNAVAILABLE_REASON;
 use crate::protocol::SystemCommand;
 use crate::protocol::builder::{close, error};
 use crate::protocol::flare::core::commands::system_command::Type as SystemType;
@@ -233,12 +233,12 @@ pub struct ServerRejection {
     /// - `OVERLOADED`：过载，等 [`Self::retry_after_ms`] 后重试同一入口；
     /// - `UPGRADE_REQUIRED`：需要升级（带 [`Self::min_build`]、[`Self::release_hint`]），终止；
     /// - `PROTOCOL_VERSION_MISMATCH`：协议版本不被支持，终止；
-    /// - `PERMISSION_DENIED`：租户不可用（原因 `TENANT_UNAVAILABLE`），终止；
+    /// - `PERMISSION_DENIED`：应用不可用（原因 `APP_UNAVAILABLE`），终止；
     /// - `AUTHENTICATION_FAILED` / `TOKEN_*`：令牌问题，续期后可重连；
     /// - `SERVICE_UNAVAILABLE`：服务端暂时放不了行（含握手期间收到的停机、排空 CLOSE），退避重试；
     /// - 认不出时为 `CONNECTION_REFUSED`。
     pub code: ErrorCode,
-    /// 服务端给出的类型化原因（如 `TENANT_UNAVAILABLE`、`DRAIN`）；只给了类别时与类别相同。
+    /// 服务端给出的类型化原因（如 `APP_UNAVAILABLE`、`DRAIN`）；只给了类别时与类别相同。
     pub reason: String,
     /// `OVERLOADED` 时建议等多久（毫秒）。
     pub retry_after_ms: Option<u64>,
@@ -251,7 +251,7 @@ pub struct ServerRejection {
 impl ServerRejection {
     /// 从拒绝 CONNECT 的 ERROR / CLOSE 读取。
     ///
-    /// 类别按顺序取：原因是 `TENANT_UNAVAILABLE` 时为 `PERMISSION_DENIED`；原因本身是错误码时用它；
+    /// 类别按顺序取：原因是 `APP_UNAVAILABLE` 时为 `PERMISSION_DENIED`；原因本身是错误码时用它；
     /// 否则用 metadata `code`；都认不出为 `CONNECTION_REFUSED`。
     pub fn from_command(command: &SystemCommand) -> Self {
         let message = command.message.trim();
@@ -269,7 +269,7 @@ impl ServerRejection {
     pub fn classify(reason: &str, code: Option<&str>) -> Self {
         let reason = reason.trim();
         let code = code.map(str::trim).filter(|code| !code.is_empty());
-        let error_code = if reason == TENANT_UNAVAILABLE_REASON {
+        let error_code = if reason == APP_UNAVAILABLE_REASON {
             ErrorCode::PermissionDenied
         } else {
             parse_error_code(reason)
@@ -311,7 +311,7 @@ impl ServerRejection {
     ///
     /// 不记：过载（服务端明确让客户端原地等）、令牌问题（与入口无关）、终止类拒绝、握手期间收到的
     /// 计划性关闭（排空、停机、再均衡）。服务端暂时放不了行（`SERVICE_UNAVAILABLE`，如这台网关读不到
-    /// 租户状态）与认不出的拒绝记为失败：换个入口可能就好了。
+    /// 应用状态）与认不出的拒绝记为失败：换个入口可能就好了。
     pub fn counts_against_access_point(&self) -> bool {
         if self.is_overloaded() || self.is_terminal() || CloseKind::parse(&self.reason).is_some() {
             return false;
@@ -639,12 +639,12 @@ mod tests {
         assert!(rejection.is_terminal());
     }
 
-    /// 既有拒绝的归类不变：租户不可用、令牌问题、服务端暂时放不了行、握手期间的停机 CLOSE。
+    /// 既有拒绝的归类不变：应用不可用、令牌问题、服务端暂时放不了行、握手期间的停机 CLOSE。
     #[test]
     fn existing_rejections_keep_their_classes() {
-        let tenant = ServerRejection::classify("TENANT_UNAVAILABLE", Some("AUTHENTICATION_FAILED"));
-        assert_eq!(tenant.code, ErrorCode::PermissionDenied);
-        assert!(tenant.is_terminal());
+        let app = ServerRejection::classify("APP_UNAVAILABLE", Some("AUTHENTICATION_FAILED"));
+        assert_eq!(app.code, ErrorCode::PermissionDenied);
+        assert!(app.is_terminal());
 
         let auth = ServerRejection::classify("", Some("AUTHENTICATION_FAILED"));
         assert_eq!(auth.code, ErrorCode::AuthenticationFailed);

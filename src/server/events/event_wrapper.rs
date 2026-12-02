@@ -542,8 +542,8 @@ impl ConnectionHandler for ServerMessageWrapper {
 
         // 清理设备（如果有设备管理器）
         //
-        // 按连接 ID 反查设备归属（租户，用户）后精确移除，不依赖连接信息此刻是否还在连接管理器里，
-        // 也不会误删其他租户同名用户的设备。
+        // 按连接 ID 反查设备归属（应用，用户）后精确移除，不依赖连接信息此刻是否还在连接管理器里，
+        // 也不会误删其他应用同名用户的设备。
         if let Some(device_mgr) = &self.device_manager {
             let device_mgr_clone = device_mgr.clone();
             // 使用 Arc<str> 避免 String clone，减少内存分配
@@ -552,8 +552,8 @@ impl ConnectionHandler for ServerMessageWrapper {
             tokio::spawn(async move {
                 if let Some(owner) = device_mgr_clone.remove_connection(&conn_id).await {
                     tracing::info!(
-                        "[ServerMessageWrapper] Successfully removed device from DeviceSessions: tenant_id={}, user_id={}, connection_id={}",
-                        owner.tenant_id(),
+                        "[ServerMessageWrapper] Successfully removed device from DeviceSessions: app_id={}, user_id={}, connection_id={}",
+                        owner.app_id(),
                         owner.user_id(),
                         conn_id
                     );

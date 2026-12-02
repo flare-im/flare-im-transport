@@ -47,7 +47,7 @@ fn read_error_before_connect_ack_fails_negotiation_at_once() {
 #[test]
 fn typed_rejection_survives_the_close_that_follows_it() {
     for (message, expected) in [
-        ("TENANT_UNAVAILABLE", ErrorCode::PermissionDenied),
+        ("APP_UNAVAILABLE", ErrorCode::PermissionDenied),
         ("AUTHENTICATION_FAILED", ErrorCode::AuthenticationFailed),
     ] {
         let core = core();
@@ -69,7 +69,7 @@ fn typed_rejection_survives_the_close_that_follows_it() {
 fn connect_rejection_error_maps_typed_reasons() {
     let cases = [
         (
-            "TENANT_UNAVAILABLE",
+            "APP_UNAVAILABLE",
             Some("AUTHENTICATION_FAILED"),
             ErrorCode::PermissionDenied,
         ),
@@ -86,7 +86,7 @@ fn connect_rejection_error_maps_typed_reasons() {
             ErrorCode::ServiceUnavailable,
         ),
         (
-            "TENANT_RUNTIME_UNREADABLE",
+            "APP_RUNTIME_UNREADABLE",
             Some("SERVICE_UNAVAILABLE"),
             ErrorCode::ServiceUnavailable,
         ),
@@ -119,10 +119,7 @@ async fn wait_for_negotiation_returns_the_typed_rejection() {
         })
     };
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    core.record_connect_rejection(&rejection(
-        "TENANT_UNAVAILABLE",
-        Some("AUTHENTICATION_FAILED"),
-    ));
+    core.record_connect_rejection(&rejection("APP_UNAVAILABLE", Some("AUTHENTICATION_FAILED")));
 
     let err = tokio::time::timeout(std::time::Duration::from_secs(1), waiter)
         .await
@@ -217,7 +214,7 @@ async fn kicked_frame_read_before_the_close_still_reaches_observers() {
     let seen = Arc::new(StdMutex::new(Vec::new()));
     core.add_observer(Arc::new(RecordingObserver(Arc::clone(&seen))));
     let kicked = frame_with_system_command(
-        crate::protocol::builder::kicked("TENANT_UNAVAILABLE".to_string(), None),
+        crate::protocol::builder::kicked("APP_UNAVAILABLE".to_string(), None),
         Reliability::AtLeastOnce,
     );
     let data = core

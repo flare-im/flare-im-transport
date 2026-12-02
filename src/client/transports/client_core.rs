@@ -40,7 +40,7 @@ pub(crate) const INBOUND_DRAIN_BOUND: std::time::Duration = std::time::Duration:
 #[cfg(target_arch = "wasm32")]
 const MAX_WASM_INBOUND_QUEUE: usize = 512;
 
-pub use crate::kick::TENANT_UNAVAILABLE_REASON;
+pub use crate::kick::APP_UNAVAILABLE_REASON;
 
 /// 把服务端拒绝 CONNECT 时下发的 ERROR 帧（`message` 为类型化原因，`metadata.code` 为错误码）
 /// 映射成客户端错误，归类规则见 [`ServerRejection::classify`]。
@@ -146,7 +146,7 @@ pub struct ClientCore {
     disconnect_reason: DisconnectReasonCell,
     /// 竞速里等着交给胜出连接的上层绑定（见 [`LinkBinding`]）。
     link_binding: Arc<StdMutex<BindingState>>,
-    /// 服务端以结束会话的原因踢线（设备冲突、租户不可用，见 [`crate::kick::ends_session`]）：
+    /// 服务端以结束会话的原因踢线（设备冲突、应用不可用，见 [`crate::kick::ends_session`]）：
     /// 记下原因，此后不再自动重连（包括发送前的重连），由应用重新登录后显式建连；新连接建立时清除。
     session_ended_by_server: Arc<StdMutex<Option<String>>>,
     /// 要报给观察者、还没报出去的被踢原因。处理 KICKED 时登记；此后这条连接上第一个断开或错误事件
@@ -353,11 +353,11 @@ impl ClientCore {
         Arc::clone(&self.disconnect_reason)
     }
 
-    /// 服务端已以结束会话的原因（设备冲突、租户不可用，见 [`crate::kick::ends_session`]）
+    /// 服务端已以结束会话的原因（设备冲突、应用不可用，见 [`crate::kick::ends_session`]）
     /// 踢掉这个客户端时，返回那个原因。
     ///
     /// 恢复要由应用重新登录后显式建连（设备冲突时连回去会把新设备再顶下线、两台设备来回互踢，
-    /// 租户不可用时重连只会被再拒一次）；新连接建立时清除。
+    /// 应用不可用时重连只会被再拒一次）；新连接建立时清除。
     pub fn session_ended_by_server(&self) -> Option<String> {
         self.session_ended_by_server
             .lock()

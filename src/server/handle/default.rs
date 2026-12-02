@@ -59,13 +59,13 @@ pub trait ServerHandle: Send + Sync {
         (success, failure)
     }
 
-    /// 向（租户，用户）的所有连接发送消息
+    /// 向（应用，用户）的所有连接发送消息
     ///
-    /// 只投递到该租户下的连接：两个租户里 user_id 相同的用户是两个人，互相收不到。
-    /// 单租户部署用 `DeviceOwner::new(None, user_id)`，即默认租户。
+    /// 只投递到该应用下的连接：两个应用里 user_id 相同的用户是两个人，互相收不到。
+    /// 单应用部署用 `DeviceOwner::new(None, user_id)`，即默认应用。
     ///
     /// # 参数
-    /// - `owner`: 目标（租户，用户）
+    /// - `owner`: 目标（应用，用户）
     /// - `frame`: 要发送的 Frame
     ///
     /// # 返回

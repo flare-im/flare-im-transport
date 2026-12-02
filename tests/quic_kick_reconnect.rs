@@ -367,15 +367,15 @@ async fn server_disconnect_is_seen_at_once_and_a_new_client_reconnects() {
 }
 
 /// CONNECT 被拒时，客户端拿到的错误按服务端下发的类型化原因分类：
-/// 租户不可用不是鉴权失败，鉴权失败才是鉴权失败；认证依赖暂时读不到（如租户状态库抖动）
-/// 是可重试的 SERVICE_UNAVAILABLE，既不是鉴权失败也不是租户不可用。
+/// 应用不可用不是鉴权失败，鉴权失败才是鉴权失败；认证依赖暂时读不到（如应用状态库抖动）
+/// 是可重试的 SERVICE_UNAVAILABLE，既不是鉴权失败也不是应用不可用。
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn rejected_connect_surfaces_the_typed_reason() {
     for (auth_result, expected_code, expected_text) in [
         (
-            AuthResult::failure("TENANT_UNAVAILABLE".to_string()),
+            AuthResult::failure("APP_UNAVAILABLE".to_string()),
             ErrorCode::PermissionDenied,
-            "TENANT_UNAVAILABLE",
+            "APP_UNAVAILABLE",
         ),
         (
             AuthResult::failure("Token 无效或已过期".to_string()),
@@ -383,7 +383,7 @@ async fn rejected_connect_surfaces_the_typed_reason() {
             "AUTHENTICATION_FAILED",
         ),
         (
-            AuthResult::retryable_failure("tenant runtime projection unavailable".to_string()),
+            AuthResult::retryable_failure("app runtime projection unavailable".to_string()),
             ErrorCode::ServiceUnavailable,
             "SERVICE_UNAVAILABLE",
         ),
@@ -406,9 +406,9 @@ async fn rejected_connect_surfaces_the_typed_reason() {
         assert!(error.to_string().contains(expected_text), "{error}");
         assert_eq!(expected_code.is_retryable(), retryable, "{error}");
         if retryable {
-            // 服务端内部文本不下发；也不能带上会让客户端终止会话的租户原因
+            // 服务端内部文本不下发；也不能带上会让客户端终止会话的应用原因
             assert!(!error.to_string().contains(&auth_reason), "{error}");
-            assert!(!error.to_string().contains("TENANT_UNAVAILABLE"), "{error}");
+            assert!(!error.to_string().contains("APP_UNAVAILABLE"), "{error}");
         }
         assert!(
             started.elapsed() < Duration::from_secs(5),

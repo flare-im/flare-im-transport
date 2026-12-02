@@ -7,7 +7,7 @@
 //!
 //! The crate intentionally stays transport-centric and business-neutral.
 //! Product semantics such as message sequence allocation, inbox sync, push
-//! delivery, moderation, and tenant-specific policy should live in higher-level
+//! delivery, moderation, and app-specific policy should live in higher-level
 //! services or extension crates.
 //!
 //! # Main Modules
@@ -153,7 +153,7 @@ pub use device::{
 pub use encryption::{EncryptionAlgorithm, Encryptor};
 pub use error::{ErrorBuilder, ErrorCode, Result, TransportError};
 pub use features::FeatureSet;
-pub use kick::{DEVICE_CONFLICT_REASON, TENANT_UNAVAILABLE_REASON};
+pub use kick::{APP_UNAVAILABLE_REASON, DEVICE_CONFLICT_REASON};
 pub use link::{CloseKind, ConnectAckMetadata, ServerClose, ServerRejection};
 pub use message::{
     ArcMessageMiddleware, ArcMessageProcessor, DelegateProcessor, FunctionProcessor, LogLevel,

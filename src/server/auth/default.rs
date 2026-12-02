@@ -54,7 +54,7 @@ mod tests {
             .unwrap();
         assert!(result.authenticated);
         assert_eq!(result.user_id.as_deref(), Some("alice"));
-        assert_eq!(result.tenant_id(), None);
+        assert_eq!(result.app_id(), None);
 
         for metadata in [
             None,

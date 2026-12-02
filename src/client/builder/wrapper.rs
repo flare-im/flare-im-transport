@@ -22,7 +22,7 @@ fn not_connected() -> crate::error::TransportError {
     )
 }
 
-/// 服务端以结束会话的原因（设备冲突、租户不可用）踢掉这个客户端之后，发送返回的错误：
+/// 服务端以结束会话的原因（设备冲突、应用不可用）踢掉这个客户端之后，发送返回的错误：
 /// 不是可重试的连接错误，恢复要由应用重新登录后显式建连。
 fn session_ended_by_server_error(reason: &str) -> crate::error::TransportError {
     crate::error::TransportError::localized(

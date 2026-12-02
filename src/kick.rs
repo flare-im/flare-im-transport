@@ -7,10 +7,10 @@
 //! 有的原因表示这次会话已经结束（[`ends_session`]）：
 //!
 //! - [`DEVICE_CONFLICT_REASON`]：同一用户同一平台的新设备登录，旧设备被顶下线（「已在别处登录」）；
-//! - [`TENANT_UNAVAILABLE_REASON`]：所属租户已停用或正在删除。
+//! - [`APP_UNAVAILABLE_REASON`]：所属应用已停用或正在删除。
 //!
 //! 客户端收到这类踢线后进入终态：不自动重连（包括发送前的重连），由应用重新登录后再显式建连。
-//! 自动重连回去只会把新设备再顶下线，两台设备来回互踢；租户不可用时重连也只会被再拒一次。
+//! 自动重连回去只会把新设备再顶下线，两台设备来回互踢；应用不可用时重连也只会被再拒一次。
 //!
 //! 兼容：flare-im-transport 1.1.1 及更早的服务端，设备冲突的 KICKED 带一段中文说明作 `message`、metadata
 //! `reason` 为小写的 `device_conflict`；[`kick_reason`] 把它同样识别为 [`DEVICE_CONFLICT_REASON`]。
@@ -26,11 +26,11 @@ use std::collections::HashMap;
 /// 设备冲突：同一用户同一平台的新设备登录，旧设备被踢下线。
 pub const DEVICE_CONFLICT_REASON: &str = "DEVICE_CONFLICT";
 
-/// 服务端因租户不可用（停用、删除中）拒绝 CONNECT 或踢线时给出的类型化原因。
+/// 服务端因应用不可用（停用、删除中）拒绝 CONNECT 或踢线时给出的类型化原因。
 ///
 /// CONNECT 被拒时它映射成 `PERMISSION_DENIED`，与 HTTP 入口、消息摄入对同一原因的错误码一致；
 /// 它不是鉴权失败，上层不应为它刷新令牌或自动重连。
-pub const TENANT_UNAVAILABLE_REASON: &str = "TENANT_UNAVAILABLE";
+pub const APP_UNAVAILABLE_REASON: &str = "APP_UNAVAILABLE";
 
 /// 旧服务端写在设备冲突 KICKED 的 metadata `reason` 里的值。
 const LEGACY_DEVICE_CONFLICT_REASON: &str = "device_conflict";
@@ -101,11 +101,11 @@ pub fn is_device_conflict_reason(reason: &str) -> bool {
     has_reason_token(reason, DEVICE_CONFLICT_REASON)
 }
 
-/// 这个踢线原因是否结束了会话：设备冲突或租户不可用（原因本身，或以 `原因:` 开头）。
+/// 这个踢线原因是否结束了会话：设备冲突或应用不可用（原因本身，或以 `原因:` 开头）。
 /// 收到它的客户端不再自动重连，由应用重新登录。
 pub fn ends_session(reason: &str) -> bool {
     has_reason_token(reason, DEVICE_CONFLICT_REASON)
-        || has_reason_token(reason, TENANT_UNAVAILABLE_REASON)
+        || has_reason_token(reason, APP_UNAVAILABLE_REASON)
 }
 
 fn has_reason_token(reason: &str, token: &str) -> bool {
@@ -157,9 +157,9 @@ mod tests {
 
     #[test]
     fn other_kicks_keep_their_own_reason() {
-        let tenant = kicked(TENANT_UNAVAILABLE_REASON, None);
-        assert!(!is_device_conflict_kick(&tenant));
-        assert_eq!(kick_reason(&tenant), TENANT_UNAVAILABLE_REASON);
+        let app = kicked(APP_UNAVAILABLE_REASON, None);
+        assert!(!is_device_conflict_kick(&app));
+        assert_eq!(kick_reason(&app), APP_UNAVAILABLE_REASON);
 
         let admin = kicked(
             "",
@@ -182,8 +182,8 @@ mod tests {
             "DEVICE_CONFLICT",
             " DEVICE_CONFLICT ",
             "DEVICE_CONFLICT: kicked by the server",
-            "TENANT_UNAVAILABLE",
-            "TENANT_UNAVAILABLE: server rejected CONNECT",
+            "APP_UNAVAILABLE",
+            "APP_UNAVAILABLE: server rejected CONNECT",
         ] {
             assert!(ends_session(reason), "{reason}");
         }
@@ -199,6 +199,6 @@ mod tests {
             assert!(!ends_session(reason), "{reason}");
         }
         assert!(is_device_conflict_reason("DEVICE_CONFLICT"));
-        assert!(!is_device_conflict_reason("TENANT_UNAVAILABLE"));
+        assert!(!is_device_conflict_reason("APP_UNAVAILABLE"));
     }
 }

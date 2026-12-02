@@ -130,7 +130,7 @@ mod tests {
         ));
         assert!(!is_server_shutdown_reason("SERVER_SHUTDOWNX"));
         assert!(!is_server_shutdown_reason("Closed by client"));
-        assert!(!is_server_shutdown_reason("TENANT_UNAVAILABLE"));
+        assert!(!is_server_shutdown_reason("APP_UNAVAILABLE"));
         assert!(!is_server_shutdown_reason(""));
     }
 

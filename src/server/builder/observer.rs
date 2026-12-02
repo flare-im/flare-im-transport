@@ -280,7 +280,7 @@ impl ObserverServer {
         self.wrapper.send_to(connection_id, frame).await
     }
 
-    /// 向（租户，用户）的所有连接发送消息；其他租户里同名用户的连接收不到
+    /// 向（应用，用户）的所有连接发送消息；其他应用里同名用户的连接收不到
     pub async fn send_to_user(
         &self,
         owner: &crate::server::device::DeviceOwner,

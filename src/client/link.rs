@@ -38,7 +38,7 @@ pub enum AttemptFailure {
         /// 传输层给出的说明（诊断用）
         detail: String,
     },
-    /// 服务端明确拒绝了 CONNECT（过载、需要升级、协议版本不符、令牌问题、租户不可用……）。
+    /// 服务端明确拒绝了 CONNECT（过载、需要升级、协议版本不符、令牌问题、应用不可用……）。
     Rejected(ServerRejection),
     /// 本端不支持这个协议（特性没编进来、平台不支持）或地址无效：与入口健康无关。
     Unsupported {
@@ -278,7 +278,7 @@ pub enum DisconnectReason {
     Rejected(ServerRejection),
     /// 被服务端踢下线。
     Kicked {
-        /// KICKED 的类型化原因（如 `DEVICE_CONFLICT`、`TENANT_UNAVAILABLE`）
+        /// KICKED 的类型化原因（如 `DEVICE_CONFLICT`、`APP_UNAVAILABLE`）
         reason: String,
         /// 这次会话是否已结束（见 [`crate::kick::ends_session`]）：结束时不要自动重连
         ends_session: bool,
@@ -452,7 +452,7 @@ mod tests {
                 ),
                 report(
                     TransportProtocol::WebSocket,
-                    AttemptFailure::Rejected(ServerRejection::classify("TENANT_UNAVAILABLE", None)),
+                    AttemptFailure::Rejected(ServerRejection::classify("APP_UNAVAILABLE", None)),
                 ),
             ],
             skipped: Vec::new(),
@@ -460,7 +460,7 @@ mod tests {
         };
         let error = TransportError::from(rejected.clone());
         assert_eq!(error.code(), Some(ErrorCode::PermissionDenied));
-        assert!(error.to_string().contains("TENANT_UNAVAILABLE"), "{error}");
+        assert!(error.to_string().contains("APP_UNAVAILABLE"), "{error}");
         assert!(matches!(
             rejected.failure_of(TransportProtocol::QUIC),
             Some(AttemptFailure::Unreachable { .. })

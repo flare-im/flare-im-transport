@@ -200,9 +200,9 @@ async fn rejected_connect_tells_the_client_why_before_the_close() {
     use crate::server::auth::AuthResult;
     for (auth_result, expected_code, expected_message) in [
         (
-            AuthResult::failure("TENANT_UNAVAILABLE".to_string()),
+            AuthResult::failure("APP_UNAVAILABLE".to_string()),
             ErrorCode::AuthenticationFailed,
-            "TENANT_UNAVAILABLE",
+            "APP_UNAVAILABLE",
         ),
         (
             AuthResult::failure("Token 无效或已过期".to_string()),
@@ -210,14 +210,14 @@ async fn rejected_connect_tells_the_client_why_before_the_close() {
             "AUTHENTICATION_FAILED",
         ),
         (
-            AuthResult::retryable_failure("tenant runtime projection unavailable".to_string()),
+            AuthResult::retryable_failure("app runtime projection unavailable".to_string()),
             ErrorCode::ServiceUnavailable,
             "SERVICE_UNAVAILABLE",
         ),
         (
-            AuthResult::retryable_failure("TENANT_RUNTIME_UNREADABLE".to_string()),
+            AuthResult::retryable_failure("APP_RUNTIME_UNREADABLE".to_string()),
             ErrorCode::ServiceUnavailable,
-            "TENANT_RUNTIME_UNREADABLE",
+            "APP_RUNTIME_UNREADABLE",
         ),
     ] {
         let config = ServerConfig::default().enable_auth();
@@ -487,7 +487,7 @@ async fn the_connect_ack_carries_the_access_info() {
     assert_eq!(info.ap_id, None);
 }
 
-/// 按租户给 serial 的认证器：两个应用共用一个网关，各自的连接只看到自己应用的 serial。
+/// 按应用给 serial 的认证器：两个应用共用一个网关，各自的连接只看到自己应用的 serial。
 struct AppSerials;
 
 #[async_trait]
@@ -502,7 +502,7 @@ impl Authenticator for AppSerials {
         let serial = if token == "app-a" { 42 } else { 7 };
         Ok(
             crate::server::auth::AuthResult::success(Some(format!("user-{token}")))
-                .with_tenant_id(token)
+                .with_app_id(token)
                 .with_access_serial(serial),
         )
     }
@@ -554,7 +554,7 @@ impl Authenticator for BrokenAuthenticator {
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
         Err(crate::error::TransportError::System(
-            "tenant db pool timed out".to_string(),
+            "app db pool timed out".to_string(),
         ))
     }
 }
@@ -615,7 +615,7 @@ async fn authenticated_result_without_a_user_is_rejected() {
     for auth_result in [
         AuthResult::success(None),
         AuthResult::success(Some("  ".to_string())),
-        AuthResult::success_with_metadata(None, HashMap::new()).with_tenant_id("tenant-a"),
+        AuthResult::success_with_metadata(None, HashMap::new()).with_app_id("app-a"),
     ] {
         let devices = Arc::new(DeviceSessions::new(
             crate::device::DeviceConflictStrategy::PlatformExclusive,
@@ -680,11 +680,11 @@ async fn authenticated_result_without_a_user_is_rejected() {
 
 #[test]
 fn only_typed_reasons_reach_the_client() {
-    assert!(is_typed_reason("TENANT_UNAVAILABLE"));
+    assert!(is_typed_reason("APP_UNAVAILABLE"));
     assert!(is_typed_reason("TOKEN_REVOKED2"));
     for reason in [
         "",
-        "tenant",
+        "app",
         "Token 无效或已过期",
         "验证过程出错: db",
         "_X",
@@ -695,7 +695,7 @@ fn only_typed_reasons_reach_the_client() {
     assert!(!is_typed_reason(&"A".repeat(65)));
 }
 
-/// `on_connect` 总是按给定错误失败，模拟业务层登记会话时被拒（如租户刚停用）。
+/// `on_connect` 总是按给定错误失败，模拟业务层登记会话时被拒（如应用刚停用）。
 struct FailingConnect(crate::error::TransportError);
 
 #[async_trait]
@@ -705,7 +705,7 @@ impl ServerEventHandler for FailingConnect {
     }
 }
 
-/// CONNECT_ACK 之后 `on_connect` 才失败（认证时租户缓存还是 active，登记会话时租户已停用）：
+/// CONNECT_ACK 之后 `on_connect` 才失败（认证时应用缓存还是 active，登记会话时应用已停用）：
 /// 客户端先收到 ACK，再收到按协商格式编码、带原因的 KICKED，然后才关连接。原因只在是类型化
 /// 错误码时原样下发，否则只给错误码本身，内部错误文本不下发。
 #[tokio::test]
@@ -715,8 +715,8 @@ async fn connect_failing_after_the_ack_tells_the_client_why_before_the_close() {
     use crate::protocol::flare::core::commands::{command, system_command};
     for (error, reason, code) in [
         (
-            TransportError::localized(ErrorCode::PermissionDenied, "TENANT_UNAVAILABLE"),
-            "TENANT_UNAVAILABLE",
+            TransportError::localized(ErrorCode::PermissionDenied, "APP_UNAVAILABLE"),
+            "APP_UNAVAILABLE",
             "PERMISSION_DENIED",
         ),
         (
@@ -734,7 +734,7 @@ async fn connect_failing_after_the_ack_tells_the_client_why_before_the_close() {
         ),
     ] {
         let core = ServerCore::new(&ServerConfig::default().enable_auth(), None)
-            .with_authenticator(Some(Arc::new(TenantTokens)))
+            .with_authenticator(Some(Arc::new(AppTokens)))
             .with_event_handler(Some(Arc::new(FailingConnect(error.clone()))));
         let sent = Arc::new(std::sync::Mutex::new(Vec::new()));
         core.connection_manager
@@ -754,7 +754,7 @@ async fn connect_failing_after_the_ack_tells_the_client_why_before_the_close() {
             crate::protocol::builder::connect(
                 SerializationFormat::Protobuf,
                 HashMap::from([
-                    ("token".to_string(), b"u1@tenant-a".to_vec()),
+                    ("token".to_string(), b"u1@app-a".to_vec()),
                     ("device_id".to_string(), b"d1".to_vec()),
                     ("platform".to_string(), b"web".to_vec()),
                 ]),
@@ -809,11 +809,11 @@ async fn connect_failing_after_the_ack_tells_the_client_why_before_the_close() {
     }
 }
 
-/// 令牌形如 `user@tenant`，认证结果只看令牌，客户端自报的 user_id / tenant_id 一概不看。
-struct TenantTokens;
+/// 令牌形如 `user@app`，认证结果只看令牌，客户端自报的 user_id / app_id 一概不看。
+struct AppTokens;
 
 #[async_trait]
-impl Authenticator for TenantTokens {
+impl Authenticator for AppTokens {
     async fn authenticate(
         &self,
         token: &str,
@@ -821,11 +821,8 @@ impl Authenticator for TenantTokens {
         _device_info: Option<&crate::device::DeviceDescriptor>,
         _metadata: Option<&HashMap<String, Vec<u8>>>,
     ) -> Result<crate::server::auth::AuthResult> {
-        let (user_id, tenant_id) = token.split_once('@').expect("user@tenant token");
-        Ok(
-            crate::server::auth::AuthResult::success(Some(user_id.to_string()))
-                .with_tenant_id(tenant_id),
-        )
+        let (user_id, app_id) = token.split_once('@').expect("user@app token");
+        Ok(crate::server::auth::AuthResult::success(Some(user_id.to_string())).with_app_id(app_id))
     }
 }
 
@@ -835,7 +832,7 @@ fn device_core(config: &ServerConfig) -> (ServerCore, Arc<DeviceSessions>) {
     ));
     let core = ServerCore::new(config, None)
         .with_device_manager(Some(devices.clone()))
-        .with_authenticator(Some(Arc::new(TenantTokens)));
+        .with_authenticator(Some(Arc::new(AppTokens)));
     (core, devices)
 }
 
@@ -876,16 +873,16 @@ async fn connect(core: &ServerCore, connection_id: &str, metadata: &[(&str, &str
         .unwrap_or_default()
 }
 
-fn connection_tenant(core: &ServerCore, connection_id: &str) -> Option<String> {
+fn connection_app(core: &ServerCore, connection_id: &str) -> Option<String> {
     core.connection_manager
         .get_connection(connection_id)
-        .and_then(|(_, info)| info.metadata.get(TENANT_ID_METADATA_KEY).cloned())
+        .and_then(|(_, info)| info.metadata.get(APP_ID_METADATA_KEY).cloned())
 }
 
-/// SEC-04/SEC-07（W3-01 §3.3）：两个租户里 user_id 相同、平台相同的设备互不顶掉；
-/// 同一租户内仍按平台互斥策略冲突。
+/// SEC-04/SEC-07（W3-01 §3.3）：两个应用里 user_id 相同、平台相同的设备互不顶掉；
+/// 同一应用内仍按平台互斥策略冲突。
 #[tokio::test]
-async fn connect_scopes_device_conflicts_to_the_authenticated_tenant() {
+async fn connect_scopes_device_conflicts_to_the_authenticated_app() {
     let (core, devices) = device_core(&ServerConfig::default().enable_auth());
     let android = |token: &'static str, device: &'static str| {
         [
@@ -896,51 +893,48 @@ async fn connect_scopes_device_conflicts_to_the_authenticated_tenant() {
     };
 
     assert!(
-        connect(&core, "b-1", &android("shared@tenant-b", "b1"))
+        connect(&core, "b-1", &android("shared@app-b", "b1"))
             .await
             .is_empty()
     );
     assert_eq!(
-        connect(&core, "a-1", &android("shared@tenant-a", "a1")).await,
+        connect(&core, "a-1", &android("shared@app-a", "a1")).await,
         Vec::<String>::new(),
-        "其他租户的同平台设备不能被顶掉"
+        "其他应用的同平台设备不能被顶掉"
     );
     assert_eq!(
-        connect(&core, "a-2", &android("shared@tenant-a", "a2")).await,
+        connect(&core, "a-2", &android("shared@app-a", "a2")).await,
         vec!["a-1".to_string()],
-        "同租户同平台仍然冲突"
+        "同应用同平台仍然冲突"
     );
 
     assert!(core.connection_manager.get_connection("b-1").is_some());
     assert!(core.connection_manager.get_connection("a-1").is_none());
     assert_eq!(
         devices
-            .get_user_connections(&DeviceOwner::new(Some("tenant-b"), "shared"))
+            .get_user_connections(&DeviceOwner::new(Some("app-b"), "shared"))
             .await,
         vec!["b-1".to_string()]
     );
     assert_eq!(
         devices
-            .get_user_connections(&DeviceOwner::new(Some("tenant-a"), "shared"))
+            .get_user_connections(&DeviceOwner::new(Some("app-a"), "shared"))
             .await,
         vec!["a-2".to_string()]
     );
-    assert_eq!(connection_tenant(&core, "a-2").as_deref(), Some("tenant-a"));
-    assert_eq!(connection_tenant(&core, "b-1").as_deref(), Some("tenant-b"));
+    assert_eq!(connection_app(&core, "a-2").as_deref(), Some("app-a"));
+    assert_eq!(connection_app(&core, "b-1").as_deref(), Some("app-b"));
 }
 
-/// 启用认证时设备分桶只认令牌里的身份：客户端在 CONNECT 里报别人的 user_id / tenant_id
+/// 启用认证时设备分桶只认令牌里的身份：客户端在 CONNECT 里报别人的 user_id / app_id
 /// 不能把自己塞进别人的桶，也就踢不掉别人的设备。
 #[tokio::test]
 async fn connect_ignores_client_declared_identity_when_auth_is_enabled() {
     let (core, devices) = device_core(&ServerConfig::default().enable_auth());
-    let attacker = DeviceOwner::new(Some("tenant-a"), "attacker");
+    let attacker = DeviceOwner::new(Some("app-a"), "attacker");
 
-    // 受害者在两个租户里各有一台 iOS
-    for (connection_id, token) in [
-        ("victim-a", "victim@tenant-a"),
-        ("victim-b", "victim@tenant-b"),
-    ] {
+    // 受害者在两个应用里各有一台 iOS
+    for (connection_id, token) in [("victim-a", "victim@app-a"), ("victim-b", "victim@app-b")] {
         connect(
             &core,
             connection_id,
@@ -948,22 +942,22 @@ async fn connect_ignores_client_declared_identity_when_auth_is_enabled() {
         )
         .await;
     }
-    // 攻击者持自己的令牌，却在 CONNECT 里自报受害者的 user_id 和租户
+    // 攻击者持自己的令牌，却在 CONNECT 里自报受害者的 user_id 和应用
     let kicked = connect(
         &core,
         "attacker-1",
         &[
-            ("token", "attacker@tenant-a"),
+            ("token", "attacker@app-a"),
             ("device_id", "x1"),
             ("platform", "ios"),
             ("user_id", "victim"),
-            (TENANT_ID_METADATA_KEY, "tenant-b"),
+            (APP_ID_METADATA_KEY, "app-b"),
         ],
     )
     .await;
 
     assert!(kicked.is_empty(), "{kicked:?}");
-    for (connection_id, tenant) in [("victim-a", "tenant-a"), ("victim-b", "tenant-b")] {
+    for (connection_id, app) in [("victim-a", "app-a"), ("victim-b", "app-b")] {
         assert!(
             core.connection_manager
                 .get_connection(connection_id)
@@ -972,7 +966,7 @@ async fn connect_ignores_client_declared_identity_when_auth_is_enabled() {
         );
         assert_eq!(
             devices
-                .get_user_connections(&DeviceOwner::new(Some(tenant), "victim"))
+                .get_user_connections(&DeviceOwner::new(Some(app), "victim"))
                 .await,
             vec![connection_id.to_string()]
         );
@@ -982,18 +976,18 @@ async fn connect_ignores_client_declared_identity_when_auth_is_enabled() {
         vec!["attacker-1".to_string()]
     );
     assert_eq!(
-        connection_tenant(&core, "attacker-1").as_deref(),
-        Some("tenant-a")
+        connection_app(&core, "attacker-1").as_deref(),
+        Some("app-a")
     );
 }
 
-/// 按用户投递只落在认证租户内：两个租户里 user_id 相同的用户各自登录，发给其中一个租户的
-/// 帧不会写到另一个租户的连接上。
+/// 按用户投递只落在认证应用内：两个应用里 user_id 相同的用户各自登录，发给其中一个应用的
+/// 帧不会写到另一个应用的连接上。
 #[tokio::test]
-async fn send_to_user_is_scoped_to_the_authenticated_tenant() {
+async fn send_to_user_is_scoped_to_the_authenticated_app() {
     let (core, _) = device_core(&ServerConfig::default().enable_auth());
     let mut sent = HashMap::new();
-    for (connection_id, token) in [("a-1", "shared@tenant-a"), ("b-1", "shared@tenant-b")] {
+    for (connection_id, token) in [("a-1", "shared@app-a"), ("b-1", "shared@app-b")] {
         let frames = Arc::new(std::sync::Mutex::new(Vec::new()));
         core.connection_manager
             .add_connection(
@@ -1024,35 +1018,35 @@ async fn send_to_user_is_scoped_to_the_authenticated_tenant() {
     }
 
     let ping = frame_with_system_command(crate::protocol::builder::ping(), Reliability::BestEffort);
-    core.send_to_user(&DeviceOwner::new(Some("tenant-a"), "shared"), &ping)
+    core.send_to_user(&DeviceOwner::new(Some("app-a"), "shared"), &ping)
         .await
-        .expect("send to the tenant-a user");
+        .expect("send to the app-a user");
 
     let deadline = std::time::Instant::now() + Duration::from_secs(1);
     while sent["a-1"].lock().unwrap().is_empty() {
         assert!(
             std::time::Instant::now() < deadline,
-            "tenant-a never got the frame"
+            "app-a never got the frame"
         );
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    // 写队列异步落盘：给另一租户的连接留出同样的机会，确认它确实什么都没收到
+    // 写队列异步落盘：给另一应用的连接留出同样的机会，确认它确实什么都没收到
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(sent["a-1"].lock().unwrap().len(), 1);
     assert!(
         sent["b-1"].lock().unwrap().is_empty(),
-        "tenant-b's same-named user must not receive tenant-a's frame"
+        "app-b's same-named user must not receive app-a's frame"
     );
 }
 
-/// 未启用认证时沿用客户端自报的租户；没报租户的连接落到默认租户，只和默认租户共桶。
+/// 未启用认证时沿用客户端自报的应用；没报应用的连接落到默认应用，只和默认应用共桶。
 #[tokio::test]
-async fn connect_without_auth_uses_the_declared_tenant() {
+async fn connect_without_auth_uses_the_declared_app() {
     let (core, devices) = device_core(&ServerConfig::default());
-    let web = |tenant: Option<&'static str>, device: &'static str| {
+    let web = |app: Option<&'static str>, device: &'static str| {
         let mut metadata = vec![("user_id", "u"), ("device_id", device), ("platform", "web")];
-        if let Some(tenant) = tenant {
-            metadata.push((TENANT_ID_METADATA_KEY, tenant));
+        if let Some(app) = app {
+            metadata.push((APP_ID_METADATA_KEY, app));
         }
         metadata
     };
@@ -1073,8 +1067,8 @@ async fn connect_without_auth_uses_the_declared_tenant() {
         vec!["d-1".to_string()]
     );
 
-    assert_eq!(connection_tenant(&core, "x-1").as_deref(), Some("x"));
-    assert_eq!(connection_tenant(&core, "d-2"), None);
+    assert_eq!(connection_app(&core, "x-1").as_deref(), Some("x"));
+    assert_eq!(connection_app(&core, "d-2"), None);
     assert_eq!(
         devices
             .get_user_connections(&DeviceOwner::new(None, "u"))

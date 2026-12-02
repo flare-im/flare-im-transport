@@ -403,7 +403,7 @@ impl ClientCore {
     ///
     /// 只看这帧读出那一刻的协商状态（`negotiated_at_receipt`）：关连接事件会先把协商标志复位，
     /// 按处理时的标志判断，被踢就永远报不出去。协商未完成（协议竞速落选的连接）或我方已请求断开
-    /// （切账号、登出）时收到的 KICKED 不通知。原因结束会话（设备冲突、租户不可用）时进入终态，
+    /// （切账号、登出）时收到的 KICKED 不通知。原因结束会话（设备冲突、应用不可用）时进入终态，
     /// 见 [`Self::session_ended_by_server`]。
     async fn handle_kicked_command(
         &self,

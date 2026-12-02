@@ -269,9 +269,9 @@ impl ConnectionRegistryPort for ConnectionRegistry {
                 Ok(data) => data,
                 Err(e) => {
                     tracing::warn!(
-                        "Failed to serialize frame for user {} in tenant {}: {:?}",
+                        "Failed to serialize frame for user {} in app {}: {:?}",
                         owner.user_id(),
-                        owner.tenant_id(),
+                        owner.app_id(),
                         e
                     );
                     return Ok(());

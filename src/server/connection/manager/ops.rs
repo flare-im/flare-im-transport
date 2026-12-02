@@ -1,15 +1,15 @@
 use super::*;
 
 impl ConnectionRegistry {
-    /// 获取（租户，用户）的所有连接
+    /// 获取（应用，用户）的所有连接
     ///
-    /// 只返回该租户下的连接：其他租户里 user_id 相同的用户是另一个人，不会出现在结果里。
+    /// 只返回该应用下的连接：其他应用里 user_id 相同的用户是另一个人，不会出现在结果里。
     ///
     /// # 参数
-    /// - `owner`: （租户，用户）；没有租户的连接属于默认租户，用 `DeviceOwner::new(None, user_id)` 查
+    /// - `owner`: （应用，用户）；没有应用的连接属于默认应用，用 `DeviceOwner::new(None, user_id)` 查
     ///
     /// # 返回
-    /// 该（租户，用户）的所有连接 ID 列表
+    /// 该（应用，用户）的所有连接 ID 列表
     pub fn get_user_connections(&self, owner: &DeviceOwner) -> Vec<String> {
         self.user_connection_shard(owner)
             .read()
@@ -20,7 +20,7 @@ impl ConnectionRegistry {
 
     /// 更新连接的用户 ID（用于认证后绑定用户）
     ///
-    /// 用户绑定在连接当前的租户下（见 [`ConnectionRecord::owner`]）。
+    /// 用户绑定在连接当前的应用下（见 [`ConnectionRecord::owner`]）。
     ///
     /// # 参数
     /// - `connection_id`: 连接 ID
@@ -339,7 +339,7 @@ impl ConnectionRegistry {
             TransportError::protocol_error(format!("Connection {} not found", connection_id))
         })?;
 
-        // 合并元数据前记下旧的（租户，用户）：元数据里的租户变了，用户索引也要换键
+        // 合并元数据前记下旧的（应用，用户）：元数据里的应用变了，用户索引也要换键
         let before = info.owner();
 
         // 更新协商信息（但不标记协商完成）
@@ -464,7 +464,7 @@ impl ConnectionRegistry {
         self.connection_count.load(Ordering::Relaxed)
     }
 
-    /// 获取当前绑定了连接的用户数（按（租户，用户）计：不同租户里 user_id 相同的用户各算一个）
+    /// 获取当前绑定了连接的用户数（按（应用，用户）计：不同应用里 user_id 相同的用户各算一个）
     pub fn user_count(&self) -> usize {
         self.user_count.load(Ordering::Relaxed)
     }

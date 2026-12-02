@@ -6,14 +6,14 @@ use crate::device::DeviceDescriptor;
 use crate::error::Result;
 use async_trait::async_trait;
 
-/// 认证元数据与连接元数据中表示租户的键
+/// 认证元数据与连接元数据中表示应用的键
 ///
-/// 认证器把已验证令牌里的租户写在 [`AuthResult::user_metadata`] 的这个键下
-/// （见 [`AuthResult::with_tenant_id`]），服务端据此按（租户，用户）隔离设备冲突，
-/// 并把同一个值写进连接元数据，业务层读到的连接租户与设备分桶用的租户始终一致。
-pub const TENANT_ID_METADATA_KEY: &str = "tenant_id";
+/// 认证器把已验证令牌里的应用写在 [`AuthResult::user_metadata`] 的这个键下
+/// （见 [`AuthResult::with_app_id`]），服务端据此按（应用，用户）隔离设备冲突，
+/// 并把同一个值写进连接元数据，业务层读到的连接应用与设备分桶用的应用始终一致。
+pub const APP_ID_METADATA_KEY: &str = "app_id";
 
-/// 客户端构建低于租户允许的范围：CONNECT 以 `UPGRADE_REQUIRED` 拒绝
+/// 客户端构建低于应用允许的范围：CONNECT 以 `UPGRADE_REQUIRED` 拒绝
 ///
 /// 客户端收到后进入强制更新，不重连、不换令牌。见 [`AuthResult::upgrade_required`]。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,9 +37,9 @@ pub struct AuthResult {
     pub user_metadata: Option<std::collections::HashMap<String, String>>,
     /// 拒绝是否只是暂时的（只在 `authenticated == false` 时有意义）
     ///
-    /// 认证依赖暂时读不到（例如租户状态库抖动）时，认证器没有对令牌或租户下结论，只是此刻
+    /// 认证依赖暂时读不到（例如应用状态库抖动）时，认证器没有对令牌或应用下结论，只是此刻
     /// 无法放行。服务端据此以 `SERVICE_UNAVAILABLE` 拒绝 CONNECT，客户端退避重连即可；
-    /// 不能报成鉴权失败或租户不可用，否则客户端会去换令牌或终止会话。见
+    /// 不能报成鉴权失败或应用不可用，否则客户端会去换令牌或终止会话。见
     /// [`AuthResult::retryable_failure`]。
     pub retryable: bool,
     /// 这条连接所属应用的最新接入清单 serial，随 CONNECT_ACK 下发；0 表示服务端不知道
@@ -124,12 +124,12 @@ impl AuthResult {
         }
     }
 
-    /// 写入已验证的租户（记在 [`TENANT_ID_METADATA_KEY`] 下）
+    /// 写入已验证的应用（记在 [`APP_ID_METADATA_KEY`] 下）
     #[must_use]
-    pub fn with_tenant_id(mut self, tenant_id: impl Into<String>) -> Self {
+    pub fn with_app_id(mut self, app_id: impl Into<String>) -> Self {
         self.user_metadata
             .get_or_insert_with(Default::default)
-            .insert(TENANT_ID_METADATA_KEY.to_string(), tenant_id.into());
+            .insert(APP_ID_METADATA_KEY.to_string(), app_id.into());
         self
     }
 
@@ -140,11 +140,11 @@ impl AuthResult {
         self
     }
 
-    /// 已验证的租户；认证器没有给出时为 `None`
-    pub fn tenant_id(&self) -> Option<&str> {
+    /// 已验证的应用；认证器没有给出时为 `None`
+    pub fn app_id(&self) -> Option<&str> {
         self.user_metadata
             .as_ref()
-            .and_then(|metadata| metadata.get(TENANT_ID_METADATA_KEY))
+            .and_then(|metadata| metadata.get(APP_ID_METADATA_KEY))
             .map(String::as_str)
     }
 }
@@ -167,7 +167,7 @@ pub trait Authenticator: Send + Sync {
     /// - `Ok(AuthResult)`: 认证结果
     /// - `Err`: 认证过程出错（非验证失败，而是系统错误）。服务端与
     ///   [`AuthResult::retryable_failure`] 一样以 `SERVICE_UNAVAILABLE` 拒绝 CONNECT，客户端退避
-    ///   重连；对令牌或租户的结论要返回 `Ok(AuthResult::failure(..))`，否则客户端不会换令牌。
+    ///   重连；对令牌或应用的结论要返回 `Ok(AuthResult::failure(..))`，否则客户端不会换令牌。
     async fn authenticate(
         &self,
         token: &str,
@@ -209,7 +209,7 @@ mod tests {
             Some("projection unreachable")
         );
 
-        assert!(!AuthResult::failure("TENANT_UNAVAILABLE".to_string()).retryable);
+        assert!(!AuthResult::failure("APP_UNAVAILABLE".to_string()).retryable);
         assert!(!AuthResult::upgrade_required(7, None).retryable);
         assert!(!AuthResult::success(Some("u".to_string())).retryable);
         assert!(
@@ -234,17 +234,17 @@ mod tests {
     }
 
     #[test]
-    fn tenant_is_carried_in_the_auth_metadata() {
+    fn app_is_carried_in_the_auth_metadata() {
         let result = AuthResult::success(Some("u".to_string()));
-        assert_eq!(result.tenant_id(), None);
+        assert_eq!(result.app_id(), None);
 
-        let result = result.with_tenant_id("t-1");
-        assert_eq!(result.tenant_id(), Some("t-1"));
+        let result = result.with_app_id("t-1");
+        assert_eq!(result.app_id(), Some("t-1"));
         assert_eq!(
             result
                 .user_metadata
                 .as_ref()
-                .and_then(|metadata| metadata.get(TENANT_ID_METADATA_KEY))
+                .and_then(|metadata| metadata.get(APP_ID_METADATA_KEY))
                 .map(String::as_str),
             Some("t-1")
         );
@@ -253,8 +253,8 @@ mod tests {
             Some("u".to_string()),
             std::collections::HashMap::from([("device_id".to_string(), "d".to_string())]),
         )
-        .with_tenant_id("t-2");
-        assert_eq!(with_metadata.tenant_id(), Some("t-2"));
+        .with_app_id("t-2");
+        assert_eq!(with_metadata.app_id(), Some("t-2"));
         assert_eq!(
             with_metadata
                 .user_metadata
