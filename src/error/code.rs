@@ -83,6 +83,8 @@ pub enum ErrorCode {
     DatabaseError = 6004,
     /// 服务端过载，在鉴权之前快速拒绝：同一入口等 `retry_after_ms` 后重试，不换入口、不计熔断。
     Overloaded = 6005,
+    /// The local account store already has a writer.
+    LocalStoreInUse = 6006,
 
     // ============================================================
     // 网络相关错误 (7000-7999)
@@ -167,6 +169,7 @@ impl ErrorCode {
             6003 => Some(ErrorCode::ConfigurationError),
             6004 => Some(ErrorCode::DatabaseError),
             6005 => Some(ErrorCode::Overloaded),
+            6006 => Some(ErrorCode::LocalStoreInUse),
             7000 => Some(ErrorCode::NetworkError),
             7001 => Some(ErrorCode::NetworkTimeout),
             7002 => Some(ErrorCode::NetworkUnreachable),
@@ -226,6 +229,7 @@ impl ErrorCode {
             ErrorCode::ConfigurationError => "CONFIGURATION_ERROR",
             ErrorCode::DatabaseError => "DATABASE_ERROR",
             ErrorCode::Overloaded => "OVERLOADED",
+            ErrorCode::LocalStoreInUse => "LOCAL_STORE_IN_USE",
             ErrorCode::NetworkError => "NETWORK_ERROR",
             ErrorCode::NetworkTimeout => "NETWORK_TIMEOUT",
             ErrorCode::NetworkUnreachable => "NETWORK_UNREACHABLE",
