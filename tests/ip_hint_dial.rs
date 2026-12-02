@@ -23,7 +23,7 @@ use flare_im_transport::error::TransportError;
 use flare_im_transport::server::{FlareServerBuilder, ServerEventHandler};
 use quinn::crypto::rustls::{HandshakeData, QuicServerConfig};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, UdpSocket};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
@@ -408,6 +408,25 @@ async fn a_quic_tls_failure_drops_the_doh_answer_it_dialed() {
 
     assert!(is_tls(&error), "{error}");
     assert!(doh.addresses("localhost").is_empty());
+    server.abort();
+}
+
+#[tokio::test]
+async fn quic_retains_a_certificate_rejection_after_another_address_times_out() {
+    let identity = identity(OTHER_HOST);
+    let (port, server) = quic_server(&identity);
+    let silent_address = Ipv6Addr::LOCALHOST;
+    let _silent_socket = UdpSocket::bind((silent_address, port)).expect("bind silent IPv6 hint");
+    let mut client = quic_client(
+        port,
+        trusting(&identity),
+        vec![LOOPBACK, silent_address.into()],
+        Duration::from_secs(2),
+    );
+
+    let error = client.establish().await.unwrap_err();
+
+    assert!(is_tls(&error), "{error}");
     server.abort();
 }
 

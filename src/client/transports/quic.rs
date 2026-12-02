@@ -196,24 +196,28 @@ impl QUICClient {
         // 建立连接：IP 提示只换拨到的地址，握手的 SNI 与证书校验始终按 hostname
         let attempts = async {
             let mut last_error = None;
+            let mut tls_error = None;
             for (index, address) in addresses.iter().enumerate() {
                 let limit = dial::share_of(deadline, addresses.len() - index);
                 match Self::connect_address(endpoint, *address, &hostname, limit).await {
                     Ok(connection) => return Ok(connection),
                     Err(error) => {
-                        if let Some(doh) = &self.config.doh
-                            && matches!(
-                                AttemptFailure::from_establish_error(&error),
-                                AttemptFailure::Tls { .. }
-                            )
-                        {
-                            doh.tls_failed(&hostname);
+                        if matches!(
+                            AttemptFailure::from_establish_error(&error),
+                            AttemptFailure::Tls { .. }
+                        ) {
+                            if let Some(doh) = &self.config.doh {
+                                doh.tls_failed(&hostname);
+                            }
+                            tls_error = Some(error);
+                        } else {
+                            last_error = Some(error);
                         }
-                        last_error = Some(error);
                     }
                 }
             }
-            Err(last_error.unwrap_or_else(|| {
+            // 地址仍可回退，全部失败时以明确的证书拒绝为准。
+            Err(tls_error.or(last_error).unwrap_or_else(|| {
                 TransportError::connection_failed("No address to dial".to_string())
             }))
         };
