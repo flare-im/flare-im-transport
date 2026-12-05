@@ -166,13 +166,13 @@ pub fn get_server_key_der() -> Result<Vec<u8>> {
 
 /// 初始化 rustls CryptoProvider（如果尚未初始化）
 /// 使用 Once 确保只初始化一次
-fn ensure_crypto_provider() {
+pub(crate) fn ensure_crypto_provider() {
     use std::sync::Once;
     static INIT: Once = Once::new();
 
     INIT.call_once(|| {
-        // 使用 ring 作为默认的 CryptoProvider（因为 Cargo.toml 中启用了 ring 特性）
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        // Preserve a provider already installed by the host.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     });
 }
 

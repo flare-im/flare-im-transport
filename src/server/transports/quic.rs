@@ -46,8 +46,6 @@ impl QUICServer {
         config: ServerConfig,
         connection_manager: Option<Arc<ConnectionRegistry>>,
     ) -> Result<Self> {
-        Self::init_rustls();
-
         let core = Arc::new(ServerCore::new(&config, connection_manager));
         let endpoint = Self::create_quic_endpoint(&config)?;
 
@@ -63,8 +61,6 @@ impl QUICServer {
 
     /// 使用指定的 ServerCore 创建 QUIC 服务端（用于共享 ServerCore）
     pub fn with_shared_core(config: ServerConfig, core: Arc<ServerCore>) -> Result<Self> {
-        Self::init_rustls();
-
         let endpoint = Self::create_quic_endpoint(&config)?;
 
         Ok(Self {
@@ -81,18 +77,11 @@ impl QUICServer {
     // 内部辅助方法
     // ============================================================================
 
-    /// 初始化 rustls CryptoProvider（内部辅助方法）
-    fn init_rustls() {
-        use std::sync::Once;
-        static INIT: Once = Once::new();
-        INIT.call_once(|| {
-            let _ = rustls::crypto::ring::default_provider().install_default();
-        });
-    }
-
     /// 创建 QUIC 端点（内部辅助方法）
     fn create_quic_endpoint(config: &ServerConfig) -> Result<Endpoint> {
-        use crate::cert::{get_server_cert_der, get_server_key_der};
+        use crate::cert::{ensure_crypto_provider, get_server_cert_der, get_server_key_der};
+
+        ensure_crypto_provider();
 
         // 加载证书和私钥
         let cert_der = get_server_cert_der().map_err(|e| {

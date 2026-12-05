@@ -357,7 +357,7 @@ mod tests {
         let host = "im-gateway.invalid";
         let cert = rcgen::generate_simple_self_signed(vec![host.to_owned()]).unwrap();
         let server_tls = rustls::ServerConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
+            rustls::crypto::aws_lc_rs::default_provider(),
         ))
         .with_safe_default_protocol_versions()
         .unwrap()
