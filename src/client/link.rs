@@ -325,7 +325,7 @@ impl DisconnectReason {
         }
     }
 
-    /// 由传输层报的断开原因文本归类：心跳判死、停机等计划性关闭的原因认得出来，其余为对端关闭。
+    /// 由传输层报的断开原因文本归类：会话终止、心跳判死和计划性关闭保留各自语义。
     /// 只在拿不到连接上记下的类型化原因时用。
     pub fn from_detail(detail: &str) -> Self {
         let trimmed = detail.trim();
@@ -338,6 +338,12 @@ impl DisconnectReason {
             };
         }
         let token = trimmed.split(':').next().unwrap_or_default();
+        if crate::kick::ends_session(trimmed) {
+            return DisconnectReason::Kicked {
+                reason: token.to_owned(),
+                ends_session: true,
+            };
+        }
         if let Some(kind) = CloseKind::parse(token) {
             return DisconnectReason::ServerClose(ServerClose::new(kind));
         }
@@ -506,5 +512,25 @@ mod tests {
         );
         assert!(DisconnectReason::HeartbeatTimeout.counts_against_access_point());
         assert!(!shutdown.counts_against_access_point());
+    }
+
+    #[test]
+    fn terminal_kick_text_stays_terminal_when_no_reason_was_recorded() {
+        for reason in [
+            crate::kick::DEVICE_CONFLICT_REASON,
+            crate::kick::APP_UNAVAILABLE_REASON,
+        ] {
+            assert_eq!(
+                DisconnectReason::from_detail(&format!("{reason}: server closed the connection")),
+                DisconnectReason::Kicked {
+                    reason: reason.to_owned(),
+                    ends_session: true
+                },
+            );
+        }
+        assert!(matches!(
+            DisconnectReason::from_detail("DEVICE_CONFLICTS"),
+            DisconnectReason::PeerClosed { .. },
+        ));
     }
 }
