@@ -33,6 +33,7 @@
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -117,14 +118,14 @@ def build(deps: str, code: str, target_dir: Path) -> subprocess.CompletedProcess
             text=True,
             # 每份样例都用新临时目录，target 若跟着走就每次全量重编。
             # 固定到一个共享目录，两份 README 之间以及 CI 缓存都能命中。
-            env={**__import__("os").environ, "CARGO_TARGET_DIR": str(target_dir)},
+            env={**os.environ, "CARGO_TARGET_DIR": str(target_dir)},
         )
     finally:
         shutil.rmtree(crate, ignore_errors=True)
 
 
 def main() -> int:
-    target_dir = ROOT / "target" / "readme-sample"
+    target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target" / "readme-sample")).resolve()
     failed = 0
     checked = 0
 
