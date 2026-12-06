@@ -57,7 +57,7 @@ impl ErrorBuilder {
             reason: self.reason,
             details: self.details,
             params: self.params,
-            timestamp: chrono::Utc::now(),
+            timestamp: crate::platform::time::error_timestamp_ms(),
         }
     }
 

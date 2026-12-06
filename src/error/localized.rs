@@ -18,9 +18,8 @@ pub struct LocalizedError {
     /// 错误参数（用于国际化插值）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub params: Option<HashMap<String, String>>,
-    /// 错误时间戳
-    #[serde(with = "chrono::serde::ts_milliseconds")]
-    pub timestamp: chrono::DateTime<chrono::Utc>,
+    /// 错误时间戳（Unix 毫秒）
+    pub timestamp: i64,
 }
 
 impl LocalizedError {
@@ -31,7 +30,7 @@ impl LocalizedError {
             reason: reason.into(),
             details: None,
             params: None,
-            timestamp: chrono::Utc::now(),
+            timestamp: crate::platform::time::error_timestamp_ms(),
         }
     }
 
@@ -89,5 +88,25 @@ impl LocalizedError {
 impl fmt::Display for LocalizedError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.code.as_str(), self.reason)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timestamp_round_trips_as_signed_unix_milliseconds() {
+        let mut error = LocalizedError::new(ErrorCode::OperationFailed, "operation failed");
+        error.timestamp = -1;
+
+        let json = serde_json::to_value(error).unwrap();
+        assert_eq!(json["timestamp"], -1);
+        assert_eq!(
+            serde_json::from_value::<LocalizedError>(json)
+                .unwrap()
+                .timestamp,
+            -1
+        );
     }
 }

@@ -15,7 +15,8 @@ pub enum TransportError {
         reason: String,
         details: Option<String>,
         params: Option<HashMap<String, String>>,
-        timestamp: chrono::DateTime<chrono::Utc>,
+        /// 错误时间戳（Unix 毫秒）
+        timestamp: i64,
     },
 
     /// 系统错误（用于内部错误，不暴露给用户）
@@ -35,7 +36,7 @@ impl TransportError {
             reason: reason.into(),
             details: None,
             params: None,
-            timestamp: chrono::Utc::now(),
+            timestamp: crate::platform::time::error_timestamp_ms(),
         }
     }
 
@@ -118,7 +119,7 @@ impl TransportError {
             reason: "用户不存在".to_string(),
             details: None,
             params: Some(params),
-            timestamp: chrono::Utc::now(),
+            timestamp: crate::platform::time::error_timestamp_ms(),
         }
     }
 
@@ -131,7 +132,7 @@ impl TransportError {
             reason: "用户离线".to_string(),
             details: None,
             params: Some(params),
-            timestamp: chrono::Utc::now(),
+            timestamp: crate::platform::time::error_timestamp_ms(),
         }
     }
 

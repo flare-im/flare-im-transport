@@ -6,6 +6,7 @@
 //! | `wall_clock_ms` | `SystemTime` | `js_sys::Date::now()` |
 
 use std::time::Duration;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use std::time::Instant as MonotonicInstant;
@@ -39,6 +40,10 @@ pub fn wall_clock_secs() -> u64 {
     wall_clock_ms() / 1000
 }
 
+pub(crate) fn error_timestamp_ms() -> i64 {
+    i64::try_from(wall_clock_ms()).unwrap_or(i64::MAX)
+}
+
 /// 自 `start` 起经过的毫秒数
 pub fn elapsed_ms(start: MonotonicInstant) -> u64 {
     start.elapsed().as_millis() as u64
@@ -51,14 +56,10 @@ pub fn is_elapsed(start: MonotonicInstant, timeout: Duration) -> bool {
 
 /// 当前 UTC 时间（RFC3339，用于日志/调试）
 pub fn format_now_rfc3339() -> String {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        chrono::Utc::now().to_rfc3339()
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        js_sys::Date::new_0().to_iso_string().into()
-    }
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(wall_clock_ms()) * 1_000_000)
+        .ok()
+        .and_then(|time| time.format(&Rfc3339).ok())
+        .unwrap_or_else(|| "1970-01-01T00:00:00Z".into())
 }
 
 /// 生成唯一 ID（基于时间戳和随机数）

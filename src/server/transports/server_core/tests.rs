@@ -275,7 +275,7 @@ fn upgrade_details_are_not_invented_when_the_floor_is_unreadable() {
             reason: "UPGRADE_REQUIRED".to_string(),
             details: None,
             params,
-            timestamp: chrono::Utc::now(),
+            timestamp: crate::platform::time::error_timestamp_ms(),
         };
     assert_eq!(upgrade_required_details(&with_params(None)), None);
     assert_eq!(

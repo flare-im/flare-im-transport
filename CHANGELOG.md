@@ -7,6 +7,7 @@
 
 ### 不兼容变更
 
+- `TransportError::Localized` 和 `LocalizedError` 的 `timestamp` 改为有符号 Unix 毫秒整数。JSON 字段名和单位沿用原契约。
 - `common` 模块拆平到 crate 根：`flare_im_transport::common::<模块>::X` 改为 `flare_im_transport::<模块>::X`，
   根上导出的常用类型不变。`common` 模块本身删除，不留别名。
 - 根上不再导出 `message::MessageContext`（和 `server::MessageContext` 重名），需要时写全路径

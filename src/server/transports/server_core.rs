@@ -1441,7 +1441,7 @@ fn upgrade_required_error(
             .to_string(),
         details: None,
         params: Some(params),
-        timestamp: chrono::Utc::now(),
+        timestamp: crate::platform::time::error_timestamp_ms(),
     }
 }
 

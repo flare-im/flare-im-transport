@@ -42,7 +42,7 @@ prost = "0.14"
 bytes = "1"
 async-trait = "0.1"
 thiserror = "2.0"
-chrono = { version = "0.4", features = ["serde"] }
+time = { version = "0.3", features = ["formatting"] }
 flate2 = { version = "1.0", optional = true }
 lazy_static = "1.4"
 url = "2.5"
@@ -82,7 +82,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std", "
 getrandom = { version = "0.2", features = ["js"] }
 js-sys = "0.3"
 tokio = { version = "1", default-features = false, features = ["sync", "macros", "rt", "time"] }
-wasmtimer = "0.4"
+wasmtimer = "0.4.4"
 web-time = "1.1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"

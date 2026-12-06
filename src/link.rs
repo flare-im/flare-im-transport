@@ -347,7 +347,7 @@ impl ServerRejection {
             reason: format!("{}: server rejected CONNECT", self.reason),
             details: None,
             params: (!params.is_empty()).then_some(params),
-            timestamp: chrono::Utc::now(),
+            timestamp: crate::platform::time::error_timestamp_ms(),
         }
     }
 }
