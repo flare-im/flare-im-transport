@@ -324,4 +324,4 @@ The open-source Core provides messaging infrastructure. You can connect your own
 
 ## Repository Scope
 
-Use this repository for transport and discovery. Start from [the wire contracts](https://github.com/flare-im/flare-im-protocol) for message encoding or [the Core server](https://github.com/flare-im/flare-im-core-server) for end-to-end messaging.
+Use this repository for transport and discovery. Start from [the wire contracts](https://github.com/flare-im/flare-im-core-protocol) for message encoding or [the Core server](https://github.com/flare-im/flare-im-core-server) for end-to-end messaging.

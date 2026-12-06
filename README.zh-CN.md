@@ -313,4 +313,4 @@ crate 级文档为 crates.io 和 docs.rs 保持英文。
 
 ## 仓库职责
 
-本仓负责传输与服务发现。消息编码见[线协议仓](https://github.com/flare-im/flare-im-protocol)，端到端消息联调从 [Core 服务端](https://github.com/flare-im/flare-im-core-server) 开始。
+本仓负责传输与服务发现。消息编码见[线协议仓](https://github.com/flare-im/flare-im-core-protocol)，端到端消息联调从 [Core 服务端](https://github.com/flare-im/flare-im-core-server) 开始。
