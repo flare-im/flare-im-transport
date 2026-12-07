@@ -5,7 +5,10 @@ use flare_im_transport::client::builder::flare::{FlareClientBuilder, MessageList
 use flare_im_transport::compression::CompressionAlgorithm;
 use flare_im_transport::config_types::HeartbeatConfig;
 use flare_im_transport::error::Result;
-use flare_im_transport::platform::{AES256_KEY_LEN, register_aes256_encryption, web_device_info};
+use flare_im_transport::encryption::{Aes256GcmEncryptor, register_custom};
+use flare_im_transport::platform::{
+    AES256_KEY_LEN, has_runtime_encryption_key, register_aes256_encryption, web_device_info,
+};
 use flare_im_transport::protocol::Frame;
 use flare_im_transport::protocol::flare::core::commands::command::Type;
 use flare_im_transport::protocol::flare::core::commands::payload_command::Type as PayloadType;
@@ -25,9 +28,13 @@ pub fn message_parser_slot() -> &'static Arc<tokio::sync::Mutex<MessageParser>> 
 /// Demo encryption key — must match `flare_chat_server` / `flare_chat_client` default.
 pub const DEMO_ENCRYPTION_KEY: &[u8; AES256_KEY_LEN] = b"01234567890123456789012345678901";
 
-/// Register AES-256-GCM encryptor (runtime key > demo default).
+/// Register AES-256-GCM encryptor: the JS-injected key, or this demo's own key when none was set.
 pub fn register_flare_chat_encryption() -> Result<()> {
-    register_aes256_encryption(Some(DEMO_ENCRYPTION_KEY))
+    if has_runtime_encryption_key() {
+        return register_aes256_encryption();
+    }
+    register_custom(Arc::new(Aes256GcmEncryptor::new(DEMO_ENCRYPTION_KEY)?));
+    Ok(())
 }
 
 /// WASM chat listener — logs lifecycle + chat payloads through `MessageListener`.

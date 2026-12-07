@@ -72,8 +72,8 @@ pub fn parse_encryption_key_hex(hex: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Resolve key bytes: runtime injection > `ENCRYPTION_KEY` env (Native) > demo default.
-pub fn resolve_encryption_key_bytes(default_demo_key: Option<&[u8; AES256_KEY_LEN]>) -> Vec<u8> {
+/// Resolve key bytes: runtime injection > `ENCRYPTION_KEY` env (Native); empty when neither is set.
+pub fn resolve_encryption_key_bytes() -> Vec<u8> {
     if let Ok(slot) = encryption_key_slot().lock()
         && let Some(key) = slot.as_ref()
     {
@@ -82,12 +82,12 @@ pub fn resolve_encryption_key_bytes(default_demo_key: Option<&[u8; AES256_KEY_LE
     if let Some(value) = optional_env("ENCRYPTION_KEY") {
         return value.into_bytes();
     }
-    default_demo_key.map(|key| key.to_vec()).unwrap_or_default()
+    Vec::new()
 }
 
-/// Register AES-256-GCM encryptor using [`resolve_encryption_key_bytes`].
-pub fn register_aes256_encryption(default_demo_key: Option<&[u8; AES256_KEY_LEN]>) -> Result<()> {
-    let key = resolve_encryption_key_bytes(default_demo_key);
+/// Register AES-256-GCM encryptor using [`resolve_encryption_key_bytes`]; fails without a key.
+pub fn register_aes256_encryption() -> Result<()> {
+    let key = resolve_encryption_key_bytes();
     if key.len() != AES256_KEY_LEN {
         return Err(TransportError::protocol_error(format!(
             "encryption key must be exactly {AES256_KEY_LEN} bytes, got {} (set flare_set_encryption_key or ENCRYPTION_KEY)",

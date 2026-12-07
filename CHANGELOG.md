@@ -7,6 +7,9 @@
 
 ### 不兼容变更
 
+- `register_aes256_encryption()` 和 `resolve_encryption_key_bytes()` 去掉 `default_demo_key` 参数，
+  不再回退到内置演示密钥：运行时没注入密钥、`ENCRYPTION_KEY` 也没设置时，注册直接返回错误。
+  需要固定密钥的调用方先调用 `set_runtime_encryption_key`。
 - `TransportError::Localized` 和 `LocalizedError` 的 `timestamp` 改为有符号 Unix 毫秒整数。JSON 字段名和单位沿用原契约。
 - `common` 模块拆平到 crate 根：`flare_im_transport::common::<模块>::X` 改为 `flare_im_transport::<模块>::X`，
   根上导出的常用类型不变。`common` 模块本身删除，不留别名。

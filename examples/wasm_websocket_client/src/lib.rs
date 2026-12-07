@@ -22,8 +22,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
 
 use wasm_utils::{
-    DEMO_ENCRYPTION_KEY, WasmChatListener, flare_chat_flare_builder, message_parser_slot,
-    register_flare_chat_encryption,
+    WasmChatListener, flare_chat_flare_builder, message_parser_slot, register_flare_chat_encryption,
 };
 
 fn client_slot() -> &'static Arc<Mutex<Option<FlareClient>>> {
@@ -117,7 +116,7 @@ pub fn flare_encryption_key_len() -> u32 {
 pub fn flare_set_encryption_key(key: String) -> Result<(), JsValue> {
     let bytes = parse_encryption_key_utf8(&key).map_err(map_platform_err)?;
     set_runtime_encryption_key(bytes).map_err(map_platform_err)?;
-    register_aes256_encryption(Some(DEMO_ENCRYPTION_KEY)).map_err(map_platform_err)?;
+    register_aes256_encryption().map_err(map_platform_err)?;
     log("[crypto] encryption key set from JS (utf8)");
     Ok(())
 }
@@ -127,7 +126,7 @@ pub fn flare_set_encryption_key(key: String) -> Result<(), JsValue> {
 pub fn flare_set_encryption_key_hex(hex: String) -> Result<(), JsValue> {
     let bytes = parse_encryption_key_hex(&hex).map_err(map_platform_err)?;
     set_runtime_encryption_key(bytes).map_err(map_platform_err)?;
-    register_aes256_encryption(Some(DEMO_ENCRYPTION_KEY)).map_err(map_platform_err)?;
+    register_aes256_encryption().map_err(map_platform_err)?;
     log("[crypto] encryption key set from JS (hex)");
     Ok(())
 }
