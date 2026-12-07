@@ -1,6 +1,6 @@
 [package]
 name = "flare-im-transport"
-version = "3.0.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.94.0"
 description = "A high-performance, reliable long-connection communication toolkit for Rust, supporting WebSocket and QUIC protocols with features like authentication, device management, serialization negotiation, and protocol racing."

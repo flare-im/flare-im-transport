@@ -61,13 +61,13 @@ API 文档：[docs.rs/flare-im-transport](https://docs.rs/flare-im-transport)
 
 ```toml
 [dependencies]
-flare-im-transport = "1.1"
+flare-im-transport = "1.0"
 ```
 
 仅服务端网关：
 
 ```toml
-flare-im-transport = { version = "1.1", default-features = false, features = [
+flare-im-transport = { version = "1.0", default-features = false, features = [
     "server",
     "websocket",
     "quic",
@@ -79,7 +79,7 @@ flare-im-transport = { version = "1.1", default-features = false, features = [
 原生客户端：
 
 ```toml
-flare-im-transport = { version = "1.1", default-features = false, features = [
+flare-im-transport = { version = "1.0", default-features = false, features = [
     "client",
     "websocket",
     "quic",
@@ -91,14 +91,14 @@ flare-im-transport = { version = "1.1", default-features = false, features = [
 TCP 与完整特性集：
 
 ```toml
-flare-im-transport = { version = "1.1", features = ["tcp"] }
-flare-im-transport = { version = "1.1", features = ["full"] }
+flare-im-transport = { version = "1.0", features = ["tcp"] }
+flare-im-transport = { version = "1.0", features = ["full"] }
 ```
 
 WASM WebSocket 客户端：
 
 ```toml
-flare-im-transport = { version = "1.1", default-features = false, features = ["wasm"] }
+flare-im-transport = { version = "1.0", default-features = false, features = ["wasm"] }
 ```
 
 ```bash
@@ -154,7 +154,7 @@ Transport     HybridServer | HybridClient | WebSocket | QUIC | TCP
 
 ```toml
 [dependencies]
-flare-im-transport = "1.1"
+flare-im-transport = "1.0"
 tokio = { version = "1", features = ["full"] }
 async-trait = "0.1"
 ```
@@ -296,7 +296,7 @@ crate 级文档为 crates.io 和 docs.rs 保持英文。
 | **五分钟跑起来** | [QUICKSTART](https://github.com/flare-im/flare-im-core-server/blob/main/docs/QUICKSTART.zh-CN.md) —— 起服务、手签 token、调通接口，**不需要自建用户体系** |
 | 接入自己的用户系统 | 实现 `TokenValidator`（`CoreJwtTokenValidator` 本地验签 / `HttpHookTokenValidator` 调你的接口） |
 | 加自己的业务规则 | `flare-im-hooks` 的 9 个扩展点：PreSend / PostSend / Delivery / Recall / MessageRead / MessageReaction / ConversationLifecycle / ConversationMember / GetConversationParticipants |
-| 做界面 | [`@flare-im/vue-ui`](https://www.npmjs.com/package/@flare-im/vue-ui) —— 107 个组件，四端一致的契约 |
+| 做界面 | [`@flare-im/design-vue`](https://www.npmjs.com/package/@flare-im/design-vue) —— 107 个组件，四端一致的契约 |
 | 报安全问题 | [SECURITY.md](.github/SECURITY.md)，**请勿开公开 issue** |
 
 ## 需要账号体系与社交能力时

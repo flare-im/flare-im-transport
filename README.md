@@ -74,13 +74,13 @@ API documentation: [docs.rs/flare-im-transport](https://docs.rs/flare-im-transpo
 
 ```toml
 [dependencies]
-flare-im-transport = "1.1"
+flare-im-transport = "1.0"
 ```
 
 Server-only gateway:
 
 ```toml
-flare-im-transport = { version = "1.1", default-features = false, features = [
+flare-im-transport = { version = "1.0", default-features = false, features = [
     "server",
     "websocket",
     "quic",
@@ -92,7 +92,7 @@ flare-im-transport = { version = "1.1", default-features = false, features = [
 Native client:
 
 ```toml
-flare-im-transport = { version = "1.1", default-features = false, features = [
+flare-im-transport = { version = "1.0", default-features = false, features = [
     "client",
     "websocket",
     "quic",
@@ -104,14 +104,14 @@ flare-im-transport = { version = "1.1", default-features = false, features = [
 TCP and full feature sets:
 
 ```toml
-flare-im-transport = { version = "1.1", features = ["tcp"] }
-flare-im-transport = { version = "1.1", features = ["full"] }
+flare-im-transport = { version = "1.0", features = ["tcp"] }
+flare-im-transport = { version = "1.0", features = ["full"] }
 ```
 
 WASM WebSocket client:
 
 ```toml
-flare-im-transport = { version = "1.1", default-features = false, features = ["wasm"] }
+flare-im-transport = { version = "1.0", default-features = false, features = ["wasm"] }
 ```
 
 ```bash
@@ -169,7 +169,7 @@ Minimal Flare-mode server. Everything the sample needs:
 
 ```toml
 [dependencies]
-flare-im-transport = "1.1"
+flare-im-transport = "1.0"
 tokio = { version = "1", features = ["full"] }
 async-trait = "0.1"
 ```
