@@ -29,7 +29,7 @@ unsafe impl Sync for SendWebSocket {}
 impl SendWebSocket {
     fn new(url: &str) -> Result<Self> {
         WebSocket::new(url)
-            .map(|ws| Self(ws))
+            .map(Self)
             .map_err(|_| TransportError::connection_failed(format!("WebSocket::new failed: {url}")))
     }
 
