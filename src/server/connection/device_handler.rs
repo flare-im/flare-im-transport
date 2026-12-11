@@ -133,11 +133,11 @@ pub async fn handle_device_conflict(
                 let kick_cmd = device_conflict_kicked(platform, &device_info.device_id);
                 let kick_frame = frame_with_system_command(kick_cmd, Reliability::AtLeastOnce);
 
-                // 3. 使用连接的协商格式序列化并发送被踢消息
+                // 3. 按连接协商的格式、压缩和加密编码被踢消息：客户端协商后严格解析，明文帧会被拒收
                 let parser = MessageParser::new(
                     conn_info.serialization_format,
                     conn_info.compression,
-                    crate::encryption::EncryptionAlgorithm::None,
+                    conn_info.encryption,
                 );
 
                 match parser.serialize(&kick_frame) {
@@ -548,5 +548,105 @@ mod tests {
         );
         let text = String::from_utf8_lossy(&sent[0]);
         assert!(!text.contains("user-secret-id"), "{text}");
+    }
+
+    /// 旧连接协商了 AES-256-GCM：KICKED 是密文，客户端协商后严格解析，明文 KICKED 会被拒收。
+    #[cfg(feature = "encryption-aes-gcm")]
+    #[tokio::test]
+    async fn device_conflict_kick_uses_the_negotiated_encryption() {
+        use crate::compression::CompressionAlgorithm;
+        use crate::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm};
+        use crate::kick::is_device_conflict_kick;
+        use crate::message::parser::PRE_NEGOTIATION_PARSER;
+        use crate::protocol::SerializationFormat;
+        use crate::protocol::flare::core::commands::command::Type as CommandType;
+
+        crate::encryption::register_custom(Arc::new(
+            Aes256GcmEncryptor::new(&[7u8; 32]).expect("32-byte key"),
+        ));
+        let negotiated = MessageParser::new(
+            SerializationFormat::Protobuf,
+            CompressionAlgorithm::None,
+            EncryptionAlgorithm::Aes256Gcm,
+        );
+        let manager = Arc::new(ConnectionRegistry::new());
+        let device_mgr = Arc::new(DeviceSessions::new(
+            DeviceConflictStrategy::PlatformExclusive,
+        ));
+        let owner = DeviceOwner::new(Some("app-a"), "u1");
+        let old_sent = Arc::new(Mutex::new(Vec::new()));
+        manager
+            .add_connection(
+                "old-conn".to_string(),
+                Box::new(RecordingConn {
+                    sent: old_sent.clone(),
+                    last_active: Mutex::new(Instant::now()),
+                }),
+                Some("u1".to_string()),
+                true,
+            )
+            .unwrap();
+        manager
+            .update_connection_negotiation_with_pipeline(
+                "old-conn",
+                None,
+                SerializationFormat::Protobuf,
+                CompressionAlgorithm::None,
+                EncryptionAlgorithm::Aes256Gcm,
+                Some("u1".to_string()),
+                negotiated.clone(),
+                None,
+            )
+            .unwrap();
+        device_mgr
+            .add_device(
+                &owner,
+                "old-conn".to_string(),
+                DeviceDescriptor::new("dev-a".to_string(), DevicePlatform::PC),
+            )
+            .await
+            .unwrap();
+        manager
+            .add_connection(
+                "new-conn".to_string(),
+                Box::new(MockConn::new()),
+                Some("u1".to_string()),
+                true,
+            )
+            .unwrap();
+
+        handle_device_conflict(
+            Some(device_mgr),
+            &owner,
+            "new-conn",
+            &DevicePlatform::PC,
+            &DeviceDescriptor::new("dev-b".to_string(), DevicePlatform::PC),
+            manager.clone(),
+        )
+        .await
+        .unwrap();
+
+        let is_kick = |frame: crate::protocol::Frame| {
+            matches!(
+                frame.command.as_ref().and_then(|c| c.r#type.as_ref()),
+                Some(CommandType::System(command)) if is_device_conflict_kick(command)
+            )
+        };
+        let sent = old_sent.lock().unwrap().clone();
+        assert_eq!(sent.len(), 1, "exactly one KICKED");
+        let plaintext = MessageParser::new(
+            SerializationFormat::Protobuf,
+            CompressionAlgorithm::None,
+            EncryptionAlgorithm::None,
+        );
+        for reader in [&*PRE_NEGOTIATION_PARSER, &plaintext] {
+            assert!(
+                !reader.parse(&sent[0]).is_ok_and(is_kick),
+                "KICKED must not be readable without the negotiated key"
+            );
+        }
+        assert!(is_kick(
+            negotiated.parse(&sent[0]).expect("KICKED decrypts")
+        ));
     }
 }

@@ -109,13 +109,9 @@ impl QUICServer {
         );
 
         // 构建服务端配置
-        let server_config =
-            QuinnServerConfig::with_single_cert(certs, private_key).map_err(|e| {
-                crate::error::TransportError::protocol_error(format!(
-                    "创建 QUIC 服务端配置失败: {}",
-                    e
-                ))
-            })?;
+        let server_config = quinn_server_config(config, certs, private_key).map_err(|e| {
+            crate::error::TransportError::protocol_error(format!("创建 QUIC 服务端配置失败: {}", e))
+        })?;
 
         // 解析地址
         let bind_address =
@@ -129,6 +125,43 @@ impl QUICServer {
             crate::error::TransportError::connection_failed(format!("创建 QUIC 端点失败: {}", e))
         })
     }
+}
+
+/// QUIC 服务端配置，参数都显式给出，不用 quinn 的默认值：
+/// - 0-RTT 关闭（`max_early_data_size = 0`）：早期数据可被重放；
+/// - 每条连接只许客户端开 1 条双向流、0 条单向流（客户端只用一条双向流，默认各 100 条）；
+/// - 流与连接的接收窗口都是 `max_message_size`（默认连接窗口不设上限）；
+/// - 空闲时限取心跳判死时限，实际生效的是两端中较小的那个。
+fn quinn_server_config(
+    config: &ServerConfig,
+    certs: Vec<quinn::rustls::pki_types::CertificateDer<'static>>,
+    private_key: quinn::rustls::pki_types::PrivateKeyDer<'static>,
+) -> std::result::Result<QuinnServerConfig, String> {
+    let mut tls = quinn::rustls::ServerConfig::builder_with_protocol_versions(&[
+        &quinn::rustls::version::TLS13,
+    ])
+    .with_no_client_auth()
+    .with_single_cert(certs, private_key)
+    .map_err(|e| e.to_string())?;
+    tls.max_early_data_size = 0;
+    let crypto =
+        quinn::crypto::rustls::QuicServerConfig::try_from(tls).map_err(|e| e.to_string())?;
+
+    let window =
+        quinn::VarInt::try_from(config.max_message_size as u64).unwrap_or(quinn::VarInt::MAX);
+    let idle = quinn::IdleTimeout::try_from(config.default_heartbeat.timeout)
+        .map_err(|e| e.to_string())?;
+    let mut transport = quinn::TransportConfig::default();
+    transport
+        .max_concurrent_bidi_streams(1u32.into())
+        .max_concurrent_uni_streams(0u32.into())
+        .stream_receive_window(window)
+        .receive_window(window)
+        .max_idle_timeout(Some(idle));
+
+    let mut server_config = QuinnServerConfig::with_crypto(Arc::new(crypto));
+    server_config.transport_config(Arc::new(transport));
+    Ok(server_config)
 }
 
 #[async_trait]

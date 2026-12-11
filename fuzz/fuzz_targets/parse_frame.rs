@@ -21,9 +21,5 @@ fuzz_target!(|data: &[u8]| {
         EncryptionAlgorithm::None,
     );
 
-    // 容错模式：失败时会逐个尝试其它序列化格式，分支最多。
     let _ = parser.parse(data);
-
-    // 严格模式：应当更早失败，但同样不允许 panic。
-    let _ = parser.parse_with_fallback(data, false);
 });

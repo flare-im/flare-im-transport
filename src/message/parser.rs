@@ -132,35 +132,15 @@ impl MessageParser {
         self.default_encryption.clone()
     }
 
-    /// 解析消息（自动检测格式、压缩和加密）
+    /// 解析消息：解密 -> 解压缩 -> 反序列化，严格按本解析器的加密与压缩配置。
     ///
-    /// 处理流程：解密 -> 解压缩 -> 反序列化
-    /// 默认使用容错模式（解密失败时尝试作为未加密数据处理）
+    /// 解不开的数据不当明文、不当未压缩数据处理，直接报错：协商了加密以后，
+    /// 链路上的人不能不带密钥注入帧。协商前的帧（JSON、不压缩、不加密）由调用方用
+    /// [`PRE_NEGOTIATION_PARSER`] 解析。
     pub fn parse(&self, data: &[u8]) -> Result<Frame> {
-        self.parse_with_fallback(data, true)
-    }
-
-    /// 解析消息（支持容错标记）
-    ///
-    /// # 参数
-    /// - `data`: 要解析的原始数据
-    /// - `allow_fallback`: 如果为 true，启用容错模式：
-    ///   - 解密失败时尝试作为未加密数据处理
-    ///   - 解压缩失败时尝试作为未压缩数据处理
-    ///   - 反序列化失败时尝试所有序列化格式
-    ///   - 如果为 false，严格模式：任何步骤失败都直接返回错误
-    ///
-    /// # 处理流程
-    /// 解密（根据 allow_fallback 决定是否容错） -> 解压缩（根据 allow_fallback 决定是否容错） -> 反序列化（根据 allow_fallback 决定是否容错）
-    pub fn parse_with_fallback(&self, data: &[u8], allow_fallback: bool) -> Result<Frame> {
-        // 1. 解密数据（根据 allow_fallback 决定是否容错）
-        let decrypted = self.decrypt_data_with_fallback(data, allow_fallback)?;
-
-        // 2. 解压缩数据（根据 allow_fallback 决定是否容错）
-        let decompressed = self.decompress_data_with_fallback(&decrypted, allow_fallback)?;
-
-        // 3. 反序列化（根据 allow_fallback 决定是否容错）
-        self.parse_decompressed_with_fallback(&decompressed, allow_fallback)
+        let decrypted = self.decrypt_data(data)?;
+        let decompressed = self.decompress_data(&decrypted)?;
+        self.deserialize(&decompressed)
     }
 
     /// 根据指定格式解析消息
@@ -304,13 +284,8 @@ impl MessageParser {
     // 内部辅助方法
     // ============================================================================
 
-    /// 解密数据（内部辅助方法）
-    ///
-    /// # 参数
-    /// - `data`: 要解密的数据
-    /// - `allow_fallback`: 如果为 true，解密失败时尝试作为未加密数据处理（容错）
-    ///   如果为 false，解密失败直接返回错误（严格模式）
-    fn decrypt_data_with_fallback(&self, data: &[u8], allow_fallback: bool) -> Result<Vec<u8>> {
+    /// 解密数据（内部辅助方法）：解不开直接报错。
+    fn decrypt_data(&self, data: &[u8]) -> Result<Vec<u8>> {
         // 如果加密算法是 None，直接返回数据
         if self.default_encryption == EncryptionAlgorithm::None {
             return Ok(data.to_vec());
@@ -329,36 +304,14 @@ impl MessageParser {
             crate::error::TransportError::deserialization_error(error_msg)
         })?;
 
-        match encryptor.decrypt(data) {
-            Ok(decrypted) => Ok(decrypted),
-            Err(e) => {
-                if allow_fallback {
-                    tracing::trace!(
-                        "解密失败，尝试作为未加密数据处理: encryption={:?}, data_len={}",
-                        self.default_encryption,
-                        data.len()
-                    );
-                    Ok(data.to_vec())
-                } else {
-                    Err(crate::error::TransportError::deserialization_error(
-                        format!(
-                            "解密失败: encryption={:?}, error={}, data_len={}",
-                            self.default_encryption,
-                            e,
-                            data.len()
-                        ),
-                    ))
-                }
-            }
-        }
-    }
-
-    /// 解密数据（内部辅助方法，默认容错模式）
-    ///
-    /// 如果解密失败，尝试将数据作为未加密数据返回（容错处理）
-    /// 这样可以兼容客户端在收到 CONNECT_ACK 之前发送的未加密消息
-    fn decrypt_data(&self, data: &[u8]) -> Result<Vec<u8>> {
-        self.decrypt_data_with_fallback(data, true)
+        encryptor.decrypt(data).map_err(|e| {
+            crate::error::TransportError::deserialization_error(format!(
+                "解密失败: encryption={:?}, error={}, data_len={}",
+                self.default_encryption,
+                e,
+                data.len()
+            ))
+        })
     }
 
     /// 加密数据（内部辅助方法）
@@ -385,148 +338,61 @@ impl MessageParser {
         encryptor.encrypt(data)
     }
 
-    /// 解压缩数据（内部辅助方法，默认容错模式）
+    /// 解压缩数据（内部辅助方法）：配置了压缩但数据没压缩或解不开，直接报错。
     fn decompress_data(&self, data: &[u8]) -> Result<Vec<u8>> {
-        self.decompress_data_with_fallback(data, true)
-    }
-
-    /// 解压缩数据（支持容错标记）
-    ///
-    /// # 参数
-    /// - `data`: 要解压缩的数据
-    /// - `allow_fallback`: 如果为 true，解压缩失败时尝试作为未压缩数据处理（容错模式）
-    ///   如果为 false，解压缩失败直接返回错误（严格模式）
-    fn decompress_data_with_fallback(&self, data: &[u8], allow_fallback: bool) -> Result<Vec<u8>> {
-        // 如果压缩算法是 None，直接返回数据
         if self.default_compression == CompressionAlgorithm::None {
             return Ok(data.to_vec());
         }
 
-        // 如果配置了压缩，先尝试自动检测并解压缩
-        // 这样可以处理即使配置了压缩，但数据可能未压缩的情况（容错）
         match compression::auto_decompress(data) {
-            Ok((decompressed, detected_algorithm)) => {
-                // 如果检测到压缩算法，说明数据确实是压缩的，返回解压缩后的数据
-                if detected_algorithm != CompressionAlgorithm::None {
-                    Ok(decompressed)
-                } else {
-                    // 如果自动检测没有检测到压缩，但配置了压缩
-                    if allow_fallback {
-                        tracing::trace!(
-                            "自动检测未发现压缩，按阈值策略作为未压缩数据处理: compression={:?}, data_len={}",
-                            self.default_compression,
-                            data.len()
-                        );
-                        Ok(data.to_vec())
-                    } else {
-                        // 严格模式：配置了压缩但数据未压缩，返回错误
-                        Err(crate::error::TransportError::deserialization_error(
-                            format!(
-                                "解压缩失败（严格模式）: 配置了压缩 {:?} 但数据未压缩",
-                                self.default_compression
-                            ),
-                        ))
-                    }
-                }
+            Ok((decompressed, detected)) if detected != CompressionAlgorithm::None => {
+                Ok(decompressed)
             }
-            Err(e) => {
-                if allow_fallback {
-                    tracing::trace!(
-                        "解压缩失败，尝试作为未压缩数据处理: compression={:?}, data_len={}",
-                        self.default_compression,
-                        data.len()
-                    );
-                    Ok(data.to_vec())
-                } else {
-                    // 严格模式：解压缩失败直接返回错误
-                    Err(crate::error::TransportError::deserialization_error(
-                        format!(
-                            "解压缩失败（严格模式）: compression={:?}, error={}",
-                            self.default_compression, e
-                        ),
-                    ))
-                }
-            }
+            Ok(_) => Err(crate::error::TransportError::deserialization_error(
+                format!(
+                    "解压缩失败: 配置了压缩 {:?} 但数据未压缩",
+                    self.default_compression
+                ),
+            )),
+            Err(e) => Err(crate::error::TransportError::deserialization_error(
+                format!(
+                    "解压缩失败: compression={:?}, error={}",
+                    self.default_compression, e
+                ),
+            )),
         }
     }
 
-    /// 解析已解压缩的数据（内部辅助方法，默认容错模式）
-    #[allow(dead_code)]
-    fn parse_decompressed(&self, decompressed: &[u8]) -> Result<Frame> {
-        self.parse_decompressed_with_fallback(decompressed, true)
-    }
-
-    /// 解析已解压缩的数据（支持容错标记）
-    ///
-    /// # 参数
-    /// - `decompressed`: 已解压缩的数据
-    /// - `allow_fallback`: 如果为 true，反序列化失败时尝试所有序列化格式（容错模式）
-    ///   如果为 false，只尝试默认格式，失败直接返回错误（严格模式）
-    fn parse_decompressed_with_fallback(
-        &self,
-        decompressed: &[u8],
-        allow_fallback: bool,
-    ) -> Result<Frame> {
-        // 尝试自动检测序列化格式
-        let detected_serializers = serializer::auto_detect(decompressed);
-
-        // 尝试每个检测到的序列化器
-        for serializer in detected_serializers {
+    /// 反序列化已解压缩的数据（内部辅助方法）：先按内容识别出的格式，再按本解析器的格式。
+    fn deserialize(&self, decompressed: &[u8]) -> Result<Frame> {
+        for serializer in serializer::auto_detect(decompressed) {
             if let Ok(frame) = serializer.deserialize(decompressed) {
                 return Ok(frame);
             }
         }
 
-        if allow_fallback {
-            // 容错模式：如果自动检测失败，尝试所有已注册的序列化器
-            self.try_all_serializers(decompressed)
+        let format_info = if let Some(name) = &self.custom_format_name {
+            format!("custom format '{}'", name)
         } else {
-            // 严格模式：只尝试默认格式（优先使用自定义格式名称）
-            let serializer = if let Some(custom_name) = &self.custom_format_name {
-                // 如果指定了自定义格式名称，优先使用名称查找
-                serializer::get_serializer_by_name(custom_name)
-            } else {
-                // 否则使用格式枚举查找
-                serializer::get_serializer(self.default_format)
-            }
-            .ok_or_else(|| {
-                let format_info = if let Some(name) = &self.custom_format_name {
-                    format!("custom format '{}'", name)
-                } else {
-                    format!("format {:?}", self.default_format)
-                };
-                crate::error::TransportError::deserialization_error(format!(
-                    "Serializer not found for {}",
-                    format_info
-                ))
-            })?;
-            serializer.deserialize(decompressed).map_err(|e| {
-                let format_info = if let Some(name) = &self.custom_format_name {
-                    format!("custom format '{}'", name)
-                } else {
-                    format!("format {:?}", self.default_format)
-                };
-                crate::error::TransportError::deserialization_error(format!(
-                    "反序列化失败（严格模式）: {}, error={}",
-                    format_info, e
-                ))
-            })
+            format!("format {:?}", self.default_format)
+        };
+        let serializer = if let Some(custom_name) = &self.custom_format_name {
+            serializer::get_serializer_by_name(custom_name)
+        } else {
+            serializer::get_serializer(self.default_format)
         }
-    }
-
-    /// 尝试所有已注册的序列化器（内部辅助方法）
-    fn try_all_serializers(&self, data: &[u8]) -> Result<Frame> {
-        [SerializationFormat::Protobuf, SerializationFormat::Json]
-            .iter()
-            .find_map(|&format| {
-                serializer::get_serializer(format)
-                    .and_then(|serializer| serializer.deserialize(data).ok())
-            })
-            .ok_or_else(|| {
-                crate::error::TransportError::deserialization_error(
-                    "Failed to parse message: no compatible serializer found".to_string(),
-                )
-            })
+        .ok_or_else(|| {
+            crate::error::TransportError::deserialization_error(format!(
+                "Serializer not found for {}",
+                format_info
+            ))
+        })?;
+        serializer.deserialize(decompressed).map_err(|e| {
+            crate::error::TransportError::deserialization_error(format!(
+                "反序列化失败: {}, error={}",
+                format_info, e
+            ))
+        })
     }
 }
 
@@ -581,7 +447,7 @@ mod tests {
         let (_, detected) = compression::auto_decompress(&data).unwrap();
         assert_eq!(detected, CompressionAlgorithm::Gzip);
 
-        let parsed = parser.parse_with_fallback(&data, false).unwrap();
+        let parsed = parser.parse(&data).unwrap();
         assert_eq!(parsed.message_id, frame.message_id);
     }
 
@@ -604,7 +470,7 @@ mod tests {
         let (_, detected) = compression::auto_decompress(&data).unwrap();
         assert_eq!(detected, CompressionAlgorithm::Gzip);
 
-        let parsed = parser.parse_with_fallback(&data, false).unwrap();
+        let parsed = parser.parse(&data).unwrap();
         assert_eq!(parsed.message_id, frame.message_id);
     }
 

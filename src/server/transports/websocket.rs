@@ -17,7 +17,8 @@ use std::sync::Arc;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Mutex, Semaphore};
 use tokio::time::timeout;
-use tokio_tungstenite::accept_async;
+use tokio_tungstenite::accept_async_with_config;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tracing::debug;
 
 /// WebSocket 服务端
@@ -121,9 +122,14 @@ impl Server for WebSocketServer {
                                     let config = config.clone();
                                     tokio::spawn(async move {
                                         let _reply = reply;
-                                        if let Ok(Ok(ws)) =
-                                            timeout(config.handshake_timeout, accept_async(stream))
-                                                .await
+                                        if let Ok(Ok(ws)) = timeout(
+                                            config.handshake_timeout,
+                                            accept_async_with_config(
+                                                stream,
+                                                Some(websocket_config(&config)),
+                                            ),
+                                        )
+                                        .await
                                         {
                                             reject_overloaded(
                                                 Box::new(WebSocketTransport::from_tcp_stream(ws)),
@@ -177,6 +183,14 @@ impl Server for WebSocketServer {
     }
 }
 
+/// 入站消息与单帧上限都取 `max_message_size`（tungstenite 默认 64 MiB 消息、16 MiB 帧），超限即断开。
+/// 握手后拆成读写两半，中途改不了上限，协商前后用同一个。
+fn websocket_config(config: &ServerConfig) -> WebSocketConfig {
+    WebSocketConfig::default()
+        .max_message_size(Some(config.max_message_size))
+        .max_frame_size(Some(config.max_message_size))
+}
+
 /// 处理 WebSocket 连接（内部函数）
 async fn handle_websocket_connection(
     stream: TcpStream,
@@ -185,7 +199,12 @@ async fn handle_websocket_connection(
     core: Arc<ServerCore>,
 ) {
     // 建立 WebSocket 连接
-    let ws_stream = match timeout(config.handshake_timeout, accept_async(stream)).await {
+    let ws_stream = match timeout(
+        config.handshake_timeout,
+        accept_async_with_config(stream, Some(websocket_config(&config))),
+    )
+    .await
+    {
         Ok(Ok(ws)) => ws,
         Ok(Err(e)) => {
             debug!("[WebSocketServer] WebSocket 握手失败: {}", e);

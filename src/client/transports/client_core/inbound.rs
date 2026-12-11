@@ -3,7 +3,6 @@
 use std::sync::atomic::Ordering;
 
 use super::ClientCore;
-use crate::error::Result;
 use crate::link::{ConnectAckMetadata, ServerClose, ServerRejection};
 use crate::protocol::Frame;
 use crate::protocol::flare::core::commands::command::Type;
@@ -11,6 +10,10 @@ use crate::protocol::flare::core::commands::notification_command::Type as Notifi
 use crate::protocol::flare::core::commands::payload_command::Type as PayloadCommandType;
 use crate::protocol::flare::core::commands::system_command::Type as SystemCommandType;
 use crate::transport::events::ConnectionEvent;
+
+/// 协商后收到解不开的帧时关闭连接的原因。
+pub(crate) const NEGOTIATED_FRAME_REJECTED_REASON: &str =
+    "PROTOCOL_ERROR: frame does not match the negotiated encoding";
 
 impl ClientCore {
     /// 处理接收到的消息
@@ -35,12 +38,9 @@ impl ClientCore {
                 Ok(frame) => frame,
                 // 紧跟在 CONNECT_ACK 之后读出的帧：读出时协商尚未落地，此刻已经落地，按协商结果再解析一次
                 Err(_) if self.is_negotiation_completed() => {
-                    match self.parse_message(&data).await {
-                        Ok(frame) => frame,
-                        Err(e) => {
-                            tracing::warn!("Failed to parse message (negotiated): {}", e);
-                            return;
-                        }
+                    match self.parse_negotiated(&data).await {
+                        Some(frame) => frame,
+                        None => return,
                     }
                 }
                 Err(e) => {
@@ -53,17 +53,10 @@ impl ClientCore {
                 }
             }
         } else {
-            // 协商已完成：直接使用协商后的 parser 解析
-            match self.parse_message(&data).await {
-                Ok(frame) => frame,
-                Err(e) => {
-                    #[cfg(target_arch = "wasm32")]
-                    web_sys::console::warn_1(
-                        &format!("[flare-core] parse failed negotiated: {e}").into(),
-                    );
-                    tracing::warn!("Failed to parse message (negotiated): {}", e);
-                    return;
-                }
+            // 协商已完成：严格按协商后的 parser 解析
+            match self.parse_negotiated(&data).await {
+                Some(frame) => frame,
+                None => return,
             }
         };
         let is_pending_response = {
@@ -154,10 +147,30 @@ impl ClientCore {
         self.handle_message_routing(&frame).await;
     }
 
-    /// 解析消息（内部辅助函数）
-    async fn parse_message(&self, data: &[u8]) -> Result<Frame> {
-        let parser = self.parser.lock().await;
-        parser.parse(data)
+    /// 按协商结果严格解析一帧。解不开（不是协商的加密、压缩或格式）说明链路上有人注入帧，
+    /// 或两端协商不一致：丢掉这帧并关闭连接，由上层按断线重连。
+    async fn parse_negotiated(&self, data: &[u8]) -> Option<Frame> {
+        let parsed = self.parser.lock().await.parse(data);
+        let error = match parsed {
+            Ok(frame) => return Some(frame),
+            Err(error) => error,
+        };
+        #[cfg(target_arch = "wasm32")]
+        web_sys::console::warn_1(&format!("[flare-core] parse failed negotiated: {error}").into());
+        tracing::warn!(
+            "Failed to parse message (negotiated), closing the connection: {}",
+            error
+        );
+        if let Some(connection) = self.take_client_connection()
+            && let Err(e) = connection
+                .lock()
+                .await
+                .close_with_reason(NEGOTIATED_FRAME_REJECTED_REASON)
+                .await
+        {
+            tracing::debug!("[ClientCore] closing after a rejected frame failed: {}", e);
+        }
+        None
     }
 
     /// 处理系统命令（CONNECT_ACK, PONG, KICKED）

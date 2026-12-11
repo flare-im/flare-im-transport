@@ -44,25 +44,15 @@ fn valid_frame_bytes() -> Vec<u8> {
 }
 
 proptest! {
-    /// 任意字节 → 容错模式解析绝不 panic。
-    ///
-    /// 容错模式会在失败时逐个尝试其它序列化格式，覆盖面最广，
-    /// 也最容易在某个格式的解析器里踩到边界。
+    /// 任意字节 → 解析绝不 panic。
     #[test]
     fn parse_never_panics_on_arbitrary_bytes(data in prop::collection::vec(any::<u8>(), 0..4096)) {
         let _ = parser().parse(&data);
     }
 
-    /// 严格模式同样不允许 panic —— 只是应当更早返回 Err。
-    #[test]
-    fn strict_parse_never_panics(data in prop::collection::vec(any::<u8>(), 0..4096)) {
-        let _ = parser().parse_with_fallback(&data, false);
-    }
-
     /// 逐个指定格式解析也不允许 panic。
     ///
-    /// 单独覆盖是因为容错模式可能在轮到某个格式之前就已返回，
-    /// 那条分支不会被上面的用例走到。
+    /// 单独覆盖是因为 `parse` 先按内容识别格式，识别成功就不会轮到指定格式的那条分支。
     #[test]
     fn parse_with_each_format_never_panics(
         data in prop::collection::vec(any::<u8>(), 0..2048),
@@ -153,4 +143,32 @@ proptest! {
         let end = cut.min(data.len());
         let _ = parser().parse(&data[..end]);
     }
+}
+
+/// 协商了 AES-256-GCM 以后，明文帧（链路上的人不带密钥就能伪造的那种）解析报错，
+/// 不当未加密数据放行；同一解析器加密的帧照常解开。
+#[cfg(feature = "encryption-aes-gcm")]
+#[test]
+fn plaintext_is_rejected_once_encryption_is_negotiated() {
+    use flare_im_transport::encryption::{self, Aes256GcmEncryptor};
+    use std::sync::Arc;
+
+    encryption::register_custom(Arc::new(
+        Aes256GcmEncryptor::new(&[7u8; 32]).expect("32-byte key"),
+    ));
+    let negotiated = MessageParser::new(
+        SerializationFormat::Protobuf,
+        CompressionAlgorithm::None,
+        EncryptionAlgorithm::Aes256Gcm,
+    );
+
+    let plaintext = valid_frame_bytes();
+    assert!(negotiated.parse(&plaintext).is_err());
+
+    let frame = parser().parse(&plaintext).expect("seed frame");
+    let ciphertext = negotiated.serialize(&frame).expect("encrypt");
+    assert_eq!(
+        negotiated.parse(&ciphertext).expect("decrypt").message_id,
+        frame.message_id
+    );
 }

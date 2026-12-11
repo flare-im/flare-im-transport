@@ -14,7 +14,6 @@ use tracing::{debug, error, warn};
 struct ConnectionState {
     info: crate::server::connection::ConnectionRecord,
     negotiation_completed: bool,
-    negotiation_confirmed: bool,
     cached_parser: Option<Arc<MessageParser>>,
     cached_pipeline: Option<Arc<crate::message::pipeline::MessagePipeline>>,
 }
@@ -122,12 +121,17 @@ impl ConnectionHandlerObserverAdapter {
             return;
         }
 
-        // **关键修复**：在处理消息时立即更新连接活跃时间，防止连接被心跳检测器清理
-        // 这必须在处理消息之前更新，因为消息处理可能耗时较长
+        // 获取连接信息以检查协商状态和获取缓存的 parser/pipeline
+        let connection_state = Self::get_connection_state(&manager, &conn_id);
+
+        // 在处理消息之前更新连接活跃时间（消息处理可能耗时较长），防止连接被心跳检测器清理。
+        // 未认证阶段收到的字节不算活跃：慢速发字节不能让没认证的连接一直占着。
         let manager_trait =
             Arc::clone(&manager) as Arc<dyn crate::server::connection::ConnectionRegistryPort>;
         let conn_id_clone = Arc::clone(&conn_id);
-        if let Err(e) = manager_trait.update_connection_active(&conn_id_clone).await {
+        if connection_state.info.authenticated
+            && let Err(e) = manager_trait.update_connection_active(&conn_id_clone).await
+        {
             // 不阻塞处理。连接已不在连接表里是良性竞争，见 active_update_failure_level
             if active_update_failure_level(&manager, &conn_id) == tracing::Level::DEBUG {
                 debug!(
@@ -142,9 +146,6 @@ impl ConnectionHandlerObserverAdapter {
             }
         }
 
-        // 获取连接信息以检查协商状态和获取缓存的 parser/pipeline
-        let connection_state = Self::get_connection_state(&manager, &conn_id);
-
         // 根据协商状态路由到不同的处理逻辑
         if connection_state.negotiation_completed {
             Self::handle_negotiated_message(
@@ -154,7 +155,6 @@ impl ConnectionHandlerObserverAdapter {
                 conn_id,
                 manager,
                 connection_state.info,
-                connection_state.negotiation_confirmed,
                 connection_state.cached_parser,
                 connection_state.cached_pipeline,
             )
@@ -172,7 +172,6 @@ impl ConnectionHandlerObserverAdapter {
             .get_connection(conn_id)
             .map(|(_, info)| ConnectionState {
                 negotiation_completed: info.negotiation_completed,
-                negotiation_confirmed: info.negotiation_confirmed,
                 cached_parser: info.cached_parser.clone(),
                 cached_pipeline: info.cached_pipeline.clone(),
                 info: info.clone(),
@@ -184,7 +183,6 @@ impl ConnectionHandlerObserverAdapter {
                 ConnectionState {
                     info: default_info,
                     negotiation_completed: false,
-                    negotiation_confirmed: false,
                     cached_parser: None,
                     cached_pipeline: None,
                 }
@@ -194,15 +192,13 @@ impl ConnectionHandlerObserverAdapter {
     /// 处理已协商完成的消息
     ///
     /// 处理流程：
-    /// 1. 解析消息得到 Frame（由 MessageParser 统一处理，支持容错标记）
+    /// 1. 按协商结果严格解析得到 Frame（NEGOTIATION_READY 除外，它按协商前格式发）
     /// 2. 如果有 pipeline，执行中间件（before）和处理器（processor）
     /// 3. **无论 pipeline 是否返回响应，都继续调用 handle_frame 让 event_wrapper.rs 处理业务逻辑**
     /// 4. event_wrapper.rs 处理后会发送响应（如果有）
     ///
-    /// # 容错策略
-    /// - 如果 `negotiation_confirmed = false`：使用容错模式（允许解密失败时作为未加密数据处理）
-    /// - 如果 `negotiation_confirmed = true`：使用严格模式（解密失败直接返回错误）
-    /// - 在客户端确认之前，除了加密、压缩和序列化，其他都使用默认值（JSON、不压缩、不加密）
+    /// 客户端只在收到 CONNECT_ACK、切到协商格式之后才发 CONNECT 以外的帧，所以协商完成后
+    /// 不按协商格式的帧一律丢弃，不当明文处理。
     #[allow(clippy::too_many_arguments)]
     async fn handle_negotiated_message(
         handler: &Arc<ServerMessageWrapper>,
@@ -211,19 +207,15 @@ impl ConnectionHandlerObserverAdapter {
         conn_id: Arc<str>,
         manager: Arc<ConnectionRegistry>,
         connection_info: crate::server::connection::ConnectionRecord,
-        negotiation_confirmed: bool,
         cached_parser: Option<Arc<MessageParser>>,
         cached_pipeline: Option<Arc<crate::message::pipeline::MessagePipeline>>,
     ) {
         // 1. 先尝试使用 PRE_NEGOTIATION_PARSER 解析，检查是否是 NEGOTIATION_READY 消息
         // NEGOTIATION_READY 消息必须使用 PRE_NEGOTIATION_PARSER（JSON、不压缩、不加密）
-        // 这样客户端和服务端都统一使用 PRE_NEGOTIATION_PARSER 处理，确保兼容性
-        // 服务端收到 NEGOTIATION_READY 后才会严格使用协商后的 parser（不允许 fallback）
         if let Ok(frame) = PRE_NEGOTIATION_PARSER.parse(&data)
             && Self::is_negotiation_ready_message(&frame)
         {
-            // 这是 NEGOTIATION_READY 消息，使用 PRE_NEGOTIATION_PARSER 解析成功
-            // 标记协商已确认，之后服务端将严格使用协商后的 parser（不允许 fallback）
+            // 这是 NEGOTIATION_READY 消息：标记协商已确认
             if let Err(e) = (*manager).mark_negotiation_confirmed(&conn_id) {
                 error!(
                     "[ConnectionHandlerObserverAdapter] 标记协商确认失败: connection_id={}, error={}",
@@ -231,7 +223,7 @@ impl ConnectionHandlerObserverAdapter {
                 );
             } else {
                 debug!(
-                    "[ConnectionHandlerObserverAdapter] 协商已确认: connection_id={}，之后将严格使用协商后的 parser",
+                    "[ConnectionHandlerObserverAdapter] 协商已确认: connection_id={}",
                     conn_id
                 );
             }
@@ -239,12 +231,7 @@ impl ConnectionHandlerObserverAdapter {
             return;
         }
 
-        // 2. 如果不是 NEGOTIATION_READY 消息，使用协商后的 parser 解析
-        // 在客户端确认之前（negotiation_confirmed = false），如果协商已完成但未确认，使用容错模式
-        // 这样可以兼容客户端在收到 CONNECT_ACK 之前发送的未加密消息
-        // 在客户端确认之后（negotiation_confirmed = true），严格使用协商后的 parser，不允许 fallback
-        let allow_fallback = !negotiation_confirmed;
-
+        // 2. 如果不是 NEGOTIATION_READY 消息，严格按协商后的 parser 解析
         // 先克隆，避免在创建 parser 时移动
         let compression = connection_info.compression.clone();
         let encryption = connection_info.encryption.clone();
@@ -274,10 +261,7 @@ impl ConnectionHandlerObserverAdapter {
             }
         }
 
-        // 使用 MessageParser 的统一解析方法，支持容错标记
-        // negotiation_confirmed = false 时允许 fallback（容错模式）
-        // negotiation_confirmed = true 时不允许 fallback（严格模式）
-        let frame = match parser.parse_with_fallback(&data, allow_fallback) {
+        let frame = match parser.parse(&data) {
             Ok(frame) => frame,
             Err(e) => {
                 // 提供更详细的错误信息，包括加密器注册状态
@@ -299,14 +283,12 @@ impl ConnectionHandlerObserverAdapter {
                 // 添加数据预览，帮助调试
                 let data_preview: Vec<u8> = data.iter().take(16).cloned().collect();
                 error!(
-                    "[ConnectionHandlerObserverAdapter] 解析消息失败（协商后）: connection_id={}, format={:?}, compression={:?}, encryption={:?} ({}), confirmed={}, allow_fallback={}, error={}, data_len={}, data_preview={:?}",
+                    "[ConnectionHandlerObserverAdapter] 解析消息失败（协商后）: connection_id={}, format={:?}, compression={:?}, encryption={:?} ({}), error={}, data_len={}, data_preview={:?}",
                     conn_id,
                     connection_info.serialization_format,
                     compression,
                     encryption,
                     encryptor_status,
-                    negotiation_confirmed,
-                    allow_fallback,
                     e,
                     data.len(),
                     data_preview

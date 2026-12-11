@@ -40,8 +40,7 @@ pub struct ConnectionEntry {
     pub authenticated_at: Option<u64>,
     /// 协商是否已完成（CONNECT 和 CONNECT_ACK 完成）
     pub negotiation_completed: bool,
-    /// 协商是否已确认（客户端收到 CONNECT_ACK 后发送确认，服务端收到后标记）
-    /// 确认后，消息必须严格按照协商好的方式处理，不再容错
+    /// 协商是否已确认（客户端收到 CONNECT_ACK 后发 NEGOTIATION_READY，服务端收到后标记）
     pub negotiation_confirmed: bool,
     /// 缓存的 MessageParser（协商完成后创建，避免每次消息处理都创建新的 parser）
     pub cached_parser: Option<std::sync::Arc<crate::MessageParser>>,
@@ -151,7 +150,8 @@ pub trait ConnectionRegistryPort: Send + Sync + std::any::Any {
         let connection_info = self.get_connection(connection_id).await;
 
         if let Some((_, info)) = &connection_info {
-            if !info.authenticated {
+            // 业务帧要等认证并协商落地，见 ConnectionRegistry 的同名检查
+            if !info.authenticated || !info.negotiation_completed {
                 let is_system_command = frame.command.as_ref().and_then(|cmd| {
                     if let Some(crate::protocol::flare::core::commands::command::Type::System(sys_cmd)) = &cmd.r#type {
                         Some(sys_cmd.r#type == crate::protocol::flare::core::commands::system_command::Type::ConnectAck as i32
@@ -166,7 +166,7 @@ pub trait ConnectionRegistryPort: Send + Sync + std::any::Any {
 
                 if !is_system_command {
                     return Err(crate::error::TransportError::authentication_failed(
-                        format!("连接 {} 未验证，无法发送消息", connection_id),
+                        format!("连接 {} 未验证或协商未完成，无法发送消息", connection_id),
                     ));
                 }
             }

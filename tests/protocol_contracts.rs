@@ -59,11 +59,11 @@ fn strict_parser_rejects_uncompressed_payload_when_gzip_is_required() {
         .expect("plain json frame should encode");
 
     let error = strict_gzip_parser
-        .parse_with_fallback(&uncompressed, false)
+        .parse(&uncompressed)
         .expect_err("strict gzip parser should reject uncompressed data");
 
     assert!(
-        error.to_string().contains("strict") || error.to_string().contains("严格模式"),
-        "strict failure should explain strict parsing mode: {error}"
+        error.to_string().contains("未压缩"),
+        "the failure should say the data is not compressed: {error}"
     );
 }

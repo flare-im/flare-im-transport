@@ -150,7 +150,7 @@ async fn a_client_that_declares_no_compression_is_not_sent_gzip() {
         flare_im_transport::encryption::EncryptionAlgorithm::None,
     );
     let frame = strict
-        .parse_with_fallback(&data, false)
+        .parse(&data)
         .expect("a client without gzip must decode the shutdown CLOSE");
     let command = system_command(&frame).expect("system command");
     assert!(is_server_shutdown_close(command));

@@ -49,8 +49,8 @@ cargo +nightly fuzz run parse_frame -- -max_total_time=300
 
 ## Target
 
-- **`parse_frame`** —— `MessageParser::parse` 全路径（解密 → 解压 → 反序列化），
-  容错与严格两种模式都过一遍。不变量：任何字节都不允许 panic。
+- **`parse_frame`** —— `MessageParser::parse` 全路径（解密 → 解压 → 反序列化）。
+  不变量：任何字节都不允许 panic。
 
 - **`decompress`** —— gzip 解压。不变量：输出不得超过 16MB 上限，否则解压炸弹
   防护被绕过，几 KB 的恶意包就能把服务端打到 OOM。

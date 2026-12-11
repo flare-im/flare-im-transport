@@ -541,9 +541,8 @@ impl ConnectionRegistry {
             return parser.serialize(frame);
         }
 
-        // 协商还没完成（CONNECT_ACK 还没发出）：客户端仍按协商前的格式（JSON、不压缩、不加密）
-        // 解析，按协商结果编码的帧（例如 gzip）它解不开。协商前编码的帧，已切到协商格式的客户端
-        // 照样能解（解析时对未压缩、未加密的数据容错）。
+        // 协商还没完成：只有系统帧能走到这里（见 `ensure_frame_allowed_for_connection`），
+        // 按协商前的格式（JSON、不压缩、不加密）编码，客户端此时只认这个格式。
         if !info.negotiation_completed {
             return crate::message::parser::PRE_NEGOTIATION_PARSER.serialize(frame);
         }
@@ -565,12 +564,16 @@ impl ConnectionRegistry {
         info: &ConnectionRecord,
         frame: &crate::protocol::Frame,
     ) -> Result<()> {
-        if info.authenticated || Self::frame_allowed_before_auth(frame) {
+        // 业务帧要等协商落地：CONNECT_ACK 发出后、协商落地前按协商前格式编码的业务帧，
+        // 已切到协商格式的客户端按严格解析会拒收。
+        if (info.authenticated && info.negotiation_completed)
+            || Self::frame_allowed_before_auth(frame)
+        {
             return Ok(());
         }
 
         Err(TransportError::authentication_failed(format!(
-            "连接 {} 未验证，无法发送消息",
+            "连接 {} 未验证或协商未完成，无法发送消息",
             connection_id
         )))
     }

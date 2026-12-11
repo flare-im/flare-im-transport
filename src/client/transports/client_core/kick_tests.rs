@@ -61,6 +61,11 @@ struct Harness {
 impl Harness {
     /// 一条协商完成（Protobuf + Gzip）的连接。
     async fn negotiated() -> Self {
+        Self::negotiated_with(crate::encryption::EncryptionAlgorithm::None).await
+    }
+
+    /// 一条协商完成（Protobuf + Gzip + 给定加密）的连接。
+    async fn negotiated_with(encryption: crate::encryption::EncryptionAlgorithm) -> Self {
         let mut core = ClientCore::new(&ClientConfig::default());
         let transport_closed = Arc::new(AtomicBool::new(false));
         let close_reasons = Arc::new(StdMutex::new(Vec::new()));
@@ -73,7 +78,7 @@ impl Harness {
         core.update_parser(
             crate::protocol::SerializationFormat::Protobuf,
             crate::compression::CompressionAlgorithm::Gzip,
-            crate::encryption::EncryptionAlgorithm::None,
+            encryption,
         )
         .await;
         core.stop_heartbeat();
@@ -166,6 +171,49 @@ async fn kick_handled_before_the_close_is_reported_once_with_its_reason() {
         Some(DEVICE_CONFLICT_REASON)
     );
     assert!(!harness.core.can_send());
+}
+
+/// 协商了 AES-256-GCM 后收到明文 KICKED（链路上的人不带密钥伪造的）：客户端拒收这帧，不报被踢、
+/// 不进终态，以协议错误关闭连接。同一连接上按协商加密的 KICKED 照常生效。
+#[cfg(feature = "encryption-aes-gcm")]
+#[tokio::test]
+async fn a_plaintext_kick_after_negotiating_encryption_is_rejected_and_closes_the_link() {
+    use super::inbound::NEGOTIATED_FRAME_REJECTED_REASON;
+    use crate::encryption::{Aes256GcmEncryptor, EncryptionAlgorithm};
+
+    crate::encryption::register_custom(Arc::new(
+        Aes256GcmEncryptor::new(&[7u8; 32]).expect("32-byte key"),
+    ));
+    let forged = crate::MessageParser::new(
+        crate::protocol::SerializationFormat::Protobuf,
+        crate::compression::CompressionAlgorithm::Gzip,
+        EncryptionAlgorithm::None,
+    )
+    .serialize(&frame_with_system_command(
+        device_conflict_kicked(&DevicePlatform::PC, "forged"),
+        Reliability::AtLeastOnce,
+    ))
+    .expect("serialize");
+
+    let harness = Harness::negotiated_with(EncryptionAlgorithm::Aes256Gcm).await;
+    harness.core.handle_received_message(forged, true).await;
+
+    assert_eq!(
+        harness.disconnects(),
+        vec![NEGOTIATED_FRAME_REJECTED_REASON]
+    );
+    assert_eq!(
+        *harness.close_reasons.lock().unwrap(),
+        vec![NEGOTIATED_FRAME_REJECTED_REASON]
+    );
+    assert_eq!(harness.core.session_ended_by_server(), None);
+
+    let genuine = Harness::negotiated_with(EncryptionAlgorithm::Aes256Gcm).await;
+    let data = genuine
+        .encode(device_conflict_kicked(&DevicePlatform::PC, "new-device"))
+        .await;
+    genuine.core.handle_received_message(data, true).await;
+    assert_eq!(genuine.disconnects(), vec![DEVICE_CONFLICT_REASON]);
 }
 
 /// 排在前面的观察者 panic 过，被踢的原因照样送到其余观察者，之后加入的观察者也照常收到通知。

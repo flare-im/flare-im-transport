@@ -287,8 +287,7 @@ pub struct ConnectionRecord {
     pub authenticated_at: Option<u64>,
     /// 协商是否已完成（CONNECT 和 CONNECT_ACK 完成）
     pub negotiation_completed: bool,
-    /// 协商是否已确认（客户端收到 CONNECT_ACK 后发送确认，服务端收到后标记）
-    /// 确认后，消息必须严格按照协商好的方式处理，不再容错
+    /// 协商是否已确认（客户端收到 CONNECT_ACK 后发 NEGOTIATION_READY，服务端收到后标记）
     pub negotiation_confirmed: bool,
     /// 缓存的 MessageParser（协商完成后创建，避免每次消息处理都创建新的 parser）
     pub cached_parser: Option<std::sync::Arc<crate::MessageParser>>,
@@ -333,6 +332,8 @@ impl ConnectionRecord {
     /// 标记为已验证
     pub fn set_authenticated(&mut self, user_id: Option<String>) {
         self.authenticated = true;
+        // 未认证阶段收到的字节不算活跃，认证通过从这一刻算起
+        self.last_active = Instant::now();
         self.authenticated_at = Some(
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

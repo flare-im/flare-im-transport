@@ -16,6 +16,28 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
 
+/// 认证时限：`timeout` 到期连接还没认证（没发 CONNECT，或 CONNECT 还没通过）就关闭并移出连接表。
+/// 未认证阶段收到的字节不续期（见 observer），慢速发字节也占不住连接。
+fn close_if_unauthenticated_after(
+    manager: Arc<ConnectionRegistry>,
+    connection_id: String,
+    timeout: Duration,
+) {
+    tokio::spawn(async move {
+        tokio::time::sleep(timeout).await;
+        let Some((connection, info)) = manager.get_connection(&connection_id) else {
+            return;
+        };
+        if info.authenticated {
+            return;
+        }
+        debug!(connection_id = %connection_id, ?timeout, "not authenticated in time; closing");
+        let reason = crate::error::ErrorCode::AuthenticationRequired.as_str();
+        let _ = connection.lock().await.close_with_reason(reason).await;
+        let _ = manager.remove_connection(&connection_id);
+    });
+}
+
 /// 服务端连接辅助函数
 pub struct ServerConnectionLifecycle;
 
@@ -77,6 +99,14 @@ impl ServerConnectionLifecycle {
             return Err(crate::error::TransportError::connection_failed(
                 "Failed to get connection after adding".to_string(),
             ));
+        }
+
+        if requires_auth {
+            close_if_unauthenticated_after(
+                Arc::clone(&manager),
+                connection_id.clone(),
+                core.auth_timeout(),
+            );
         }
 
         Ok(connection_id)
