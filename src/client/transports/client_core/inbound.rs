@@ -59,6 +59,7 @@ impl ClientCore {
                 None => return,
             }
         };
+        self.record_inbound();
         let is_pending_response = {
             tracing::trace!(
                 "[ClientCore] 尝试匹配等待的响应: message_id={}",

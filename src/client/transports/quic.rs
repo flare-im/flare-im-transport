@@ -125,7 +125,12 @@ impl QUICClient {
             TransportError::protocol_error(format!("Failed to create QUIC client config: {}", e))
         })?;
 
-        let client_config = quinn::ClientConfig::new(Arc::new(quic_crypto_config));
+        let mut client_config = quinn::ClientConfig::new(Arc::new(quic_crypto_config));
+        // 不设本端空闲时限（quinn 缺省 30 s，比前台心跳间隔还短、远短于后台心跳）：生效的是服务端
+        // 给的值。连接死活由应用层心跳与验活判断，与 WebSocket 一致。
+        let mut transport = quinn::TransportConfig::default();
+        transport.max_idle_timeout(None);
+        client_config.transport_config(Arc::new(transport));
 
         let mut endpoint = Endpoint::client("[::]:0".parse().unwrap()).map_err(|e| {
             TransportError::connection_failed(format!("Failed to create endpoint: {}", e))

@@ -152,6 +152,24 @@ impl ClientCore {
         };
         record_pong_on(heartbeat);
     }
+
+    /// 记录收到一帧（任何帧）：验活窗口里收到它也算连接活着。不阻塞，同 [`Self::record_pong`]。
+    pub fn record_inbound(&self) {
+        let heartbeat = match self.heartbeat_manager.lock() {
+            Ok(guard) => guard.as_ref().map(Arc::clone),
+            Err(_) => None,
+        };
+        let Some(heartbeat) = heartbeat else {
+            return;
+        };
+        if let Ok(hb_guard) = heartbeat.try_lock() {
+            hb_guard.record_inbound();
+            return;
+        }
+        crate::client::runtime::spawn_client_task(async move {
+            heartbeat.lock().await.record_inbound();
+        });
+    }
 }
 
 /// 拿到心跳管理器并记一次 PONG，**不阻塞、不 panic**。

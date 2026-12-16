@@ -23,6 +23,8 @@ pub struct HeartbeatMonitor {
     last_pong: Arc<std::sync::Mutex<Option<MonotonicInstant>>>,
     /// 最近一次被 PONG 应答的 ping 的往返时长：上层用它更新入口健康（RTT）与连接质量。
     last_round_trip: Arc<std::sync::Mutex<Option<Duration>>>,
+    /// 最近一次收到任何帧的时刻：验活窗口里收到别的帧（回执、推送）同样证明连接活着。
+    last_inbound: Arc<std::sync::Mutex<Option<MonotonicInstant>>>,
     stop_tx: Option<mpsc::Sender<()>>,
 }
 
@@ -59,6 +61,7 @@ impl HeartbeatMonitor {
             last_ping: Arc::new(std::sync::Mutex::new(None)),
             last_pong: Arc::new(std::sync::Mutex::new(None)),
             last_round_trip: Arc::new(std::sync::Mutex::new(None)),
+            last_inbound: Arc::new(std::sync::Mutex::new(None)),
             stop_tx: None,
         }
     }
@@ -114,6 +117,7 @@ impl HeartbeatMonitor {
         let config = Arc::clone(&self.config);
         let last_ping = Arc::clone(&self.last_ping);
         let last_pong = Arc::clone(&self.last_pong);
+        let last_inbound = Arc::clone(&self.last_inbound);
 
         let heartbeat_loop = async move {
             loop {
@@ -225,9 +229,12 @@ impl HeartbeatMonitor {
                             // `min(timeout, probe_timeout)`，由上层按接入策略设置，让半开死连在几秒内被戳穿。
                             let probe_window = read_config(&config).effective_probe_timeout();
                             sleep(probe_window).await;
-                            if !pong_covers_ping(&last_pong, ping_at) {
+                            // 慢链路上 PONG 可能晚于窗口，但在途请求的回执先到了：窗口里收到任何帧都算活着。
+                            if !pong_covers_ping(&last_pong, ping_at)
+                                && !pong_covers_ping(&last_inbound, ping_at)
+                            {
                                 tracing::warn!(
-                                    "[HeartbeatMonitor] 前台验活未收到 PONG，判定半开死连，主动断开以触发重连"
+                                    "[HeartbeatMonitor] 前台验活窗口内没收到任何帧，判定半开死连，主动断开以触发重连"
                                 );
                                 let mut conn = connection.lock().await;
                                 let _ = conn.close_with_reason(HEARTBEAT_TIMEOUT_REASON).await;
@@ -269,6 +276,13 @@ impl HeartbeatMonitor {
             && let Ok(mut rtt) = self.last_round_trip.lock()
         {
             *rtt = Some(now.duration_since(ping));
+        }
+    }
+
+    /// 记录收到一帧（任何帧）：验活据此判断连接活着，不影响 RTT。
+    pub fn record_inbound(&self) {
+        if let Ok(mut last) = self.last_inbound.lock() {
+            *last = Some(monotonic_now());
         }
     }
 
@@ -579,6 +593,37 @@ mod tests {
             closes.load(Ordering::SeqCst),
             0,
             "窗口内收到 PONG 的健康连接不得被断开"
+        );
+    }
+
+    /// 慢链路：PONG 晚于验活窗口，但窗口里先到了别的帧（在途请求的回执）。连接活着，不得断开。
+    #[tokio::test]
+    async fn probe_wake_keeps_a_link_that_answers_with_another_frame() {
+        let closes = Arc::new(AtomicUsize::new(0));
+        let connection: Arc<Mutex<Box<dyn Connection>>> =
+            Arc::new(Mutex::new(Box::new(CountingConnection {
+                sends: Arc::default(),
+                closes: Arc::clone(&closes),
+                last_active: monotonic_now(),
+                close_reasons: Arc::default(),
+            })));
+        let parser = Arc::new(tokio::sync::Mutex::new(MessageParser::json()));
+        let mut heartbeat =
+            HeartbeatMonitor::new(Duration::from_secs(3600), Duration::from_millis(500));
+        let probe_wake = Arc::new(Notify::new());
+        heartbeat.start(connection, parser, Arc::clone(&probe_wake));
+
+        probe_wake.notify_one();
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        heartbeat.record_inbound();
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        heartbeat.stop();
+
+        assert_eq!(closes.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            heartbeat.last_round_trip(),
+            None,
+            "another frame is not a round trip"
         );
     }
 

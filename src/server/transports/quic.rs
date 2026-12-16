@@ -149,8 +149,10 @@ fn quinn_server_config(
 
     let window =
         quinn::VarInt::try_from(config.max_message_size as u64).unwrap_or(quinn::VarInt::MAX);
-    let idle = quinn::IdleTimeout::try_from(config.default_heartbeat.timeout)
-        .map_err(|e| e.to_string())?;
+    // QUIC 空闲时限与应用层判死时限（`connection_timeout`）一致：心跳超时只管前台节奏，后台心跳
+    // 间隔比它长，按它设会把后台空闲的连接关掉；WebSocket 也只按 `connection_timeout` 回收。
+    let idle =
+        quinn::IdleTimeout::try_from(config.connection_timeout).map_err(|e| e.to_string())?;
     let mut transport = quinn::TransportConfig::default();
     transport
         .max_concurrent_bidi_streams(1u32.into())
