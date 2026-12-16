@@ -262,6 +262,12 @@ impl FlareServerBuilder {
         self
     }
 
+    /// 设置服务端接受的最长心跳间隔（CONNECT_ACK 报给客户端）
+    pub fn with_max_heartbeat_interval(mut self, interval: std::time::Duration) -> Self {
+        self.base = self.base.with_max_heartbeat_interval(interval);
+        self
+    }
+
     /// 设置心跳配置
     pub fn with_heartbeat(mut self, heartbeat: crate::config_types::HeartbeatConfig) -> Self {
         self.base = self.base.with_heartbeat(heartbeat);

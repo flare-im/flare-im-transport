@@ -1,6 +1,6 @@
 //! 客户端链路与服务端之间的连接级约定。
 //!
-//! - [`ConnectAckMetadata`]：CONNECT_ACK 带回的接入信息（服务端时间、清单 serial、心跳建议、网关与接入点）；
+//! - [`ConnectAckMetadata`]：CONNECT_ACK 带回的接入信息（服务端时间、清单 serial、心跳建议与上限、网关与接入点）；
 //! - [`ServerClose`]：服务端计划性关闭连接（`DRAIN` / `SERVER_SHUTDOWN` / `REBALANCE`）时的原因、
 //!   重连窗口与优先接入点；
 //! - [`ServerRejection`]：服务端拒绝 CONNECT 的类型化原因，含过载（`OVERLOADED`）与需要升级
@@ -29,6 +29,8 @@ pub struct ConnectAckMetadata {
     pub access_serial: Option<u64>,
     /// 服务端建议的心跳间隔（秒）。
     pub heartbeat_interval_hint_sec: Option<u32>,
+    /// 服务端接受的最长心跳间隔（秒）；客户端的心跳间隔不应超过它。旧服务端不发。
+    pub max_heartbeat_interval_sec: Option<u32>,
     /// 处理这条连接的网关实例 ID（诊断用）。
     pub gateway_id: Option<String>,
     /// 这条连接所在的接入点 ID（诊断用）。
@@ -46,6 +48,11 @@ impl ConnectAckMetadata {
                 metadata_keys::HEARTBEAT_INTERVAL_HINT_SEC,
             )
             .and_then(|secs| u32::try_from(secs).ok()),
+            max_heartbeat_interval_sec: metadata_u64(
+                metadata,
+                metadata_keys::MAX_HEARTBEAT_INTERVAL_SEC,
+            )
+            .and_then(|secs| u32::try_from(secs).ok()),
             gateway_id: metadata_text(metadata, metadata_keys::GATEWAY_ID),
             ap_id: metadata_text(metadata, metadata_keys::AP_ID),
         }
@@ -59,6 +66,11 @@ impl ConnectAckMetadata {
             metadata,
             metadata_keys::HEARTBEAT_INTERVAL_HINT_SEC,
             self.heartbeat_interval_hint_sec.map(u64::from),
+        );
+        put_u64(
+            metadata,
+            metadata_keys::MAX_HEARTBEAT_INTERVAL_SEC,
+            self.max_heartbeat_interval_sec.map(u64::from),
         );
         put_text(
             metadata,
@@ -458,6 +470,7 @@ mod tests {
             server_time_ms: Some(1_762_000_000_123),
             access_serial: Some(42),
             heartbeat_interval_hint_sec: Some(30),
+            max_heartbeat_interval_sec: Some(600),
             gateway_id: Some("gw-bj-1".to_string()),
             ap_id: Some("ap-bj-a".to_string()),
         };
@@ -497,14 +510,34 @@ mod tests {
                 metadata_keys::HEARTBEAT_INTERVAL_HINT_SEC.to_string(),
                 u64::MAX.to_string().into_bytes(),
             ),
+            (
+                metadata_keys::MAX_HEARTBEAT_INTERVAL_SEC.to_string(),
+                b"-1".to_vec(),
+            ),
             (metadata_keys::GATEWAY_ID.to_string(), b"  ".to_vec()),
             (metadata_keys::ACCESS_SERIAL.to_string(), b" 7 ".to_vec()),
         ]);
         let info = ConnectAckMetadata::from_metadata(&metadata);
         assert_eq!(info.server_time_ms, None);
         assert_eq!(info.heartbeat_interval_hint_sec, None);
+        assert_eq!(info.max_heartbeat_interval_sec, None);
         assert_eq!(info.gateway_id, None);
         assert_eq!(info.access_serial, Some(7));
+    }
+
+    /// 旧服务端只发心跳建议、不发上限：不写这个键，读出来上限缺省，建议照常读出。
+    #[test]
+    fn an_ack_without_the_heartbeat_cap_reads_it_as_absent() {
+        let info = ConnectAckMetadata {
+            heartbeat_interval_hint_sec: Some(30),
+            ..ConnectAckMetadata::default()
+        };
+        let mut metadata = HashMap::new();
+        info.write_metadata(&mut metadata);
+        assert!(!metadata.contains_key(metadata_keys::MAX_HEARTBEAT_INTERVAL_SEC));
+        let decoded = ConnectAckMetadata::from_metadata(&metadata);
+        assert_eq!(decoded.max_heartbeat_interval_sec, None);
+        assert_eq!(decoded.heartbeat_interval_hint_sec, Some(30));
     }
 
     /// 三种计划性关闭都能往返；窗口与优先接入点随之带回。

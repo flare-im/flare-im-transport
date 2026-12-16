@@ -72,6 +72,7 @@ struct ConnectAckStatic {
     gateway_id: Option<String>,
     ap_id: Option<String>,
     heartbeat_interval_hint_sec: Option<u32>,
+    max_heartbeat_interval_sec: Option<u32>,
 }
 
 impl ConnectAckStatic {
@@ -83,6 +84,10 @@ impl ConnectAckStatic {
             heartbeat_interval_hint_sec: heartbeat
                 .enabled
                 .then(|| u32::try_from(heartbeat.interval.as_secs()).unwrap_or(u32::MAX))
+                .filter(|secs| *secs > 0),
+            max_heartbeat_interval_sec: config
+                .max_heartbeat_interval
+                .map(|max| u32::try_from(max.as_secs()).unwrap_or(u32::MAX))
                 .filter(|secs| *secs > 0),
         }
     }
@@ -353,6 +358,7 @@ impl ServerCore {
             server_time_ms: Some(crate::platform::wall_clock_ms()),
             access_serial: Some(access_serial),
             heartbeat_interval_hint_sec: self.connect_ack_static.heartbeat_interval_hint_sec,
+            max_heartbeat_interval_sec: self.connect_ack_static.max_heartbeat_interval_sec,
             gateway_id: self.connect_ack_static.gateway_id.clone(),
             ap_id: self.connect_ack_static.ap_id.clone(),
         }

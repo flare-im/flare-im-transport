@@ -224,6 +224,74 @@ fn test_cleanup_timeout() {
     assert_eq!(manager.connection_count(), 0);
 }
 
+/// 没设空闲期限的连接（不声明心跳间隔的旧客户端）只按默认期限判：默认期限没到就不回收。
+#[test]
+fn a_connection_without_an_idle_timeout_follows_the_default_deadline() {
+    let manager = ConnectionRegistry::new();
+    manager
+        .add_connection(
+            "conn1".to_string(),
+            Box::new(MockConnection::new()),
+            None,
+            false,
+        )
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(10));
+
+    assert!(
+        manager
+            .cleanup_timeout_connections(Duration::from_secs(60))
+            .is_empty()
+    );
+    assert_eq!(
+        manager.cleanup_timeout_connections(Duration::from_millis(5)),
+        vec!["conn1".to_string()]
+    );
+}
+
+/// 设了更长空闲期限的连接过了默认期限仍在；撤回期限后回到默认期限。
+#[tokio::test]
+async fn a_longer_idle_timeout_keeps_the_connection_past_the_default_deadline() {
+    let manager = ConnectionRegistry::new();
+    manager
+        .add_connection(
+            "conn1".to_string(),
+            Box::new(MockConnection::new()),
+            None,
+            false,
+        )
+        .unwrap();
+    let long = Some(Duration::from_secs(60));
+    ConnectionRegistryPort::set_idle_timeout(&manager, "conn1", long)
+        .await
+        .unwrap();
+    assert!(
+        ConnectionRegistryPort::set_idle_timeout(&manager, "missing", long)
+            .await
+            .is_err()
+    );
+    std::thread::sleep(Duration::from_millis(10));
+
+    let default = Duration::from_millis(5);
+    assert!(
+        ConnectionRegistryPort::cleanup_timeout_connections(&manager, default)
+            .await
+            .is_empty()
+    );
+    let (_, entry) = ConnectionRegistryPort::get_connection(&manager, "conn1")
+        .await
+        .unwrap();
+    assert_eq!(entry.idle_timeout, long);
+
+    ConnectionRegistryPort::set_idle_timeout(&manager, "conn1", None)
+        .await
+        .unwrap();
+    assert_eq!(
+        ConnectionRegistryPort::cleanup_timeout_connections(&manager, default).await,
+        vec!["conn1".to_string()]
+    );
+}
+
 #[test]
 fn timeout_connection_snapshots_keep_handles_after_connection_shards_are_locked() {
     let manager = ConnectionRegistry::new();

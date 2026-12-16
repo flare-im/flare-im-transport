@@ -437,7 +437,7 @@ async fn an_unsupported_protocol_version_is_rejected_before_authentication() {
     assert_eq!(authenticator.0.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
-/// CONNECT_ACK 带上服务端时间、清单 serial（没有认证器时是 0）、心跳建议、网关与接入点 ID；
+/// CONNECT_ACK 带上服务端时间、清单 serial（没有认证器时是 0）、心跳建议与上限、网关与接入点 ID；
 /// 没配置的不带。
 #[tokio::test]
 async fn the_connect_ack_carries_the_access_info() {
@@ -446,7 +446,8 @@ async fn the_connect_ack_carries_the_access_info() {
 
     let config = ServerConfig::default()
         .with_gateway_id("gw-bj-1")
-        .with_ap_id("ap-bj-a");
+        .with_ap_id("ap-bj-a")
+        .with_max_heartbeat_interval(Duration::from_secs(600));
     let core = ServerCore::new(&config, None);
     let connect = frame_with_system_command(
         crate::protocol::builder::connect(SerializationFormat::Json, HashMap::new()),
@@ -474,6 +475,7 @@ async fn the_connect_ack_carries_the_access_info() {
         info.heartbeat_interval_hint_sec,
         Some(config.default_heartbeat.interval.as_secs() as u32)
     );
+    assert_eq!(info.max_heartbeat_interval_sec, Some(600));
     assert_eq!(info.gateway_id.as_deref(), Some("gw-bj-1"));
     assert_eq!(info.ap_id.as_deref(), Some("ap-bj-a"));
 
@@ -483,6 +485,7 @@ async fn the_connect_ack_carries_the_access_info() {
         .await
         .expect("negotiated");
     let info = ack_info(ack);
+    assert_eq!(info.max_heartbeat_interval_sec, None);
     assert_eq!(info.gateway_id, None);
     assert_eq!(info.ap_id, None);
 }

@@ -24,6 +24,8 @@ pub struct ConnectionEntry {
     pub created_at: u64,
     /// 最后活跃时间戳（Unix 时间戳，秒）
     pub last_active: u64,
+    /// 这条连接自己的空闲期限；`None` 时按回收时给的默认期限
+    pub idle_timeout: Option<Duration>,
     /// 连接元数据
     pub metadata: std::collections::HashMap<String, String>,
     /// 设备信息（如果已提供）
@@ -86,6 +88,10 @@ pub trait ConnectionRegistryPort: Send + Sync + std::any::Any {
 
     /// 更新连接的最后活跃时间
     async fn update_connection_active(&self, connection_id: &str) -> Result<()>;
+
+    /// 设置连接自己的空闲期限：`Some` 时 [`Self::cleanup_timeout_connections`] 对这条连接按它判，
+    /// `None` 时按调用方给的默认期限
+    async fn set_idle_timeout(&self, connection_id: &str, timeout: Option<Duration>) -> Result<()>;
 
     /// 设置连接为已验证状态（认证通过后调用）
     async fn set_connection_authenticated(

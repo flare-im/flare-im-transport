@@ -245,6 +245,7 @@ async fn the_connect_ack_adopts_the_pending_binding() {
         server_time_ms: Some(1_762_000_000_000),
         access_serial: Some(0),
         heartbeat_interval_hint_sec: Some(30),
+        max_heartbeat_interval_sec: Some(600),
         gateway_id: Some("gw-1".to_string()),
         ap_id: None,
     };

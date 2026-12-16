@@ -271,6 +271,8 @@ pub struct ConnectionRecord {
     pub created_at: Instant,
     /// 最后活跃时间
     pub last_active: Instant,
+    /// 这条连接自己的空闲期限；`None` 时按回收时给的默认期限
+    pub idle_timeout: Option<Duration>,
     /// 连接元数据
     pub metadata: HashMap<String, String>,
     /// 设备信息（如果已提供）
@@ -309,6 +311,7 @@ impl ConnectionRecord {
             user_id: None,
             created_at: now,
             last_active: now,
+            idle_timeout: None,
             metadata: HashMap::new(),
             device_info: None,
             // 默认使用 JSON 且不压缩（客户端可以协商）
@@ -387,9 +390,9 @@ impl ConnectionRecord {
         self
     }
 
-    /// 检查连接是否超时
-    pub fn is_timeout(&self, timeout: Duration) -> bool {
-        self.last_active.elapsed() > timeout
+    /// 检查连接是否超时：设了 [`Self::idle_timeout`] 按它，否则按 `default_timeout`
+    pub fn is_timeout(&self, default_timeout: Duration) -> bool {
+        self.last_active.elapsed() > self.idle_timeout.unwrap_or(default_timeout)
     }
 
     /// 更新最后活跃时间

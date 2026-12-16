@@ -73,6 +73,9 @@ pub mod metadata_keys {
     pub const SERVER_TIME_MS: &str = "server_time_ms";
     /// CONNECT_ACK：服务端建议的心跳间隔（秒，十进制）。
     pub const HEARTBEAT_INTERVAL_HINT_SEC: &str = "heartbeat_interval_hint_sec";
+    /// CONNECT_ACK：服务端接受的最长心跳间隔（秒，十进制）。客户端声明的间隔超过它时，服务端按它
+    /// 计算空闲期限，客户端不应用更长的间隔。没配置时不发。
+    pub const MAX_HEARTBEAT_INTERVAL_SEC: &str = "max_heartbeat_interval_sec";
     /// CONNECT_ACK：处理这条连接的网关实例 ID（诊断用）。
     pub const GATEWAY_ID: &str = "gateway_id";
     /// CONNECT_ACK：这条连接所在的接入点 ID（诊断用）。

@@ -62,6 +62,19 @@ impl ConnectionRegistry {
         }
     }
 
+    /// 设置连接自己的空闲期限（见 [`ConnectionRecord::idle_timeout`]）
+    pub fn set_idle_timeout(&self, connection_id: &str, timeout: Option<Duration>) -> Result<()> {
+        let mut shard = self
+            .connection_shard(connection_id)
+            .write()
+            .map_err(|_| TransportError::general_error("Failed to lock connection shard"))?;
+        let (_, _, info) = shard.get_mut(connection_id).ok_or_else(|| {
+            TransportError::protocol_error(format!("Connection {} not found", connection_id))
+        })?;
+        info.idle_timeout = timeout;
+        Ok(())
+    }
+
     pub(super) fn update_connections_active<I>(&self, connection_ids: I) -> usize
     where
         I: IntoIterator<Item = String>,

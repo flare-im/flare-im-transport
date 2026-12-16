@@ -44,6 +44,11 @@
   `NegotiationResult::tenant_id` → `app_id`、`DeviceOwner::tenant_id` → `app_id`、
   `TENANT_UNAVAILABLE_REASON` → `APP_UNAVAILABLE_REASON`（线上原因 `"TENANT_UNAVAILABLE"` →
   `"APP_UNAVAILABLE"`）。
+- `ConnectionRegistryPort` 新增必须实现的 `set_idle_timeout(connection_id, Option<Duration>)`：
+  连接可以有自己的空闲期限（`ConnectionRecord` / `ConnectionEntry` 的 `idle_timeout`），超时回收对它按
+  这个期限判，`None` 时照旧按 `connection_timeout`。`ServerConfig::max_heartbeat_interval`（builder
+  `with_max_heartbeat_interval`）设了值时，CONNECT_ACK 带 `max_heartbeat_interval_sec`，客户端读成
+  `ConnectAckMetadata::max_heartbeat_interval_sec`。
 
 ## 2.0.0 — 未发布
 

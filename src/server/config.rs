@@ -36,8 +36,13 @@ pub struct ServerConfig {
     pub write_timeout: Duration,
     /// fanout 发送最大并发度
     pub fanout_concurrency: usize,
-    /// 连接超时时间
+    /// 连接超时时间：没有任何入站帧多久后回收连接。连接自己声明了空闲期限时按声明的
+    /// （[`ConnectionRegistryPort::set_idle_timeout`](crate::server::connection::ConnectionRegistryPort::set_idle_timeout)）。
     pub connection_timeout: Duration,
+    /// 服务端接受的最长心跳间隔：设了就在 CONNECT_ACK 里报给客户端
+    /// （`max_heartbeat_interval_sec`），客户端的心跳间隔不应超过它；不设则不报。
+    #[serde(default)]
+    pub max_heartbeat_interval: Option<Duration>,
     /// 默认心跳配置（可以为每个连接配置不同的心跳）
     pub default_heartbeat: HeartbeatConfig,
     /// TLS 配置（用于 HTTPS/WSS/QUIC）
@@ -91,6 +96,7 @@ impl Default for ServerConfig {
             write_timeout: Duration::from_secs(10),
             fanout_concurrency: 256,
             connection_timeout: Duration::from_secs(300),
+            max_heartbeat_interval: None,
             default_heartbeat: HeartbeatConfig::default(),
             tls: TlsConfig::none(),
             max_message_size: 10 * 1024 * 1024, // 10MB
@@ -234,6 +240,12 @@ impl ServerConfig {
     /// 设置连接超时
     pub fn with_connection_timeout(mut self, timeout: Duration) -> Self {
         self.connection_timeout = timeout;
+        self
+    }
+
+    /// 设置服务端接受的最长心跳间隔（见 [`Self::max_heartbeat_interval`]）
+    pub fn with_max_heartbeat_interval(mut self, interval: Duration) -> Self {
+        self.max_heartbeat_interval = Some(interval);
         self
     }
 

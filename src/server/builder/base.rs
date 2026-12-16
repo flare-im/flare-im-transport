@@ -150,6 +150,13 @@ impl BaseServerBuilderConfig {
         self
     }
 
+    /// 设置服务端接受的最长心跳间隔（CONNECT_ACK 报给客户端）
+    #[must_use]
+    pub fn with_max_heartbeat_interval(mut self, interval: Duration) -> Self {
+        self.config = self.config.with_max_heartbeat_interval(interval);
+        self
+    }
+
     /// 设置心跳配置
     #[must_use]
     pub fn with_heartbeat(mut self, heartbeat: HeartbeatConfig) -> Self {

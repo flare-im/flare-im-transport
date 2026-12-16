@@ -87,6 +87,7 @@ impl ConnectionRegistryPort for ConnectionRegistry {
                 user_id: info.user_id,
                 created_at: created_at_secs,
                 last_active: last_active_secs,
+                idle_timeout: info.idle_timeout,
                 metadata: info.metadata,
                 device_info: info.device_info.clone(),
                 serialization_format: info.serialization_format,
@@ -113,6 +114,10 @@ impl ConnectionRegistryPort for ConnectionRegistry {
 
     async fn update_connection_active(&self, connection_id: &str) -> Result<()> {
         ConnectionRegistry::update_connection_active(self, connection_id)
+    }
+
+    async fn set_idle_timeout(&self, connection_id: &str, timeout: Option<Duration>) -> Result<()> {
+        ConnectionRegistry::set_idle_timeout(self, connection_id, timeout)
     }
 
     async fn set_connection_authenticated(
