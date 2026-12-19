@@ -3,7 +3,7 @@
 //! 只处理协议层，连接状态管理、心跳、消息路由等功能委托给 ClientCore
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::cert::create_client_config_with_tls;
+use crate::cert::{create_client_config_with_tls, ensure_crypto_provider};
 use crate::client::config::ClientConfig;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::client::link::AttemptFailure;
@@ -268,13 +268,14 @@ impl WebSocketClient {
         if url.starts_with("ws://") {
             return Ok(None);
         }
-        if !self.config.tls.requires_custom_client_tls() {
-            return Ok(None);
-        }
         if !url.starts_with("wss://") {
             return Err(TransportError::connection_failed(format!(
                 "WebSocket URL must start with ws:// or wss://, got: {url}"
             )));
+        }
+        if !self.config.tls.requires_custom_client_tls() {
+            ensure_crypto_provider();
+            return Ok(None);
         }
         let tls_config = create_client_config_with_tls(&self.config.tls)
             .map_err(|error| TransportError::connection_failed(error.to_string()))?;
@@ -479,6 +480,19 @@ mod tests {
             .expect("wss should accept custom TLS settings");
 
         assert!(connector.is_some());
+    }
+
+    #[test]
+    fn secure_wss_default_tls_installs_crypto_provider() {
+        let config = ClientConfig::new("wss://127.0.0.1:60051/ws".to_string()).websocket();
+        let client = WebSocketClient::new(config);
+
+        let connector = client
+            .tls_connector("wss://127.0.0.1:60051/ws")
+            .expect("wss with default TLS should succeed");
+
+        assert!(connector.is_none());
+        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
     }
 }
 
